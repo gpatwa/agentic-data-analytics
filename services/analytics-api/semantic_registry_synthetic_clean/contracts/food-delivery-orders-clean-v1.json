@@ -1,0 +1,901 @@
+{
+  "contract": {
+    "contract_version": "v1",
+    "datasets": [
+      {
+        "description": "SYNTHETIC DATA: one row per real order, the latest recorded version, with the restaurant's own cuisine and the order time in the city's local time.",
+        "display_name": "Orders",
+        "id": "orders",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "physical_name": "orders_clean",
+        "source_asset_id": "synthetic.orders_clean"
+      }
+    ],
+    "dimensions": [
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "City",
+        "entity_id": "order",
+        "field_id": "orders.city",
+        "id": "city",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "Country",
+        "entity_id": "order",
+        "field_id": "orders.country",
+        "id": "country",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "Platform",
+        "entity_id": "order",
+        "field_id": "orders.platform",
+        "id": "platform",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "Status",
+        "entity_id": "order",
+        "field_id": "orders.status",
+        "id": "status",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "Payment method",
+        "entity_id": "order",
+        "field_id": "orders.payment_method",
+        "id": "payment_method",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "categorical",
+        "display_name": "Cuisine",
+        "entity_id": "order",
+        "field_id": "orders.cuisine",
+        "id": "cuisine",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "orders",
+        "dimension_type": "temporal",
+        "display_name": "Order date in local time",
+        "entity_id": "order",
+        "field_id": "orders.order_local_ts",
+        "id": "order_date",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      }
+    ],
+    "domain": "food_delivery",
+    "entities": [
+      {
+        "dataset_id": "orders",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "order",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "orders",
+        "id": "orders.row_id",
+        "physical_name": "row_id"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.order_id",
+        "physical_name": "order_id"
+      },
+      {
+        "classification": "internal",
+        "data_type": "timestamp",
+        "dataset_id": "orders",
+        "id": "orders.order_ts",
+        "physical_name": "order_ts"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.city",
+        "known_values": [
+          "Atlanta",
+          "Austin",
+          "Barcelona",
+          "Berlin",
+          "Birmingham",
+          "Boston",
+          "Chicago",
+          "Cologne",
+          "Dallas",
+          "Denver",
+          "Glasgow",
+          "Hamburg",
+          "Houston",
+          "Jacksonville",
+          "Las Vegas",
+          "Leeds",
+          "London",
+          "Los Angeles",
+          "Lyon",
+          "Madrid",
+          "Manchester",
+          "Marseille",
+          "Miami",
+          "Milan",
+          "Minneapolis",
+          "Munich",
+          "Nashville",
+          "New York",
+          "Paris",
+          "Philadelphia",
+          "Phoenix",
+          "Portland",
+          "Rome",
+          "Salt Lake City",
+          "San Antonio",
+          "San Diego",
+          "San Jose",
+          "Seattle",
+          "Tampa",
+          "Valencia"
+        ],
+        "physical_name": "city"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.country",
+        "known_values": [
+          "DE",
+          "ES",
+          "FR",
+          "GB",
+          "IT",
+          "US"
+        ],
+        "physical_name": "country"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.restaurant_id",
+        "physical_name": "restaurant_id"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.platform",
+        "known_values": [
+          "app",
+          "partner",
+          "web"
+        ],
+        "physical_name": "platform"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.status",
+        "known_values": [
+          "cancelled",
+          "delivered",
+          "partially_refunded",
+          "refunded"
+        ],
+        "physical_name": "status"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.subtotal",
+        "physical_name": "subtotal"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.delivery_fee",
+        "physical_name": "delivery_fee"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.service_fee",
+        "physical_name": "service_fee"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.discount_amount",
+        "physical_name": "discount_amount"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.tax",
+        "physical_name": "tax"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.tip_amount",
+        "physical_name": "tip_amount"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "orders",
+        "id": "orders.total_amount",
+        "physical_name": "total_amount"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.currency",
+        "physical_name": "currency"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.payment_method",
+        "known_values": [
+          "card",
+          "cash",
+          "wallet"
+        ],
+        "physical_name": "payment_method"
+      },
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "orders",
+        "id": "orders.items_count",
+        "physical_name": "items_count"
+      },
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "orders",
+        "id": "orders.prep_minutes",
+        "physical_name": "prep_minutes"
+      },
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "orders",
+        "id": "orders.delivery_minutes",
+        "physical_name": "delivery_minutes"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.courier_id",
+        "physical_name": "courier_id"
+      },
+      {
+        "classification": "restricted",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.customer_id",
+        "physical_name": "customer_id"
+      },
+      {
+        "classification": "restricted",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.customer_email",
+        "physical_name": "customer_email"
+      },
+      {
+        "classification": "restricted",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.courier_phone",
+        "physical_name": "courier_phone"
+      },
+      {
+        "classification": "restricted",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.delivery_address",
+        "physical_name": "delivery_address"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.promo_code",
+        "physical_name": "promo_code"
+      },
+      {
+        "classification": "internal",
+        "data_type": "boolean",
+        "dataset_id": "orders",
+        "id": "orders.is_reversal",
+        "physical_name": "is_reversal"
+      },
+      {
+        "classification": "internal",
+        "data_type": "timestamp",
+        "dataset_id": "orders",
+        "id": "orders.updated_at",
+        "physical_name": "updated_at"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.restaurant_name",
+        "physical_name": "restaurant_name"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "orders",
+        "id": "orders.cuisine",
+        "known_values": [
+          "Bakery",
+          "Breakfast",
+          "Burgers",
+          "Chinese",
+          "Indian",
+          "Italian",
+          "Mediterranean",
+          "Mexican",
+          "Pizza",
+          "Salads",
+          "Sushi",
+          "Thai"
+        ],
+        "physical_name": "cuisine"
+      },
+      {
+        "classification": "internal",
+        "data_type": "timestamp",
+        "dataset_id": "orders",
+        "id": "orders.order_local_ts",
+        "physical_name": "order_local_ts"
+      }
+    ],
+    "filters": [
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.status",
+        "id": "delivered",
+        "literal_value": "delivered",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.status",
+        "id": "cancelled",
+        "literal_value": "cancelled",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.status",
+        "id": "refunded",
+        "literal_value": "refunded",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.status",
+        "id": "partially_refunded",
+        "literal_value": "partially_refunded",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.status",
+        "id": "not_cancelled",
+        "literal_value": "cancelled",
+        "operator": "not_equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.currency",
+        "id": "usd",
+        "literal_value": "USD",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.payment_method",
+        "id": "card",
+        "literal_value": "card",
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "orders",
+        "field_id": "orders.delivery_minutes",
+        "id": "timed",
+        "literal_value": -1,
+        "operator": "greater_than",
+        "value_source": "literal"
+      }
+    ],
+    "id": "food-delivery-orders-clean",
+    "joins": [],
+    "metadata": {
+      "certification": {
+        "drafted_by": "an authored draft, validated by the product's validator; the product's own model was not called",
+        "engine_note": "physical names are the local DuckDB table names; another engine needs a new version with its own names",
+        "evidence": "the 30 builder questions on the generated tier S data: 17 of 17 answerable correct, no wrong number (docs/evaluation/e2e-duckdb-synthetic-report.md); the dry-run review (docs/design/ORDERS_CLEAN_DRYRUN_REVIEW.md)",
+        "metric_notes": {
+          "cancelled_orders": "Real orders whose latest status is cancelled.",
+          "card_tips_usd": "Tips recorded on card orders paid in US dollars; cash tips are not recorded in this field.",
+          "delivered_orders": "Real orders whose latest status is delivered.",
+          "delivery_minutes_total": "Minutes from dispatch to delivery over orders with a recorded time; the placeholder -1 and missing times are excluded.",
+          "gross_value_usd": "Total amount of orders paid in US dollars; cancelled orders and other currencies are excluded.",
+          "order_count": "One row per real order: the latest recorded version, no reversal rows, no test orders.",
+          "partial_refunds": "Real orders whose latest status is partially refunded.",
+          "refunded_orders": "Real orders whose latest status is refunded.",
+          "timed_deliveries": "Orders with a recorded delivery time."
+        },
+        "profiling_evidence": {
+          "orders.city": {
+            "distinct": 40,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "orders.country": {
+            "distinct": 6,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "orders.cuisine": {
+            "distinct": 12,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "orders.payment_method": {
+            "distinct": 3,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "orders.platform": {
+            "distinct": 3,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "orders.status": {
+            "distinct": 4,
+            "listed": true,
+            "reason": "profiled"
+          }
+        },
+        "scope": "nine metrics and seven dimensions over the view orders_clean; no synonym is certified; refunds, net value and reversal rows are NOT covered (they are refused)",
+        "scope_digest": "46811fa95416e5e50c6ab8fe260b3d5635f90646ca6d0f6b26652660d2ee4ff2",
+        "status": "certified for DuckDB on 2026-11-28 on the owner's recorded instruction (docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, duckdb_complete_certifications)",
+        "view_note": "the meaning lives in the view orders_clean (on orders_current and restaurants); if the view changes, this meaning changes: version them together"
+      }
+    },
+    "metrics": [
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Order count",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "order_count",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": []
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Delivered orders",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "delivered_orders",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "delivered"
+        ]
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Cancelled orders",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "cancelled_orders",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "cancelled"
+        ]
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Refunded orders",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "refunded_orders",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "refunded"
+        ]
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Partial refunds",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "partial_refunds",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "partially_refunded"
+        ]
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Gross value in US dollars",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "gross_value_usd",
+        "measure_field_id": "orders.total_amount",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "not_cancelled",
+          "usd"
+        ]
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Card tips in US dollars",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "card_tips_usd",
+        "measure_field_id": "orders.tip_amount",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "not_cancelled",
+          "usd",
+          "card"
+        ]
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Delivery minutes total",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "delivery_minutes_total",
+        "measure_field_id": "orders.delivery_minutes",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "timed"
+        ]
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "orders",
+        "denominator_metric_id": null,
+        "display_name": "Timed deliveries",
+        "grain": {
+          "key_field_ids": [
+            "orders.row_id"
+          ],
+          "kind": "order"
+        },
+        "id": "timed_deliveries",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "timed"
+        ]
+      }
+    ],
+    "owners": [
+      {
+        "contact_reference": null,
+        "display_name": "Semantic owners",
+        "id": "team.semantic-owners",
+        "owner_type": "team"
+      }
+    ],
+    "policies": [
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_order_count",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "target_ids": [
+          "order_count"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_delivered_orders",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "delivered"
+        ],
+        "target_ids": [
+          "delivered_orders"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_cancelled_orders",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "cancelled"
+        ],
+        "target_ids": [
+          "cancelled_orders"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_refunded_orders",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "refunded"
+        ],
+        "target_ids": [
+          "refunded_orders"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_partial_refunds",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "partially_refunded"
+        ],
+        "target_ids": [
+          "partial_refunds"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_gross_value_usd",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "not_cancelled",
+          "usd"
+        ],
+        "target_ids": [
+          "gross_value_usd"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_card_tips_usd",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "not_cancelled",
+          "usd",
+          "card"
+        ],
+        "target_ids": [
+          "card_tips_usd"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_delivery_minutes_total",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "timed"
+        ],
+        "target_ids": [
+          "delivery_minutes_total"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_timed_deliveries",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "timed"
+        ],
+        "target_ids": [
+          "timed_deliveries"
+        ]
+      }
+    ],
+    "tenant_id": "synthetic",
+    "version": "2026-11-28"
+  },
+  "lifecycle": "certified"
+}

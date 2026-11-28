@@ -14,10 +14,12 @@ from packages.platform_contracts.semantic_terms import (
     MAX_SYNONYMS,
     contains_phrase,
     normalize_term,
+    normalize_value,
     synonym_problem,
 )
 
 SEMANTIC_CONTRACT_VERSION = "v1"
+MAX_KNOWN_VALUES = 50
 
 
 def _check_synonyms(values: list[str]) -> list[str]:
@@ -47,6 +49,8 @@ class _Worded(BaseModel):
         data = handler(self)
         if not data.get("synonyms", True):
             data.pop("synonyms", None)
+        if "known_values" in data and not data["known_values"]:
+            data.pop("known_values")
         if "display_name" in data and data["display_name"] is None:
             data.pop("display_name")
         return data
@@ -74,6 +78,30 @@ class SemanticField(_Worded):
     physical_name: str = Field(min_length=1, max_length=255)
     data_type: Literal["string", "integer", "decimal", "boolean", "date", "timestamp"]
     classification: Literal["public", "internal", "confidential", "restricted"] = "internal"
+    # The values this field holds, profiled when the contract was certified (low-cardinality text only). With them the model is shown the exact stored spelling, a requested value is
+    # matched after case and whitespace are normalised, and a value that is not in the list is refused as "not found" instead of answering 0. Empty means no list: nothing changes.
+    known_values: list[str] = Field(default_factory=list, max_length=MAX_KNOWN_VALUES)
+
+    @field_validator("known_values")
+    @classmethod
+    def _known_values(cls, value: list[str]) -> list[str]:
+        seen: set[str] = set()
+        for item in value:
+            if not item.strip() or len(item) > 120 or any(ord(ch) < 32 for ch in item):
+                raise ValueError("known_value_shape")
+            key = normalize_value(item)
+            if key in seen:
+                raise ValueError("known_values_collide")  # two stored spellings of one value: the data needs cleaning before this field can carry a list
+            seen.add(key)
+        return value
+
+    @model_validator(mode="after")
+    def _restricted_has_no_list(self) -> "SemanticField":
+        if self.known_values and self.classification == "restricted":
+            raise ValueError("restricted_field_has_values")
+        if self.known_values and self.data_type != "string":
+            raise ValueError("known_values_are_text_only")
+        return self
 
 
 class SemanticGrain(BaseModel):

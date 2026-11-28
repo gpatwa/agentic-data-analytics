@@ -13,6 +13,7 @@ from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.analytics_planning import AnalyticsAmbiguity
 from packages.platform_contracts.ontology import OntologySnapshot
 from packages.platform_contracts.semantic import SemanticContract
+from packages.platform_contracts.semantic_terms import normalize_value
 
 
 class IntentResolutionError(ValueError):
@@ -78,6 +79,21 @@ def resolve_certified_intent(
     values["filters"] = [
         {**item.model_dump(), "field_id": canonical("field", item.field_id)} for item in intent.filters
     ]
+    known = {f.id: f.known_values for f in contract.fields if f.known_values}
+    for item in values["filters"]:
+        stored = known.get(item["field_id"])
+        if not stored:
+            continue
+        by_key = {normalize_value(v): v for v in stored}
+        mapped = []
+        for requested in item["values"]:
+            if not isinstance(requested, str):
+                mapped.append(requested)
+                continue
+            if normalize_value(requested) not in by_key:
+                raise IntentResolutionError("value_not_found")  # not "0 rows": the question named a value this field does not hold
+            mapped.append(by_key[normalize_value(requested)])
+        item["values"] = mapped
     resolved = AnalyticalIntent.model_validate(values)
     resolved.validate_against(contract)
     certified_nodes = {node.node_id for node in ontology.nodes if node.lifecycle == "certified"}
