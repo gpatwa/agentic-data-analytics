@@ -459,6 +459,18 @@ milestones:
       approved_at: 2026-11-28
       scope: "Two of the open items, offline: ratio metrics in the compiler, limited to a ratio of two plain metrics that share one set of required filters (anything else stays refused), and the gateway's per-statement cost limit as a setting (ANALYTICS_EXECUTION_MAX_COST_UNITS) beside the existing run budget, with both defaults unchanged. It does NOT approve adding a ratio metric to any contract (a new certified definition is the owner's), choosing a cost-bound value for any deployment or connection, creating orders_clean in a warehouse (that needs an approval that names it), certifying any contract, or a real-model run."
       record: "The owner answered \"let's proceed with The rest of 'still open'\" on 2026-11-28."
+    withdraw_cuisine_dimension:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-28
+      scope: "Withdraw the certified cuisine dimension from every certified synthetic contract that offers it, as new versions 2026-11-28 with nothing else changed: food-delivery-orders-current (cuisine), food-delivery-orders-usd-gross (cuisine) and food-delivery-synthetic-views (cuisine and usd_cuisine). Reason: the dimension reads the order-level column with planted spelling drift and gave counts 10 to 30 times too few. It does NOT approve certifying any new contract, creating orders_clean in a warehouse, or deploying the new versions anywhere."
+      record: "The owner answered \"Withdraw cuisine\" to the domain-expert review's first recommendation on 2026-11-28."
+    domain_expert_recommendations_1_to_7:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-28
+      scope: "The owner asked to do the domain-expert review's seven recommendations. How the agent read it, item by item: (1) the orders_clean dry-run review is done and written (docs/design/ORDERS_CLEAN_DRYRUN_REVIEW.md); creating the view LIVE is NOT done: it needs the owner to read the statements and say go, and a valid Databricks login (the profile showed Valid: NO). (2) Restricted fields are enforced in the compiler (done, PR 169); certifying food-delivery-orders-clean is NOT done: it waits for the live view and a rerun of the 30 questions on Databricks, as the review advised. (3), (4), (5) and (6) are not done in this step: certifying Retail metrics, per-connection cost bounds (a schema change), value lists and normalised matching, and a real-model run (needs credentials) each need their own change. Nothing here certifies, deploys or creates anything live."
+      record: "The owner wrote 'and do Recommendations 1 -7' on 2026-11-28 while the withdrawal was being built."
     semantic_trust_e6:
       status: approved
       approved_by: user

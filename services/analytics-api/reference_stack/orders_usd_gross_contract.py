@@ -15,10 +15,11 @@ from packages.platform_contracts.semantic import SemanticRegistryDocument
 SERVICE = Path(__file__).resolve().parent.parent
 DRAFT_GLOB = "semantic_registry_drafts/food-delivery-orders-usd-gross/*/contract.draft.json"
 CERTIFIED = SERVICE / "semantic_registry_synthetic_usd/contracts/food-delivery-orders-usd-gross-v1.json"
-VERSION = "2026-11-21"
+VERSION = "2026-11-28"
 METRICS = ("order_count", "gross_order_value", "gross_subtotal", "delivery_fee_total", "service_fee_total", "discount_total")
 LEFT_OUT = ("tip_total",)
-DIMENSIONS = ("order_time", "city", "country", "cuisine", "platform", "order_status", "payment_method")
+DIMENSIONS = ("order_time", "city", "country", "platform", "order_status", "payment_method")  # cuisine was withdrawn on 2026-11-28 (see WITHDRAWN)
+WITHDRAWN = {"cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification."}
 
 
 def _draft() -> dict:
@@ -42,7 +43,8 @@ def build() -> SemanticRegistryDocument:
     used |= {d["field_id"] for d in contract["dimensions"]}
     contract["fields"] = [f for f in contract["fields"] if f["id"] in used]
     contract["metadata"] = {"certification": {
-        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, orders_usd_gross_certify_amounts)",
+        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, orders_usd_gross_certify_amounts); re-certified without cuisine on 2026-11-28 (withdraw_cuisine_dimension)",
+        "withdrawn_dimensions": WITHDRAWN,
         "scope": "USD amount metrics (gross; refunds not netted) and a USD order count; tip_total is NOT certified; no synonyms",
         "scope_digest": scope_digest(),
         "drafted_by": "a Claude agent standing in for the drafting model, validated by the product's validator; the product's own model was not called for this draft",

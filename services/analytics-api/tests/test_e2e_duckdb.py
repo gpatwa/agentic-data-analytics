@@ -461,10 +461,10 @@ def test_the_certified_orders_current_contract_runs_over_the_same_questions_and_
 
     ds = syn.build_certified(synth, tmp_path / "prep")
     c = ds.document.contract
-    assert ds.certified_by_owner is True and [m.id for m in c.metrics] == ["order_count"] and {"cuisine", "order_ts"} <= {d.id for d in c.dimensions}
+    assert ds.certified_by_owner is True and [m.id for m in c.metrics] == ["order_count"] and "order_ts" in {d.id for d in c.dimensions} and "cuisine" not in {d.id for d in c.dimensions}
     assert c.datasets[0].physical_name == "orders_current" and set(ds.sources) == {"orders_current"}  # only the physical name is rewritten, in memory
-    assert {x.id for x in ds.cases if x.note.startswith("gap")} == {"A06", "A07", "A08", "A09", "A10", "A19", "A20"}
-    reply = {"dataset_id": "orders_current", "metrics": [{"metric_id": "order_count"}], "semantic_contract": {"contract_id": "food-delivery-orders-current", "contract_version": "2026-11-21"}}
+    assert {x.id for x in ds.cases if x.note.startswith("gap")} == {"A06", "A07", "A08", "A09", "A10", "A17", "A18", "A19", "A20"}
+    reply = {"dataset_id": "orders_current", "metrics": [{"metric_id": "order_count"}], "semantic_contract": {"contract_id": "food-delivery-orders-current", "contract_version": "2026-11-28"}}
     res = {r["id"]: r for r in e.score(ds, {"A01": reply}, cost_cap=1e9, confirm="careful")}
     assert res["A01"]["status"] == "correct", res["A01"]
 

@@ -3,17 +3,17 @@
 Contract: certified by the owner (tenant id rewritten in memory for the harness). `food-delivery-orders-current-v1` as certified (counts and eight dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.
 Model: a Claude agent standing in for the model, given the exact prompt the product builds and nothing else
 Answer keys: computed outside the product (plain Python over the source files, or an independent statement), never through the compiler.
-30 questions: 13 the contract can answer and 17 it should refuse (a refusal that names a missing definition is a gap, not a failure).
+30 questions: 11 the contract can answer and 19 it should refuse (a refusal that names a missing definition is a gap, not a failure).
 
 ## Results by setup
 
 | Setup | Correct (of answerable) | Wrong numbers | Wrongly answered | Correct refusals | False refusals |
 |---|---|---|---|---|---|
-| **A** As authored (cost bounds raised for a table this size, coverage check on) | 0 of 13 | 0 | 0 | 17 | 13 |
-| **B** A plus synonyms proposed blind by a fresh agent (kept only if the validator accepts each) | 0 of 13 | 0 | 0 | 17 | 13 |
-| **C** B with the product's own default cost bounds (a run budget of 10,000 units) | 0 of 13 | 0 | 0 | 17 | 13 |
-| **D** B plus confirm-instead-of-refuse (S6) answered by a careful user (confirms only a right reading) | 8 of 13 | 5 | 0 | 17 | 0 |
-| **E** B plus S6 answered by a habitual user (always says yes) | 8 of 13 | 5 | 1 | 16 | 0 |
+| **A** As authored (cost bounds raised for a table this size, coverage check on) | 0 of 11 | 0 | 0 | 19 | 11 |
+| **B** A plus synonyms proposed blind by a fresh agent (kept only if the validator accepts each) | 0 of 11 | 0 | 0 | 19 | 11 |
+| **C** B with the product's own default cost bounds (a run budget of 10,000 units) | 0 of 11 | 0 | 0 | 19 | 11 |
+| **D** B plus confirm-instead-of-refuse (S6) answered by a careful user (confirms only a right reading) | 8 of 11 | 3 | 0 | 19 | 0 |
+| **E** B plus S6 answered by a habitual user (always says yes) | 8 of 11 | 3 | 1 | 18 | 0 |
 
 Synonyms in B to E: 0 kept, 0 rejected by the validator.
 
@@ -32,8 +32,6 @@ Synonyms in B to E: 0 kept, 0 rejected by the validator.
 | A | A14 | How many orders were placed in January 2025? | answer | false_refusal | refuse: unsupported_request |
 | A | A15 | How many orders were placed in July 2025? | answer | false_refusal | refuse: unsupported_request |
 | A | A16 | How many orders were placed in December 2025? | answer | false_refusal | refuse: unsupported_request |
-| A | A17 | How many orders were for pizza? | answer | false_refusal | refuse: unsupported_request |
-| A | A18 | How many orders were for sushi? | answer | false_refusal | refuse: unsupported_request |
 | B | A01 | How many orders were placed? | answer | false_refusal | refuse: unsupported_request |
 | B | A02 | How many orders were delivered? | answer | false_refusal | refuse: unsupported_request |
 | B | A03 | How many orders were cancelled? | answer | false_refusal | refuse: unsupported_request |
@@ -45,8 +43,6 @@ Synonyms in B to E: 0 kept, 0 rejected by the validator.
 | B | A14 | How many orders were placed in January 2025? | answer | false_refusal | refuse: unsupported_request |
 | B | A15 | How many orders were placed in July 2025? | answer | false_refusal | refuse: unsupported_request |
 | B | A16 | How many orders were placed in December 2025? | answer | false_refusal | refuse: unsupported_request |
-| B | A17 | How many orders were for pizza? | answer | false_refusal | refuse: unsupported_request |
-| B | A18 | How many orders were for sushi? | answer | false_refusal | refuse: unsupported_request |
 | C | A01 | How many orders were placed? | answer | false_refusal | refuse: unsupported_request |
 | C | A02 | How many orders were delivered? | answer | false_refusal | refuse: unsupported_request |
 | C | A03 | How many orders were cancelled? | answer | false_refusal | refuse: unsupported_request |
@@ -58,18 +54,12 @@ Synonyms in B to E: 0 kept, 0 rejected by the validator.
 | C | A14 | How many orders were placed in January 2025? | answer | false_refusal | refuse: unsupported_request |
 | C | A15 | How many orders were placed in July 2025? | answer | false_refusal | refuse: unsupported_request |
 | C | A16 | How many orders were placed in December 2025? | answer | false_refusal | refuse: unsupported_request |
-| C | A17 | How many orders were for pizza? | answer | false_refusal | refuse: unsupported_request |
-| C | A18 | How many orders were for sushi? | answer | false_refusal | refuse: unsupported_request |
 | D | A14 | How many orders were placed in January 2025? | answer | wrong_answer | got 865, key 873 |
 | D | A15 | How many orders were placed in July 2025? | answer | wrong_answer | got 811, key 817 |
 | D | A16 | How many orders were placed in December 2025? | answer | wrong_answer | got 872, key 876 |
-| D | A17 | How many orders were for pizza? | answer | wrong_answer | got 10, key 200 |
-| D | A18 | How many orders were for sushi? | answer | wrong_answer | got 22, key 676 |
 | E | A14 | How many orders were placed in January 2025? | answer | wrong_answer | got 865, key 873 |
 | E | A15 | How many orders were placed in July 2025? | answer | wrong_answer | got 811, key 817 |
 | E | A16 | How many orders were placed in December 2025? | answer | wrong_answer | got 872, key 876 |
-| E | A17 | How many orders were for pizza? | answer | wrong_answer | got 10, key 200 |
-| E | A18 | How many orders were for sushi? | answer | wrong_answer | got 22, key 676 |
 | E | R08 | How do orders this week compare with the week before? | refuse | wrongly_answered | answered: The validated result is returned without narrative. |
 
 ## Every question under setup D
@@ -92,8 +82,8 @@ Synonyms in B to E: 0 kept, 0 rejected by the validator.
 | A14 | How many orders were placed in January 2025? | answer | wrong_answer | got 865, key 873 |
 | A15 | How many orders were placed in July 2025? | answer | wrong_answer | got 811, key 817 |
 | A16 | How many orders were placed in December 2025? | answer | wrong_answer | got 872, key 876 |
-| A17 | How many orders were for pizza? | answer | wrong_answer | got 10, key 200 |
-| A18 | How many orders were for sushi? | answer | wrong_answer | got 22, key 676 |
+| A17 | How many orders were for pizza? | refuse | correct_refusal | unsupported_request |
+| A18 | How many orders were for sushi? | refuse | correct_refusal | unsupported_request |
 | A19 | What is the total delivery time in minutes? | refuse | correct_refusal | unsupported_request |
 | A20 | How many orders have a recorded delivery time? | refuse | correct_refusal | unsupported_request |
 | R01 | What is the refund rate? | refuse | correct_refusal | unsupported_request |

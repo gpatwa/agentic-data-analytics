@@ -50,17 +50,6 @@
       {
         "dataset_id": "orders_current",
         "dimension_type": "categorical",
-        "display_name": "Cuisine",
-        "entity_id": null,
-        "field_id": "orders_current.cuisine",
-        "id": "cuisine",
-        "owner_ids": [
-          "team.semantic-owners"
-        ]
-      },
-      {
-        "dataset_id": "orders_current",
-        "dimension_type": "categorical",
         "display_name": "Platform",
         "entity_id": null,
         "field_id": "orders_current.platform",
@@ -138,13 +127,6 @@
         "classification": "internal",
         "data_type": "string",
         "dataset_id": "orders_current",
-        "id": "orders_current.cuisine",
-        "physical_name": "cuisine"
-      },
-      {
-        "classification": "internal",
-        "data_type": "string",
-        "dataset_id": "orders_current",
         "id": "orders_current.platform",
         "physical_name": "platform"
       },
@@ -177,10 +159,13 @@
       "certification": {
         "drafted_by": "a Claude agent standing in for the drafting model, validated by the product's validator; the product's own model was not called",
         "scope": "counts and dimensions only; amount sums, tip sum and averages are NOT certified (see docs/design/ORDERS_CURRENT_CONTRACT_REVIEW.md)",
-        "scope_digest": "39065f03c01ce6a94b911063c0e08a107c90a885af584478098421c97cfb7385",
-        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, orders_current_certify_counts)",
+        "scope_digest": "9d09ad6df306a6205778650c5ee9a8cb514ed04aa9560c0e5c7787f787543732",
+        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, orders_current_certify_counts); re-certified without cuisine on 2026-11-28 (withdraw_cuisine_dimension)",
         "synonyms": "none: the agent-proposed words were not reviewed",
-        "view_note": "the meaning of order_count lives in the view dev.compass_synthetic_food_delivery.orders_current; if the view changes, this meaning changes: version them together"
+        "view_note": "the meaning of order_count lives in the view dev.compass_synthetic_food_delivery.orders_current; if the view changes, this meaning changes: version them together",
+        "withdrawn_dimensions": {
+          "cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification."
+        }
       }
     },
     "metrics": [
@@ -215,7 +200,7 @@
     ],
     "policies": [],
     "tenant_id": "synthetic",
-    "version": "2026-11-21"
+    "version": "2026-11-28"
   },
   "lifecycle": "certified"
 }

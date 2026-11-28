@@ -58,16 +58,6 @@
         "dataset_id": "orders_current",
         "dimension_type": "categorical",
         "entity_id": null,
-        "field_id": "orders_current.cuisine",
-        "id": "cuisine",
-        "owner_ids": [
-          "team.semantic-owners"
-        ]
-      },
-      {
-        "dataset_id": "orders_current",
-        "dimension_type": "categorical",
-        "entity_id": null,
         "field_id": "orders_current.platform",
         "id": "platform",
         "owner_ids": [
@@ -138,16 +128,6 @@
         "dataset_id": "orders_usd_gross",
         "dimension_type": "categorical",
         "entity_id": null,
-        "field_id": "orders_usd_gross.cuisine",
-        "id": "usd_cuisine",
-        "owner_ids": [
-          "team.semantic-owners"
-        ]
-      },
-      {
-        "dataset_id": "orders_usd_gross",
-        "dimension_type": "categorical",
-        "entity_id": null,
         "field_id": "orders_usd_gross.platform",
         "id": "usd_platform",
         "owner_ids": [
@@ -210,13 +190,6 @@
         "classification": "internal",
         "data_type": "string",
         "dataset_id": "orders_current",
-        "id": "orders_current.cuisine",
-        "physical_name": "cuisine"
-      },
-      {
-        "classification": "internal",
-        "data_type": "string",
-        "dataset_id": "orders_current",
         "id": "orders_current.platform",
         "physical_name": "platform"
       },
@@ -268,13 +241,6 @@
         "dataset_id": "orders_usd_gross",
         "id": "orders_usd_gross.country",
         "physical_name": "country"
-      },
-      {
-        "classification": "internal",
-        "data_type": "string",
-        "dataset_id": "orders_usd_gross",
-        "id": "orders_usd_gross.cuisine",
-        "physical_name": "cuisine"
       },
       {
         "classification": "internal",
@@ -342,16 +308,20 @@
         "scope": "the union of two contracts the owner certified earlier, with no new definition; tip_total is NOT certified; no synonyms",
         "sources": {
           "food-delivery-orders-current": {
-            "digest": "db327762beebb3a6e50c8a9c756d8a0284f574c478d74ea77ba257caf70ea7a3",
-            "version": "2026-11-21"
+            "digest": "0fffd948d2c84414987c1a665d26a58184cf753a20f3fc6731d4bb537e59f621",
+            "version": "2026-11-28"
           },
           "food-delivery-orders-usd-gross": {
-            "digest": "f00c4f97743b8fccdd8f7d908ecf5e19747a2ea1e039edecc5ae5e0428e94444",
-            "version": "2026-11-21"
+            "digest": "7ae8169634ced02c2b545c20017ed7d8b9a21ef1870abb420827f21d273ee020",
+            "version": "2026-11-28"
           }
         },
-        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, synthetic_views_combined_contract)",
-        "view_note": "the rules live in the views orders_current and orders_usd_gross; if a view changes, the meaning changes: version them together"
+        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, synthetic_views_combined_contract); re-certified without cuisine on 2026-11-28 (withdraw_cuisine_dimension)",
+        "view_note": "the rules live in the views orders_current and orders_usd_gross; if a view changes, the meaning changes: version them together",
+        "withdrawn_dimensions": {
+          "cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification.",
+          "usd_cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification."
+        }
       }
     },
     "metrics": [
@@ -504,7 +474,7 @@
     ],
     "policies": [],
     "tenant_id": "synthetic",
-    "version": "2026-11-21"
+    "version": "2026-11-28"
   },
   "lifecycle": "certified"
 }

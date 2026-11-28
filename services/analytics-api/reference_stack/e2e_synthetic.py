@@ -35,8 +35,9 @@ GAPS = {  # truth key -> what a contract over the curated views cannot do yet
     "refunds_usd_cents": "reversal rows are not in the curated views", "net_value_usd_cents": "needs refunds, and reversal rows are not in the curated views",
     "reversal_rows": "reversal rows are not in the curated views",
 }
-NOT_CERTIFIED = {  # extra gaps for the certified orders_current contract: it holds counts and dimensions only
+NOT_CERTIFIED = {  # extra gaps for the certified orders_current contract: it holds counts and dimensions only; cuisine was withdrawn on 2026-11-28
     "gross_value_usd_cents": "amount sums are not certified on orders_current", "tip_card_usd_cents": "amount sums are not certified on orders_current",
+    "orders_by_cuisine": "cuisine was withdrawn from the certified contract on 2026-11-28 (spelling drift)",
     "delivery_minutes_sum": "averages and minute sums are not certified on orders_current", "delivery_minutes_count": "a timed-delivery count is not certified on orders_current",
 }
 CERTIFIED = SERVICE / "semantic_registry_synthetic/contracts/food-delivery-orders-current-v1.json"
