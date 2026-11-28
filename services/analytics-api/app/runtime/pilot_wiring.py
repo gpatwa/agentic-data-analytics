@@ -107,7 +107,8 @@ class GovernedRuntime:
     model_factory: Callable[[str], Any]  # request id -> a structured-output client
     explainer: Callable = template_explainer
     review_threshold: float = 5_000.0
-    max_cost_units: float = 10_000.0
+    max_cost_units: float = 10_000.0  # the run budget: an estimate above it fails the run before any statement executes
+    execution_max_cost_units: float = 1_000_000.0  # the gateway's own limit on a statement's estimated cost, a second bound beneath the run budget
     run_seconds: int = 120
     min_cohort: int | None = None
     run_id_key: bytes | None = None
@@ -196,7 +197,7 @@ class GovernedRuntime:
             ),
             "approve": review_decision_node(self.control),
             "execute": fake_execution_node(
-                GatewayExecutor(self.plans, gateways, self.results, ExecutionLimits(), tenant_id=identity.tenant_id)
+                GatewayExecutor(self.plans, gateways, self.results, ExecutionLimits(max_cost_units=self.execution_max_cost_units), tenant_id=identity.tenant_id)
             ),
             "result_validate": result_validation_node(
                 self.plans,
@@ -216,7 +217,7 @@ class GovernedRuntime:
             contract,
             compile_plan=lambda i, c: t.compiler.compile(i),
             gateway=t.gateway,
-            limits=ExecutionLimits(),
+            limits=ExecutionLimits(max_cost_units=self.execution_max_cost_units),
         )
 
     def runner(self, identity: AnalyticsIdentity, request: BootstrapRequest) -> AgentGraphRunner:
@@ -376,6 +377,7 @@ def build_pilot_runtime(
         model_factory=model_factory,
         review_threshold=settings.ANALYTICS_REVIEW_COST_THRESHOLD,
         max_cost_units=settings.ANALYTICS_RUN_MAX_COST_UNITS,
+        execution_max_cost_units=settings.ANALYTICS_EXECUTION_MAX_COST_UNITS,
         min_cohort=settings.ANALYTICS_MIN_COHORT,
         run_id_key=settings.ANALYTICS_RUN_ID_KEY.encode() if settings.ANALYTICS_RUN_ID_KEY else None,
         require_run_id_key=settings.ENV != "dev",

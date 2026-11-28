@@ -151,7 +151,7 @@ def test_compiler_injects_literal_policy_filters_without_caller_values(compiler_
     assert compiled.applied_filter_ids == ("paid_only",)
 
 
-def test_compiler_rejects_ratio_metrics_until_the_expression_is_governed(compiler_contract, compiler_intent):
+def test_compiler_rejects_a_ratio_that_refers_to_itself_or_to_another_ratio(compiler_contract, compiler_intent):
     contract_data = deepcopy(compiler_contract.model_dump())
     contract_data["metrics"] = [
         {
@@ -170,5 +170,6 @@ def test_compiler_rejects_ratio_metrics_until_the_expression_is_governed(compile
     intent_data["sort"] = [{"target_kind": "metric", "target_id": "conversion", "direction": "desc"}]
     intent = AnalyticalIntent.model_validate(intent_data)
 
-    with pytest.raises(CompilationError, match="ratio metrics are not supported"):
+    # Ratios of two plain metrics with the same required filters are supported (tests/test_compiler_ratio.py); a ratio of ratios, here a ratio of itself, is not.
+    with pytest.raises(CompilationError, match="ratio of ratios"):
         PostgreSQLCompiler().compile(intent, contract)

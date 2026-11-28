@@ -453,6 +453,12 @@ milestones:
       approved_at: 2026-11-28
       scope: "Items 6 and 7 of the owner's second priority list, local only: a cleaned cuisine (taken from restaurants, no spelling guessed) and a local-time order column, delivered as a NEW view orders_clean layered on orders_current (loader option --clean-view-only, dry-run only, checked on DuckDB against the generator's answer key), a draft contract over it, and a rerun of the 30 builder questions on DuckDB, plus the same questions against the certified orders_current contract. orders_current and its certified contract are NOT changed. Creating orders_clean in any warehouse is NOT approved: executing needs an approval that names orders_clean, with the statements shown first. Nothing is certified."
       record: "The owner answered \"Do item 6 and 7\" to the prioritised list on 2026-11-28."
+    ratio_metrics_and_cost_bound_settings:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-28
+      scope: "Two of the open items, offline: ratio metrics in the compiler, limited to a ratio of two plain metrics that share one set of required filters (anything else stays refused), and the gateway's per-statement cost limit as a setting (ANALYTICS_EXECUTION_MAX_COST_UNITS) beside the existing run budget, with both defaults unchanged. It does NOT approve adding a ratio metric to any contract (a new certified definition is the owner's), choosing a cost-bound value for any deployment or connection, creating orders_clean in a warehouse (that needs an approval that names it), certifying any contract, or a real-model run."
+      record: "The owner answered \"let's proceed with The rest of 'still open'\" on 2026-11-28."
     semantic_trust_e6:
       status: approved
       approved_by: user
