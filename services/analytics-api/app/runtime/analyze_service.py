@@ -423,6 +423,27 @@ def _refusal(base: dict[str, Any], references: list[str]) -> AnalyticsRefuseOutc
     )
 
 
+def _empty_match_note(intent: dict[str, Any] | None, result: Any) -> list[str]:
+    """A bare 0 (or an empty total) after a filter can mean "nothing matched" as easily as "the count is zero". Say which conditions were applied, so a person reads it as the former.
+    It adds a note only; the number, the claims and the evidence are unchanged."""
+    intent = intent or {}
+    rows = list(getattr(result, "rows", []) or [])
+    if len(rows) != 1 or len(rows[0]) != 1:
+        return []
+    cell = rows[0][0]
+    try:
+        if cell is not None and float(cell) != 0.0:
+            return []
+    except (TypeError, ValueError):
+        return []
+    parts = [f"{f['field_id'].split('.')[-1].replace('_', ' ')} {str(f['operator']).replace('_', ' ')} {', '.join(str(v)[:40] for v in f['values'])}" for f in intent.get("filters") or []]
+    if intent.get("time_range"):
+        parts.append("a time period")
+    if not parts:
+        return []
+    return [f"The result is zero or empty with these conditions applied: {'; '.join(parts)}. That can mean no row matched them, not only that the count is zero."]
+
+
 def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial) -> AnalyticsAnswerOutcome:
     explanation, result = material.explanation, material.result
     viz = explanation.visualization
@@ -431,7 +452,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
     )
     contract = ((state.intent or {}).get("semantic_contract") or {}).get("contract_version")
     return AnalyticsAnswerOutcome(
-        **base,
+        **{**base, "assumptions": [*base.get("assumptions", []), *_empty_match_note(state.intent, result)]},
         answer=answer,
         explanation_status=explanation.status,
         claims=[AnalyticsClaim(text=c.text, cites=list(c.cites)) for c in explanation.claims],
