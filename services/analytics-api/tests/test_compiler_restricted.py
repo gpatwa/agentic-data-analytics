@@ -54,4 +54,9 @@ def test_the_governed_path_refuses_it_end_to_end(tmp_path):
            "filters": [{"field_id": "lines.customer_id", "operator": "equals", "values": ["12346"]}]}
     res = e.score(ds, {"R17": bad}, cost_cap=1e9, confirm="habitual")
     r17 = next(r for r in res if r["id"] == "R17")
-    assert r17["status"] != "wrongly_answered", r17  # the question should be refused, and it is
+    assert r17["status"] == "correct_refusal" and r17["detail"] == "policy_restricted", r17  # refused, with a reason a person can read, not a generic failed run
+    import tempfile
+    from pathlib import Path
+
+    out = e.Env(ds, Path(tempfile.mkdtemp()), {"R17": bad}, cost_cap=1e9, confirm="habitual").ask(next(c for c in ds.cases if c.id == "R17"))["outcome"]
+    assert "restricted" in out["explanation"] and "12346" not in out["explanation"]

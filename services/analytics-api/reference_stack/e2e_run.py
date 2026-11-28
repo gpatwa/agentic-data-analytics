@@ -35,7 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--report", type=Path)
     sc.add_argument("--model-note", default="a Claude agent standing in for the model, given the exact prompt the product builds and nothing else")
     rec = sub.add_parser("record", help="ask a live model (from the environment's settings) every question's product prompt and save its replies")
-    rec.add_argument("out", type=Path)
+    rec.add_argument("out", type=Path, help="the replies file; with --repeats N, OUT-1.json ... OUT-N.json")
+    rec.add_argument("--repeats", type=int, default=1, help="ask every question N times (the spread across repeats is itself a measure)")
     mx = sub.add_parser("matrix", help="the five setups side by side, from recorded model replies and recorded blind synonyms")
     mx.add_argument("replies", type=Path)
     mx.add_argument("synonyms", type=Path)
@@ -68,10 +69,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "record":
             from reference_stack import live_model
 
+            if not 1 <= args.repeats <= 10:
+                print("refused: --repeats must be 1 to 10", file=sys.stderr)
+                return 2
             client = live_model.build_client()
-            replies = live_model.record_replies(client, e.capture_prompts(dataset))
-            args.out.write_text(json.dumps(replies, indent=1))
-            print(f"recorded {len(replies)} replies from {live_model.describe()}")
+            prompts = e.capture_prompts(dataset)
+            for i in range(1, args.repeats + 1):
+                replies = live_model.record_replies(client, prompts)
+                target = args.out if args.repeats == 1 else args.out.with_name(f"{args.out.stem}-{i}{args.out.suffix}")
+                target.write_text(json.dumps(replies, indent=1))
+            print(f"recorded {args.repeats} x {len(prompts)} replies from {live_model.describe()}")
             return 0
         if args.action == "matrix":
             proposed = {k: v for k, v in e.load_json(args.synonyms).items() if k != "notes"}

@@ -526,3 +526,20 @@ def test_a_run_budget_below_a_questions_estimate_refuses_it_and_a_raised_one_ans
     reply = {"R03": intent("invoice_lines")}
     assert e.score(ds, reply, cost_cap=1e9)[2]["status"] == "correct"
     assert e.score(ds, reply, cost_cap=1e-6)[2]["status"] == "false_refusal"  # an estimate above the bound fails the run before any statement executes
+
+
+def test_recording_with_repeats_writes_one_file_per_repeat_and_refuses_a_silly_count(data, tmp_path, monkeypatch):
+    from reference_stack import e2e_run, live_model
+
+    calls = []
+
+    class Fake:
+        def complete_json(self, *, prompt, schema, max_tokens):
+            calls.append(prompt)
+            return {"unsupported_request": True}
+
+    monkeypatch.setattr(live_model, "build_client", lambda settings=None: Fake())
+    out = tmp_path / "replies.json"
+    assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "3"]) == 0
+    assert sorted(p.name for p in tmp_path.glob("replies-*.json")) == ["replies-1.json", "replies-2.json", "replies-3.json"] and len(calls) == 3 * 18
+    assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "11"]) == 2

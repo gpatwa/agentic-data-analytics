@@ -56,7 +56,7 @@ def certified_vocabulary(document: SemanticRegistryDocument) -> str:
                 for d in contract.dimensions
             ],
             "filterable_fields": [
-                {"field_id": f.id, "data_type": f.data_type, **_words(f, display=False)}
+                {"field_id": f.id, "data_type": f.data_type, **_words(f, display=False), **({"known_values": list(f.known_values)} if f.known_values else {})}
                 for f in fields.values()
                 if f.classification != "restricted"
             ],

@@ -380,6 +380,28 @@ class GovernedAnalyzeService:
                 explanation="This question is not one the certified analytics can answer.",
                 remediation="Ask about a certified metric or dimension, or contact the data owner.",
             )
+        refs = [error.message_reference for error in state.errors]
+        if any(r.endswith("ontology:value_not_found") for r in refs):
+            return AnalyticsRefuseOutcome(
+                **base,
+                reason_code="unsupported_request",
+                explanation="A value in the question is not one of the known values for that field, so nothing was answered. A zero here would have meant \"no such value\", not \"none\".",
+                remediation="Check the spelling of the value, or ask the data owner for the list of known values.",
+            )
+        if any(":restricted_field" in r for r in refs):
+            return AnalyticsRefuseOutcome(
+                **base,
+                reason_code="policy_restricted",
+                explanation="The question asks to filter or group by a field the certified definitions mark as restricted.",
+                remediation="Ask for a total, or a breakdown by an allowed dimension.",
+            )
+        if any(":ratio_unsupported" in r for r in refs):
+            return AnalyticsRefuseOutcome(
+                **base,
+                reason_code="unsupported_request",
+                explanation="This ratio needs a calculation the analytics cannot do yet (its two sides need different conditions).",
+                remediation="Ask for the two numbers separately, or ask the data owner to add a ratio over the same conditions.",
+            )
         if kind == "refused":
             return _refusal(base, [error.message_reference for error in state.errors if error.code == "policy_denied"])
         if kind == "review_required":

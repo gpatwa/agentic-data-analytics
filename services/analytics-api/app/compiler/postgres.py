@@ -21,7 +21,11 @@ from packages.platform_contracts.semantic import (
 
 
 class CompilationError(ValueError):
-    """Raised when a valid intent needs compiler behavior outside this spike."""
+    """Raised when a valid intent needs compiler behavior outside this spike. `code` is a stable word a caller may turn into a plain refusal; the message is never shown to a requester."""
+
+    def __init__(self, message: str = "", code: str = "compile_error") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -83,9 +87,9 @@ class PostgreSQLCompiler:
         # measure of a certified aggregate (a distinct count), never a filter or a grouping.
         restricted = {field.id for field in contract.fields if field.classification == "restricted"}
         if any(filter_.field_id in restricted for filter_ in intent.filters):
-            raise CompilationError("a restricted field cannot be used in a filter")
+            raise CompilationError("a restricted field cannot be used in a filter", code="restricted_field")
         if any(dimension.field_id in restricted for dimension in selected_dimensions):
-            raise CompilationError("a restricted field cannot be used as a grouping")
+            raise CompilationError("a restricted field cannot be used as a grouping", code="restricted_field")
         # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
         for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
             if dimension.dimension_type == "temporal" and not group.time_granularity:
@@ -146,13 +150,13 @@ def _check_ratio(metric: SemanticMetric, metrics: dict[str, SemanticMetric], dat
     applied to the whole statement would silently change one side."""
     num, den = metrics.get(metric.numerator_metric_id or ""), metrics.get(metric.denominator_metric_id or "")
     if num is None or den is None:
-        raise CompilationError("a ratio metric names a numerator and a denominator that are not in the contract")
+        raise CompilationError("a ratio metric names a numerator and a denominator that are not in the contract", code="ratio_unsupported")
     if num.aggregation == "ratio" or den.aggregation == "ratio":
-        raise CompilationError("a ratio of ratios is not supported")
+        raise CompilationError("a ratio of ratios is not supported", code="ratio_unsupported")
     if num.dataset_id != dataset_id or den.dataset_id != dataset_id:
-        raise CompilationError("a ratio metric's numerator and denominator must come from the intent dataset")
+        raise CompilationError("a ratio metric's numerator and denominator must come from the intent dataset", code="ratio_unsupported")
     if not (set(num.required_filter_ids) == set(den.required_filter_ids) == set(metric.required_filter_ids)):
-        raise CompilationError("ratio metrics need the same required filters on the ratio, its numerator and its denominator")
+        raise CompilationError("ratio metrics need the same required filters on the ratio, its numerator and its denominator", code="ratio_unsupported")
 
 
 def _metric_sql(metric: SemanticMetric, fields: dict[str, SemanticField], d: SQLDialect, metrics: dict[str, SemanticMetric] | None = None) -> str:
