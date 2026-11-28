@@ -476,3 +476,32 @@ def test_the_clean_contract_offers_one_time_dimension_and_it_is_local(synth, tmp
     times = [d for d in c.dimensions if d.dimension_type == "temporal"]
     assert [d.id for d in times] == ["order_date"] and times[0].field_id == "orders.order_local_ts"  # no UTC dimension to pick by mistake
     assert {f.physical_name for f in c.fields if f.classification == "restricted"} == {"customer_id", "customer_email", "courier_phone", "delivery_address"}
+
+
+# ---- a zero after a filter is flagged -------------------------------------------------------------------------------------------------------------
+
+
+def test_a_zero_after_a_filter_carries_a_note_and_a_real_number_or_a_bare_zero_does_not():
+    from types import SimpleNamespace
+
+    from app.runtime.analyze_service import _empty_match_note
+
+    filt = {"filters": [{"field_id": "orders.is_reversal", "operator": "equals", "values": [True]}]}
+    for zero in (0, 0.0, "0", "0.00", None):
+        note = _empty_match_note(filt, SimpleNamespace(rows=[[zero]]))
+        assert len(note) == 1 and "is reversal equals True" in note[0] and "no row matched" in note[0]
+    assert _empty_match_note(filt, SimpleNamespace(rows=[["12"]])) == []  # a real number
+    assert _empty_match_note({}, SimpleNamespace(rows=[[0]])) == []  # no condition applied: a zero is just a zero
+    assert _empty_match_note(filt, SimpleNamespace(rows=[["a", "b"]])) == [] and _empty_match_note(filt, SimpleNamespace(rows=[])) == []
+    assert "a time period" in _empty_match_note({"time_range": {"dimension_id": "d"}}, SimpleNamespace(rows=[[0]]))[0]
+
+
+def test_the_governed_answer_to_a_filter_that_matches_nothing_says_so(data):
+    ds = retail.build(data)
+    reply = intent("cancellation_amount", filters=[{"field_id": "lines.country", "operator": "equals", "values": ["Atlantis"]}])
+    env = e.Env(ds, __import__("pathlib").Path(__import__("tempfile").mkdtemp()), {"R10": reply}, cost_cap=1e9, confirm="habitual")
+    body = env.ask(next(c for c in ds.cases if c.id == "R10"))
+    out = body["outcome"]
+    assert out["outcome"] == "answer" and any("country equals Atlantis" in a and "no row matched" in a for a in out["assumptions"])
+    ok = env.ask(next(c for c in ds.cases if c.id == "R03"))  # no reply recorded for it: refused, and a refusal carries no such note
+    assert ok["outcome"].get("assumptions", []) == [] or ok["outcome"]["outcome"] != "answer"
