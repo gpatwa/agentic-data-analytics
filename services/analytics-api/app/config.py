@@ -51,7 +51,8 @@ class Settings(BaseSettings):
     ANALYTICS_RUN_ID_KEY: str | None = None  # secret, at least 32 bytes; required outside dev
     ANALYTICS_MIN_COHORT: int | None = None
     ANALYTICS_REVIEW_COST_THRESHOLD: float = 5_000.0
-    ANALYTICS_RUN_MAX_COST_UNITS: float = 10_000.0
+    ANALYTICS_RUN_MAX_COST_UNITS: float = 10_000.0  # the run budget (an estimate above it fails the run); size it to the tables a deployment serves
+    ANALYTICS_EXECUTION_MAX_COST_UNITS: float = 1_000_000.0  # the gateway's limit on one statement's estimated cost; both defaults are unchanged
     ANALYTICS_LEASE_SECONDS: int = 120
     AZURE_OPENAI_ENDPOINT: str | None = None
     AZURE_OPENAI_API_KEY: str | None = None

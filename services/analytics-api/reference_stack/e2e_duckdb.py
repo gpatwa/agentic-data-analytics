@@ -24,7 +24,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -34,8 +33,6 @@ from app.compiler import DuckDBCompilerAdapter
 from app.compiler.service import CertifiedIntentCompiler
 from app.context.registry_context import CertifiedContracts, certified_vocabulary, context_from_contract
 from app.execution import DuckDBGateway
-from app.execution.gateway import ExecutionLimits
-from app.runtime import pilot_wiring
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.pilot_wiring import GovernedRuntime
 from packages.platform_contracts.semantic import SemanticRegistryDocument
@@ -152,18 +149,16 @@ class Env:
         stack = build_stack("duckdb", workdir / "control")
         # The pilot's default bounds (a run budget of 10,000 cost units, an execution limit of 1,000,000) are sized for small tables. `cost_cap` raises both,
         # for a real table of a million rows; without it the product's own defaults apply and the report shows what they refuse.
-        self._limits = (lambda: ExecutionLimits(max_cost_units=cost_cap)) if cost_cap is not None else ExecutionLimits
-        with mock.patch.object(pilot_wiring, "ExecutionLimits", self._limits):
-            runtime = GovernedRuntime(
-                control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=DuckDBGateway(dataset.sources, allowed_root=allowed),
-                compiler=CertifiedIntentCompiler(registry, DuckDBCompilerAdapter()), contracts=CertifiedContracts([document]),
-                contexts={TENANT: context_from_contract(document)}, vocabularies={TENANT: certified_vocabulary(document)},
-                model_factory=_Model(self), coverage_tenants=frozenset({TENANT}) if coverage else frozenset(), review_threshold=1e12,
-                confirm_tenants=frozenset({TENANT}) if (confirm or s6) else frozenset(),
-                **({} if cost_cap is None else {"max_cost_units": cost_cap}),
-            )
-            service = runtime.service()
-            feedback = runtime.feedback_service()
+        runtime = GovernedRuntime(
+            control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=DuckDBGateway(dataset.sources, allowed_root=allowed),
+            compiler=CertifiedIntentCompiler(registry, DuckDBCompilerAdapter()), contracts=CertifiedContracts([document]),
+            contexts={TENANT: context_from_contract(document)}, vocabularies={TENANT: certified_vocabulary(document)},
+            model_factory=_Model(self), coverage_tenants=frozenset({TENANT}) if coverage else frozenset(), review_threshold=1e12,
+            confirm_tenants=frozenset({TENANT}) if (confirm or s6) else frozenset(),
+            **({} if cost_cap is None else {"max_cost_units": cost_cap, "execution_max_cost_units": cost_cap}),
+        )
+        service = runtime.service()
+        feedback = runtime.feedback_service()
         app = FastAPI()
 
         async def no_key() -> None:
@@ -176,16 +171,15 @@ class Env:
     def ask(self, case: Case) -> dict[str, Any]:
         self.current, self.n = case.id, self.n + 1
         headers = {"Authorization": f"Bearer {self.stack.token('requester')}", "Idempotency-Key": f"e2e-duckdb-{self.n:06d}-{case.id}"}
-        with mock.patch.object(pilot_wiring, "ExecutionLimits", self._limits):
-            body = self.client.post(f"{URL}/analyze", json={"request_text": case.question, "purpose": PURPOSE}, headers=headers).json()
-            if body.get("state") == "waiting_clarification" and self.confirm:
-                (question,) = body["outcome"]["questions"]
-                say_yes = self.confirm == "habitual" or case.expect == "answer"
-                choice = question["choices"][0]["id"] if say_yes else "none"
-                auth = {"Authorization": f"Bearer {self.stack.token('requester')}"}
-                body = self.client.post(f"{URL}/runs/{body['run_id']}/clarify", json={"purpose": PURPOSE, "ambiguity_code": "interpretation", "selected_id": choice}, headers=auth).json()
-                self.asked = getattr(self, "asked", 0) + 1
-            return body
+        body = self.client.post(f"{URL}/analyze", json={"request_text": case.question, "purpose": PURPOSE}, headers=headers).json()
+        if body.get("state") == "waiting_clarification" and self.confirm:
+            (question,) = body["outcome"]["questions"]
+            say_yes = self.confirm == "habitual" or case.expect == "answer"
+            choice = question["choices"][0]["id"] if say_yes else "none"
+            auth = {"Authorization": f"Bearer {self.stack.token('requester')}"}
+            body = self.client.post(f"{URL}/runs/{body['run_id']}/clarify", json={"purpose": PURPOSE, "ambiguity_code": "interpretation", "selected_id": choice}, headers=auth).json()
+            self.asked = getattr(self, "asked", 0) + 1
+        return body
 
 
 def capture_prompts(dataset: Dataset, workdir: Path | None = None, *, coverage: bool = True) -> dict[str, dict[str, str]]:

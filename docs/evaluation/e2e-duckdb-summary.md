@@ -63,3 +63,9 @@ A real language model's choices, real users (the careful and habitual users are 
 ## What this opens
 
 The same questions and keys can be run on Databricks unchanged, once the same data is loaded there (a separate approval, with the Retail and Olist tables). Decisions that are the owner's: enabling S6 for the sandbox tenant; the business vocabulary for "revenue", "invoices" and "units" in a certified contract; cost bounds per connection; whether a filter on a confidential field may be answered.
+
+## Ratio metrics and cost bounds (2026-11-28)
+
+**Ratio metrics.** The compiler now supports a ratio of two plain metrics that share one set of required filters (`SUM(x) * 1.0 / NULLIF(COUNT(DISTINCT y), 0)`; a zero denominator is NULL, never an error). On the real Online Retail II data, average invoice value (sales amount over sales invoices) comes out at 459.10 through the governed path, equal to the independent number. A ratio whose two sides need different filters (a refund rate: refunded orders over all orders) and a ratio of ratios stay refused: they need conditional aggregation, which this compiler does not do. Adding the metric to a contract is a new certified definition and is yours to decide.
+
+**Cost bounds are settings.** `ANALYTICS_RUN_MAX_COST_UNITS` (the run budget) was already a setting; the gateway's own limit on one statement's estimated cost is now `ANALYTICS_EXECUTION_MAX_COST_UNITS`. Both defaults are unchanged (10,000 and 1,000,000), so no deployment changes behaviour. The bounds are per deployment, not per connection: a per-connection value needs a column on the connection record, which is a schema change and your decision. The value to use for a deployment that serves million-row tables is also yours.

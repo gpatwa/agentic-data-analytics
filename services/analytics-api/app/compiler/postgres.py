@@ -75,8 +75,10 @@ class PostgreSQLCompiler:
             raise CompilationError("this compiler supports metrics from the intent dataset only")
         if any(dimension.dataset_id != dataset.id for dimension in selected_dimensions):
             raise CompilationError("this compiler supports groupings from the intent dataset only")
-        if any(metric.aggregation == "ratio" for metric in selected_metrics):
-            raise CompilationError("ratio metrics are not supported by this compiler spike")
+        metrics_by_id = {metric.id: metric for metric in contract.metrics}
+        for metric in selected_metrics:
+            if metric.aggregation == "ratio":
+                _check_ratio(metric, metrics_by_id, dataset.id)
         # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
         for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
             if dimension.dimension_type == "temporal" and not group.time_granularity:
@@ -91,7 +93,7 @@ class PostgreSQLCompiler:
             _dimension_sql(group.time_granularity, dimension, selected_fields[dimension.field_id], self.sql_dialect)
             for group, dimension in zip(intent.group_by, selected_dimensions, strict=True)
         ]
-        metrics = [_metric_sql(metric, selected_fields, self.sql_dialect) for metric in selected_metrics]
+        metrics = [_metric_sql(metric, selected_fields, self.sql_dialect, metrics_by_id) for metric in selected_metrics]
         select_items = [
             f"{expression} AS dimension_{index}" for index, expression in enumerate(dimensions)
         ] + [f"{expression} AS metric_{index}" for index, expression in enumerate(metrics)]
@@ -131,7 +133,27 @@ class PostgreSQLCompiler:
         )
 
 
-def _metric_sql(metric: SemanticMetric, fields: dict[str, SemanticField], d: SQLDialect) -> str:
+def _check_ratio(metric: SemanticMetric, metrics: dict[str, SemanticMetric], dataset_id: str) -> None:
+    """A ratio of two plain metrics that share one set of required filters: `SUM(x) / COUNT(DISTINCT y)` over the same rows. Anything else stays refused, because a ratio
+    whose two sides need different filters (a refund rate: refunded orders over all orders) needs conditional aggregation, which this compiler does not do, and a filter
+    applied to the whole statement would silently change one side."""
+    num, den = metrics.get(metric.numerator_metric_id or ""), metrics.get(metric.denominator_metric_id or "")
+    if num is None or den is None:
+        raise CompilationError("a ratio metric names a numerator and a denominator that are not in the contract")
+    if num.aggregation == "ratio" or den.aggregation == "ratio":
+        raise CompilationError("a ratio of ratios is not supported")
+    if num.dataset_id != dataset_id or den.dataset_id != dataset_id:
+        raise CompilationError("a ratio metric's numerator and denominator must come from the intent dataset")
+    if not (set(num.required_filter_ids) == set(den.required_filter_ids) == set(metric.required_filter_ids)):
+        raise CompilationError("ratio metrics need the same required filters on the ratio, its numerator and its denominator")
+
+
+def _metric_sql(metric: SemanticMetric, fields: dict[str, SemanticField], d: SQLDialect, metrics: dict[str, SemanticMetric] | None = None) -> str:
+    if metric.aggregation == "ratio":
+        metrics = metrics or {}
+        num, den = metrics[metric.numerator_metric_id or ""], metrics[metric.denominator_metric_id or ""]
+        # `* 1.0` keeps the division from truncating integer counts; NULLIF turns a zero denominator into NULL, never an error or an infinity.
+        return f"(({_metric_sql(num, fields, d)}) * 1.0 / NULLIF(({_metric_sql(den, fields, d)}), 0))"
     if metric.aggregation == "count":
         return "COUNT(*)"
     field = fields.get(metric.measure_field_id or "")

@@ -505,3 +505,24 @@ def test_the_governed_answer_to_a_filter_that_matches_nothing_says_so(data):
     assert out["outcome"] == "answer" and any("country equals Atlantis" in a and "no row matched" in a for a in out["assumptions"])
     ok = env.ask(next(c for c in ds.cases if c.id == "R03"))  # no reply recorded for it: refused, and a refusal carries no such note
     assert ok["outcome"].get("assumptions", []) == [] or ok["outcome"]["outcome"] != "answer"
+
+
+# ---- the cost bounds are settings, defaults unchanged -----------------------------------------------------------------------------------------------
+
+
+def test_the_cost_bound_settings_exist_and_their_defaults_are_unchanged():
+    from app.config import Settings
+
+    s = Settings(_env_file=None)
+    assert s.ANALYTICS_RUN_MAX_COST_UNITS == 10_000.0 and s.ANALYTICS_EXECUTION_MAX_COST_UNITS == 1_000_000.0
+    from app.runtime.pilot_wiring import GovernedRuntime
+
+    assert GovernedRuntime.__dataclass_fields__["max_cost_units"].default == 10_000.0
+    assert GovernedRuntime.__dataclass_fields__["execution_max_cost_units"].default == 1_000_000.0
+
+
+def test_a_run_budget_below_a_questions_estimate_refuses_it_and_a_raised_one_answers(data):
+    ds = retail.build(data)
+    reply = {"R03": intent("invoice_lines")}
+    assert e.score(ds, reply, cost_cap=1e9)[2]["status"] == "correct"
+    assert e.score(ds, reply, cost_cap=1e-6)[2]["status"] == "false_refusal"  # an estimate above the bound fails the run before any statement executes
