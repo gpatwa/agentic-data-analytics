@@ -79,6 +79,13 @@ class PostgreSQLCompiler:
         for metric in selected_metrics:
             if metric.aggregation == "ratio":
                 _check_ratio(metric, metrics_by_id, dataset.id)
+        # A restricted field is never offered to a model, but hiding it from a prompt is not enforcement: an intent from any source is checked here. A restricted field may be the
+        # measure of a certified aggregate (a distinct count), never a filter or a grouping.
+        restricted = {field.id for field in contract.fields if field.classification == "restricted"}
+        if any(filter_.field_id in restricted for filter_ in intent.filters):
+            raise CompilationError("a restricted field cannot be used in a filter")
+        if any(dimension.field_id in restricted for dimension in selected_dimensions):
+            raise CompilationError("a restricted field cannot be used as a grouping")
         # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
         for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
             if dimension.dimension_type == "temporal" and not group.time_granularity:
