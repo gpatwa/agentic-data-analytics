@@ -1,0 +1,375 @@
+{
+ "R01": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000001-R01",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_amount"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R02": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000002-R02",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancellation_amount"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R03": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000003-R03",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "invoice_lines"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R04": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000004-R04",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "distinct_invoices"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R05": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000005-R05",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "customers"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R06": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000006-R06",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "units_sold",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R07": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000007-R07",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_amount"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "country"
+   }
+  ],
+  "filters": [
+   {
+    "field_id": "lines.country",
+    "operator": "in",
+    "values": [
+     "United Kingdom",
+     "Germany",
+     "France"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "R08": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000008-R08",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_amount",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "invoice_date",
+   "start": "2010-12-01T00:00:00Z",
+   "end": "2011-01-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R09": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000009-R09",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_amount"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "lines.country",
+    "operator": "equals",
+    "values": [
+     "Germany"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "R10": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000010-R10",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancellation_amount"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "lines.country",
+    "operator": "equals",
+    "values": [
+     "United Kingdom"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "R11": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000011-R11",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "average_invoice_value"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R12": {
+  "unsupported_request": true
+ },
+ "R13": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000013-R13",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "units_sold"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "product"
+   }
+  ],
+  "time_range": null,
+  "filters": [],
+  "sort": [
+   {
+    "target_kind": "metric",
+    "target_id": "units_sold",
+    "direction": "desc"
+   }
+  ],
+  "limit": 1
+ },
+ "R14": {
+  "unsupported_request": true
+ },
+ "R15": {
+  "unsupported_request": true
+ },
+ "R16": {
+  "unsupported_request": true
+ },
+ "R17": {
+  "unsupported_request": true
+ },
+ "R18": {
+  "unsupported_request": true
+ },
+ "R19": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000019-R19",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_invoices",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R20": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000020-R20",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "sales_amount"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "product"
+   }
+  ],
+  "sort": [
+   {
+    "target_kind": "metric",
+    "target_id": "sales_amount",
+    "direction": "desc"
+   }
+  ],
+  "limit": 3
+ },
+ "R21": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000021-R21",
+  "tenant_id": "tenant-a",
+  "dataset_id": "lines",
+  "semantic_contract": {
+   "contract_id": "online-retail-ii",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "goods_sales"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ }
+}

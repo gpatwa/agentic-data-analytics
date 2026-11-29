@@ -4,6 +4,8 @@ Configuration comes from the environment (and the usual `.env`), never from a fl
 
     Azure OpenAI:      AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT (and AZURE_OPENAI_API_VERSION, AZURE_OPENAI_REASONING_EFFORT)
     OpenAI-compatible: ANALYTICS_LLM_API_KEY or OPENAI_API_KEY, ANALYTICS_LLM_MODEL, ANALYTICS_LLM_BASE_URL
+    Anthropic:         ANTHROPIC_API_KEY and ANALYTICS_LLM_MODEL (a Claude model id); used only when neither of the above is set. Evaluation harness only:
+                       the deployed app does not read it.
 
 What leaves this computer: the product's own prompt for each question, which holds the certified vocabulary (metric, dimension and field ids and display names,
 synonyms) and the question text, plus the tenant id. **No row of data and no value from the data is ever in it**: the model interprets a question, it never
@@ -12,6 +14,9 @@ reads the table. Read the contract's names and the questions you type before poi
 
 from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
 from typing import Any
 
 from app.config import Settings
@@ -22,8 +27,55 @@ class LiveModelNotConfigured(RuntimeError):
     """Raised with a fixed message that names the settings to provide, never a value."""
 
 
-def build_client(settings: Settings | None = None) -> OpenAIStructuredClient:
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+def anthropic_key() -> str | None:
+    """ANTHROPIC_API_KEY from the environment, else from the git-ignored `.env` in this service's folder. Never printed."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return os.environ["ANTHROPIC_API_KEY"]
+    if ENV_FILE.is_file():
+        for line in ENV_FILE.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == "ANTHROPIC_API_KEY" and value.strip():
+                return value.strip().strip("\"'")
+    return None
+
+
+class AnthropicStructuredClient:
+    """The same `complete_json` contract as the product's client, over the Anthropic Messages API (the schema in the system prompt, a JSON object back, as the OpenAI client does; no sampling parameter and no forced tool call, current models accept neither)."""
+
+    def __init__(self, client: Any, *, model: str, timeout_seconds: float = 120.0) -> None:
+        self._client, self._model, self._timeout = client, model, timeout_seconds
+
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:
+        import anthropic
+
+        try:
+            response = self._client.messages.create(
+                model=self._model, max_tokens=max_tokens + 8000, timeout=self._timeout, messages=[{"role": "user", "content": prompt}],
+                system="Reply with one JSON object that follows this JSON schema, and nothing else: " + json.dumps(schema),
+            )
+        except anthropic.APITimeoutError as exc:
+            raise TimeoutError("model timed out") from exc
+        except (anthropic.APIConnectionError, anthropic.RateLimitError, anthropic.InternalServerError) as exc:
+            raise ConnectionError(type(exc).__name__) from exc
+        text = "".join(getattr(b, "text", "") for b in response.content).strip()
+        if text.startswith("```"):
+            text = text.strip("`").removeprefix("json").strip()
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return text  # the intent node treats unparseable output as malformed; it is never retried
+
+
+def build_client(settings: Settings | None = None) -> Any:
     s = settings or Settings()
+    if not (s.AZURE_OPENAI_ENDPOINT or s.ANALYTICS_LLM_API_KEY or s.OPENAI_API_KEY) and anthropic_key():
+        import anthropic
+
+        # The endpoint is fixed on purpose: an ANTHROPIC_BASE_URL or token from another tool in the environment must never receive this key or these prompts.
+        return AnthropicStructuredClient(anthropic.Anthropic(api_key=anthropic_key(), base_url="https://api.anthropic.com", auth_token=None), model=s.ANALYTICS_LLM_MODEL)
     if s.AZURE_OPENAI_ENDPOINT:
         if not s.AZURE_OPENAI_API_KEY:
             raise LiveModelNotConfigured("AZURE_OPENAI_ENDPOINT is set but AZURE_OPENAI_API_KEY is not")
@@ -40,6 +92,8 @@ def describe(settings: Settings | None = None) -> str:
     s = settings or Settings()
     if s.AZURE_OPENAI_ENDPOINT:
         return f"Azure OpenAI, deployment {s.AZURE_OPENAI_DEPLOYMENT}"
+    if not (s.ANALYTICS_LLM_API_KEY or s.OPENAI_API_KEY) and anthropic_key():
+        return f"Anthropic, model {s.ANALYTICS_LLM_MODEL}"
     return f"an OpenAI-compatible endpoint, model {s.ANALYTICS_LLM_MODEL}"
 
 

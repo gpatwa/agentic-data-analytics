@@ -157,11 +157,24 @@ def cases(k: dict[str, Any], version: int = 1) -> tuple[Case, ...]:
     v2_changes = {
         "R13": a("R13", "Which product sold the most units?", k["top_product_units"]),
     }
+    if version >= 3:  # the compiler now supports a ratio of two plain metrics, so the average invoice value is answerable
+        v2_changes["R11"] = a("R11", "What is the average invoice value?", k["average_invoice_value"])
     extra = (
         a("R19", "How many invoices had sales?", k["sales_invoices"]),
         a("R20", "What were the top 3 products by sales amount?", k["top3_products_sales"]),
     )
+    if version >= 3:
+        extra += (a("R21", "What are our goods sales?", k["merchandise_sales"]),)
     return tuple(v2_changes.get(c.id, c) for c in base) + extra
+
+
+def build_certified(data_dir: Path) -> Dataset:
+    """The `online-retail-ii` contract as certified for DuckDB on 2026-11-28 (country list profiled from the data), over the same 21 questions."""
+    from reference_stack import online_retail_contract as orc
+
+    parquet = Path(data_dir) / "online_retail_ii.parquet"
+    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build(parquet),
+                   sources={TABLE: parquet}, cases=cases(keys(parquet), 3), certified_by_owner=True, note="`online-retail-ii` as certified for DuckDB on 2026-11-28 (no synonym; 'revenue' not defined).")
 
 
 def build(data_dir: Path, version: int = 1) -> Dataset:
