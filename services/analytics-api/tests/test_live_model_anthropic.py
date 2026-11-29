@@ -1,3 +1,7 @@
+import pytest
+
+pytest.importorskip("anthropic")  # an optional, evaluation-only dependency: CI does not install it
+
 from types import SimpleNamespace
 
 from reference_stack.live_model import AnthropicStructuredClient
