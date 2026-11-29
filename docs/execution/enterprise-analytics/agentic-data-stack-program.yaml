@@ -471,6 +471,12 @@ milestones:
       approved_at: 2026-11-28
       scope: "The Retail goods exclusion list as proposed: the 26 stock codes in NON_MERCHANDISE (reference_stack/e2e_online_retail.py): postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers. The DCGS* gift sets, PADS and SP1002 stay as goods. This is the owner's reading of the list that defines goods_sales and average_invoice_value in online-retail-ii (DuckDB only). Any change is a new contract version. It does NOT approve any warehouse step, serving the contract anywhere, or a synonym."
       record: "Asked \"Do you accept the Retail non-goods stock-code list?\" with options \"Accept the list\" and \"I'll edit it\"; the user answered \"Accept the list\" on 2026-11-28."
+    duckdb_warehouse_complete:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-29
+      scope: "The owner declares the DuckDB warehouse milestone complete: one warehouse proven end to end before any other (the rule of 2026-11-28). What the evidence is (docs/evaluation/real-model-run-results.md, e2e-duckdb-summary.md): the governed path over real data in DuckDB on the synthetic clean view, Online Retail II and Olist (internal use only), with certified-for-DuckDB contracts for the first two; a real-model run (claude-sonnet-5-5, five repeats) and paraphrase runs with zero wrong numbers in every setup. Known and accepted as open at completion: the planted-wrong-reading pilot has not run (kit in docs/evaluation/pilot-kit/), so S6 stays OFF for real users; API-model runs of the Retail and Olist paraphrases and the fifth synthetic paraphrase repeat were skipped by the owner, as was the dollar cost; the owner decisions in docs/evaluation/owner-decisions.md (business vocabulary for revenue, per-connection cost bounds, per-definition review of the two contracts) remain open. This lifts the pause on warehouse work in principle only: it does NOT approve any Databricks or Snowflake step, load, login or live run (each needs its own approval), serving a contract anywhere, S6 for real users, or certifying anything further."
+      record: "The owner wrote \"DuckDB is complete, record it, update the landing page\" on 2026-11-29, after being told what was and was not finished."
     semantic_trust_e6:
       status: approved
       approved_by: user
