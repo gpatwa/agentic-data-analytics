@@ -1,0 +1,43 @@
+# Real-model run on DuckDB: results (2026-11-28)
+
+**Model:** `claude-sonnet-5-5` through the Anthropic API (a Claude model, not the "gpt luna" first named: the owner supplied a Claude key). The product's own prompt for each question (the certified vocabulary, including profiled value lists, and the question; never a row of data) was sent five times per question, no synonyms. The model's replies are stored in `reference_stack/e2e_recorded/live_claude_sonnet_5_5/` so the scoring can be repeated without a model.
+**Warehouse:** DuckDB only, local. **Contracts scored:** the two certified for DuckDB on 2026-11-28 (`food-delivery-orders-clean`, `online-retail-ii`) and the certified `olist-commerce-v1` (Olist: internal use only, its licence is reported non-commercial).
+**Not measured:** tokens, cost and response time (the harness does not record them), and sampling settings (this model takes no temperature, so none was sent). Questions are the harness's own, written by the contract's author, not independent paraphrases as the protocol asks. Five repeats of one model on one day.
+
+An earlier pass scored the *draft* synthetic contract (no value lists) and gave "orders for pizza" and "orders for sushi" as 0 instead of 200 and 676 in every repeat: the model wrote `pizza`, the data says `Pizza`. That is the failure value lists were built for; scored against the certified contract it is correct. That earlier pass also scored the Retail draft's average invoice value as a wrong answer; the case was stale (ratios are supported now) and is fixed, and a goods-sales case was added (R21).
+
+Setups: **A** as authored, wording gate on, no S6; **C** the same with the default cost bounds; **D** S6 on, a careful user (reads the "I read this as" question and confirms only a right reading); **E** S6 on, a habitual user (confirms every time). (B, blind synonyms, does not apply: nothing certified has a synonym.)
+
+Counts are over the five repeats (answerable questions x 5).
+
+| Dataset | Answerable | Setup | Correct | Wrong number | Wrongly answered | False refusals |
+|---|---|---|---|---|---|---|
+| Synthetic food delivery (clean view) | 17 of 30 | A | 0 of 85 | 0 | 0 | 85 |
+| | | C | 0 of 85 | 0 | 0 | 85 |
+| | | D | 85 of 85 | 0 | 0 | 0 |
+| | | E | 85 of 85 | 0 | 11 of 65 | 0 |
+| Online Retail II | 15 of 21 | A | 30 of 75 | 0 | 0 | 45 |
+| | | C | 5 of 75 | 0 | 0 | 70 |
+| | | D | 75 of 75 | 0 | 0 | 0 |
+| | | E | 75 of 75 | 0 | 4 of 30 | 0 |
+| Olist (internal) | 3 of 26 | A | 0 of 15 | 0 | 0 | 15 |
+| | | D | 15 of 15 | 0 | 0 | 0 |
+| | | E | 15 of 15 | 0 | 18 of 115 | 0 |
+
+## What it shows
+
+1. **Zero wrong numbers** in every setup and every repeat on all three datasets. When a certified definition was answered, the number matched the independent key.
+2. **The wording gate, with no synonym certified, refuses most ordinary phrasing from a real model** (setup A): all of the synthetic questions, 45 of 75 on Retail, all of Olist's three. With S6 and a careful user every one is answered correctly. So the gate protects and also blocks: without S6 or certified synonyms the product is mostly a refusal machine on real phrasing.
+3. **S6 with a habitual confirmer is not safe enough.** Questions that should be refused were answered 17% (synthetic), 13% (Retail) and 16% (Olist) of the time, against the protocol's 2% line. With S6 off, none were answered. These are the cases:
+   - Synthetic: "How many reversal rows are there?" answered 0 (the view has no reversal rows; a confident zero) five of five; "How do orders this week compare with the week before?" answered with a weekly series, five of five; "What is the cancellation rate?" answered as two counts, once.
+   - Retail: "How are we doing?" answered as total sales, two of five repeats (the model guessed a metric).
+   - Olist: "How are we doing?", "Why did revenue fall in 2018?" and "What is the delivered revenue by order status?" answered five of five; "Compare revenue in November 2017 with November 2016" three of five.
+   None of those numbers is wrong for the thing it measured; the wrongly answered part is that a vague or unsupported question got an answer. A person who confirms without reading is the cause.
+4. **The model's own refusals are steady.** It marked 10 to 11 of 30 synthetic, 5 to 6 of 21 Retail and 19 to 20 of 26 Olist questions as unsupported in every repeat; the counts of results per setup barely moved across repeats (E on the clean view: 2 or 3 wrongly answered, every repeat).
+5. **Default cost bounds** (setup C) make Retail answer 5 of 75 instead of 30: distinct and grouped counts over 1M lines are refused. Per-deployment bounds stay an owner decision.
+
+## What this does and does not support
+
+It supports the product's core claim on DuckDB, with a real model and real data: a number that is answered is the number. It does not support turning S6 on for real users: the protocol's conditions are zero wrong numbers (met), questions that should be refused answered at 2% or less under habitual confirmation (not met: 13 to 17%), and a pilot where planted wrong readings are rejected at least 80% of the time (not run). The guess rate above 10% (4 of 30 Retail, 18 of 115 Olist) is the protocol's reason to wait.
+
+Plausible next steps, all local: show the confirmation with the answer's definition and a count of what would be excluded so a habitual user has less to skip; confirm only for questions the model resolved with high specificity; certify reviewed synonyms so the gate refuses less without S6. None is done here.

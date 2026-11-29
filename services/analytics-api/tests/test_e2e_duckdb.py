@@ -338,8 +338,9 @@ def test_the_live_model_needs_settings_and_never_prints_a_value(monkeypatch, cap
 
     from app.config import Settings
 
-    for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "ANALYTICS_LLM_API_KEY", "OPENAI_API_KEY"):
+    for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "ANALYTICS_LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(live_model, "ENV_FILE", tmp_path / "no.env")  # a developer's own .env must not change what this test sees
     with pytest.raises(live_model.LiveModelNotConfigured, match="ANALYTICS_LLM_API_KEY"):
         live_model.build_client(Settings(_env_file=None))
     with pytest.raises(live_model.LiveModelNotConfigured, match="AZURE_OPENAI_API_KEY"):

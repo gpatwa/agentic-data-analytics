@@ -1,6 +1,6 @@
 # Real-model run on DuckDB: the protocol (2026-11-28)
 
-Status: **not run.** It needs a model provider configured in your environment (Azure OpenAI, or an OpenAI-compatible endpoint; `reference_stack/live_model.py`). The option is built and tested with a fake client only. Local only: what is sent is the product's prompt for each question (the certified vocabulary, including any profiled value lists, and the question), never a row of data.
+Status: **run on 2026-11-28 with claude-sonnet-5-5; results in real-model-run-results.md.** It needs a model provider configured in your environment (Azure OpenAI, or an OpenAI-compatible endpoint; `reference_stack/live_model.py`). The option is built and tested with a fake client only. Local only: what is sent is the product's prompt for each question (the certified vocabulary, including any profiled value lists, and the question), never a row of data.
 
 Set it up: a key with a spending cap, temperature 0, a sandbox endpoint, and only the synthetic and Online Retail II data. Write 3 to 5 paraphrases per question, by someone other than the contract's author, and add them as cases.
 

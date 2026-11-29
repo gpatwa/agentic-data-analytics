@@ -144,3 +144,12 @@ def build_certified(data_dir: Path, work_dir: Path) -> Dataset:
     return Dataset(name="Synthetic food delivery, tier S, the owner's CERTIFIED orders_current contract", document=SemanticRegistryDocument.model_validate(raw), sources={VIEW: sources[VIEW]},
                    cases=cases(truth, certified=True), certified_by_owner=True,
                    note="`food-delivery-orders-current-v1` as certified (counts and eight dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.")
+
+
+def build_clean_certified(data_dir: Path, work_dir: Path) -> Dataset:
+    """The `food-delivery-orders-clean` contract as certified for DuckDB on 2026-11-28 (profiled value lists, no synonym), over the same 30 questions and keys."""
+    from reference_stack import orders_clean_contract as occ
+
+    ds = build(data_dir, work_dir)
+    return Dataset(name="Synthetic food delivery, tier S, the contract certified for DuckDB over orders_clean", document=occ.build(Path(data_dir), Path(work_dir) / "certified"), sources=ds.sources,
+                   cases=ds.cases, certified_by_owner=True, note="`food-delivery-orders-clean` as certified for DuckDB on 2026-11-28 (value lists, no synonym). Reversal rows are not in the view.")
