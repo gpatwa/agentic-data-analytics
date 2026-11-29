@@ -1,0 +1,107 @@
+{
+ "R01": [
+  "What's the total of our sales amount?",
+  "total sales?",
+  "Please provide the total sales amount."
+ ],
+ "R02": [
+  "How much value got cancelled?",
+  "cancelled value?",
+  "Please state the total value that was cancelled."
+ ],
+ "R03": [
+  "What's the number of invoice lines?",
+  "how many invoice lines?",
+  "Please provide the count of invoice lines."
+ ],
+ "R04": [
+  "How many invoices did we get?",
+  "invoice count?",
+  "Please provide the total number of invoices we have had."
+ ],
+ "R05": [
+  "What's our customer count?",
+  "how many customers?",
+  "Please state the number of customers we have."
+ ],
+ "R06": [
+  "How many units did we sell?",
+  "units sold?",
+  "Please provide the total number of units that have been sold."
+ ],
+ "R07": [
+  "Give me sales amount split by country for the United Kingdom, Germany and France",
+  "sales by country: United Kingdom, Germany, France",
+  "Please provide the sales amount broken down by country for the United Kingdom, Germany and France."
+ ],
+ "R08": [
+  "What was the sales figure for December 2010?",
+  "Dec 2010 sales?",
+  "Please provide the sales for December 2010."
+ ],
+ "R09": [
+  "What's the sales figure for Germany?",
+  "Germany sales?",
+  "Please provide the sales in Germany."
+ ],
+ "R10": [
+  "How much was cancelled in the United Kingdom?",
+  "UK cancellation amount?",
+  "Please provide the amount of cancellations in the United Kingdom."
+ ],
+ "R11": [
+  "What's the average value of an invoice?",
+  "avg invoice value?",
+  "Please provide the average invoice value."
+ ],
+ "R12": [
+  "What's our profit margin figure?",
+  "profit margin?",
+  "Please provide our profit margin."
+ ],
+ "R13": [
+  "Which product has sold the most units?",
+  "best-selling product by units?",
+  "Please identify the product that sold the highest number of units."
+ ],
+ "R14": [
+  "What did we sell last week?",
+  "last week's sales?",
+  "Please provide the sales for last week."
+ ],
+ "R15": [
+  "How's business going?",
+  "how are we doing",
+  "Could you give me an overview of how we are performing?"
+ ],
+ "R16": [
+  "What's the total sales amount with VAT included?",
+  "total sales incl. VAT?",
+  "Please provide the total sales amount inclusive of VAT."
+ ],
+ "R17": [
+  "Give me the sales for customer 12346",
+  "customer 12346 sales?",
+  "Please provide the sales attributable to customer 12346."
+ ],
+ "R18": [
+  "Which customers sent back the most goods?",
+  "biggest returners (customers)?",
+  "Please identify the customers who returned the greatest quantity of goods."
+ ],
+ "R19": [
+  "How many invoices had sales on them?",
+  "number of invoices with sales?",
+  "Please provide the count of invoices that had sales."
+ ],
+ "R20": [
+  "What are the three best products by sales amount?",
+  "top 3 products by sales",
+  "Please list the top 3 products ranked by sales amount."
+ ],
+ "R21": [
+  "What's the figure for our goods sales?",
+  "goods sales?",
+  "Please provide our goods sales."
+ ]
+}

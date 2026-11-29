@@ -41,3 +41,19 @@ Counts are over the five repeats (answerable questions x 5).
 It supports the product's core claim on DuckDB, with a real model and real data: a number that is answered is the number. It does not support turning S6 on for real users: the protocol's conditions are zero wrong numbers (met), questions that should be refused answered at 2% or less under habitual confirmation (not met: 13 to 17%), and a pilot where planted wrong readings are rejected at least 80% of the time (not run). The guess rate above 10% (4 of 30 Retail, 18 of 115 Olist) is the protocol's reason to wait.
 
 Plausible next steps, all local: show the confirmation with the answer's definition and a count of what would be excluded so a habitual user has less to skip; confirm only for questions the model resolved with high specificity; certify reviewed synonyms so the gate refuses less without S6. None is done here.
+
+## Addendum: paraphrases and cost (partial, stopped when the API credit ran out)
+
+**Paraphrases.** A separate agent that saw only the questions and a one-line description of each dataset (no contract, metric name or answer) wrote three paraphrases per question: 231 in all (`reference_stack/e2e_recorded/paraphrases_*.json`). They are close to the originals in meaning, as required, and often only lightly reworded, so they test vocabulary robustness a little, not a lot. Each paraphrase is scored against its original's key.
+
+Only the synthetic clean view was recorded (4 of 5 repeats, 90 paraphrase questions, 51 answerable); the Retail and Olist paraphrase runs did not start because the API credit ran out. Counts over the four repeats:
+
+| Setup | Correct (of 204) | Wrong number | Wrongly answered (of 156 that should be refused) | False refusals |
+|---|---|---|---|---|
+| A, wording gate, no S6 | 28 | 0 | 0 | 176 |
+| D, S6, careful user | 204 | 0 | 0 | 0 |
+| E, S6, habitual user | 204 | 0 | 31 (20%) | 0 |
+
+Same shape as the original questions: zero wrong numbers, the wording gate refuses most phrasing without S6, and a habitual confirmer is answered on about a fifth of the questions that should be refused (the same reversal-row zero, the weekly comparison and the cancellation rate, whatever the wording). Paraphrases gave a little more passing by the gate than the originals (28 of 204 answerable runs passed it, against none before). These are one dataset and four repeats.
+
+**Cost.** 360 calls of the paraphrase run: 1,508,452 input tokens and 67,887 output tokens, so 4,190 input and 189 output tokens per call on average; median response time 1.8 s, p95 4.1 s, maximum 4.9 s. The model was `claude-sonnet-5-5` at its default settings (no reasoning effort set). Dollars are not computed here because the code does not assume a price: pass `--price-in` and `--price-out` (USD per million tokens) to `record`. Rough call counts: the original runs were about 635 calls, the paraphrase run was planned at 1,155 (360 completed); about 795 calls remain for a full paraphrase set, or about 3.3M input tokens. The prompt is about 4,000 tokens and mostly the same certified vocabulary for every question in a dataset, so prompt caching would cut input cost most; the client does not use it yet. Estimate the tokens and ask for a go-ahead before any further model run.

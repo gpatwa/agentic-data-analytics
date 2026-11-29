@@ -30,3 +30,16 @@ def test_returns_the_parsed_json_object():
 def test_text_only_reply_is_returned_as_text_for_the_node_to_reject():
     c, _ = _client([SimpleNamespace(type="text", text="no")])
     assert c.complete_json(prompt="q", schema={}, max_tokens=5) == "no"
+
+
+def test_usage_is_recorded_per_call_and_cost_only_with_supplied_prices():
+    from reference_stack.live_model import summarize_usage
+
+    c, _ = _client([SimpleNamespace(type="text", text="{}")])
+    c._client.messages.create = lambda **kw: SimpleNamespace(content=[SimpleNamespace(type="text", text="{}")], usage=SimpleNamespace(input_tokens=1000, output_tokens=200))
+    for _ in range(4):
+        c.complete_json(prompt="q", schema={}, max_tokens=5)
+    assert [u["input_tokens"] for u in c.usage] == [1000] * 4
+    s = summarize_usage(c.usage)
+    assert s["calls"] == 4 and s["input_tokens"] == 4000 and s["output_tokens"] == 800 and "cost_usd" not in s
+    assert summarize_usage(c.usage, price_in_per_mtok=3.0, price_out_per_mtok=15.0)["cost_usd"] == round(4000 / 1e6 * 3.0 + 800 / 1e6 * 15.0, 4)

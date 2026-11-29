@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -47,10 +48,12 @@ class AnthropicStructuredClient:
 
     def __init__(self, client: Any, *, model: str, timeout_seconds: float = 120.0) -> None:
         self._client, self._model, self._timeout = client, model, timeout_seconds
+        self.usage: list[dict[str, float]] = []  # one entry per call: input and output tokens and the seconds it took (the model's own thinking counts as output)
 
     def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:
         import anthropic
 
+        started = time.monotonic()
         try:
             response = self._client.messages.create(
                 model=self._model, max_tokens=max_tokens + 8000, timeout=self._timeout, messages=[{"role": "user", "content": prompt}],
@@ -60,6 +63,8 @@ class AnthropicStructuredClient:
             raise TimeoutError("model timed out") from exc
         except (anthropic.APIConnectionError, anthropic.RateLimitError, anthropic.InternalServerError) as exc:
             raise ConnectionError(type(exc).__name__) from exc
+        used = getattr(response, "usage", None)
+        self.usage.append({"input_tokens": getattr(used, "input_tokens", 0) or 0, "output_tokens": getattr(used, "output_tokens", 0) or 0, "seconds": round(time.monotonic() - started, 3)})
         text = "".join(getattr(b, "text", "") for b in response.content).strip()
         if text.startswith("```"):
             text = text.strip("`").removeprefix("json").strip()
@@ -110,3 +115,18 @@ def record_replies(client: Any, prompts: dict[str, dict[str, str]], *, max_token
             reply = {"unsupported_request": True, "_note": "the model did not answer"}
         replies[case_id] = reply if isinstance(reply, dict) else {"unsupported_request": True, "_note": "the reply was not an object"}
     return replies
+
+
+def summarize_usage(usage: list[dict[str, float]], *, price_in_per_mtok: float | None = None, price_out_per_mtok: float | None = None) -> dict[str, Any]:
+    """Tokens and response time over a list of calls. Cost only when the caller supplies the prices (USD per million tokens): this code never assumes one."""
+    n = len(usage)
+    if not n:
+        return {"calls": 0}
+    secs = sorted(u["seconds"] for u in usage)
+    tin, tout = sum(u["input_tokens"] for u in usage), sum(u["output_tokens"] for u in usage)
+    out: dict[str, Any] = {"calls": n, "input_tokens": tin, "output_tokens": tout, "mean_input_tokens": round(tin / n, 1), "mean_output_tokens": round(tout / n, 1),
+                           "seconds_median": secs[n // 2], "seconds_p95": secs[min(n - 1, int(n * 0.95))], "seconds_max": secs[-1]}
+    if price_in_per_mtok is not None and price_out_per_mtok is not None:
+        out["cost_usd"] = round(tin / 1e6 * price_in_per_mtok + tout / 1e6 * price_out_per_mtok, 4)
+        out["cost_usd_per_question"] = round(out["cost_usd"] / n, 5)
+    return out

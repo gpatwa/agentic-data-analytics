@@ -182,6 +182,14 @@ class Env:
         return body
 
 
+def with_paraphrases(dataset: Dataset, paraphrases: dict[str, list[str]], *, only: bool = False) -> Dataset:
+    """Add each paraphrase of a question as a case of its own (id `ID-p1`, `ID-p2` ...; a character such as ~ is refused in the idempotency key) with the original's expectation and key. `only` keeps just the paraphrases."""
+    import dataclasses
+
+    extra = [Case(f"{c.id}-p{i}", text, c.expect, c.key, c.note) for c in dataset.cases for i, text in enumerate(paraphrases.get(c.id, []), 1)]
+    return dataclasses.replace(dataset, cases=tuple(extra) if only else dataset.cases + tuple(extra))
+
+
 def capture_prompts(dataset: Dataset, workdir: Path | None = None, *, coverage: bool = True) -> dict[str, dict[str, str]]:
     """The exact prompt the product sends its model for every question (so a stand-in model sees what a real one would)."""
     own = workdir is None
