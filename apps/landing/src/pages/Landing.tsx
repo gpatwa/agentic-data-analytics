@@ -614,8 +614,19 @@ function WalkthroughSection() {
           What we saw when we tested it end to end.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          Observed on a Databricks sandbox in November 2026, with a real language model: ten questions, one table of 30 synthetic rows,
-          one tenant of ours. Not a customer result and not a benchmark.
+          Two sets of observations from our own testing in November 2026, both with a real language model and neither a customer result nor a
+          benchmark. DuckDB is the first warehouse we have taken through the full evaluation; a Databricks sandbox came first as a single live check, and
+          Snowflake and the others are not yet taken as far.
+        </p>
+        <h3 className="mt-8 text-lg font-semibold">DuckDB: the full evaluation</h3>
+        <p className="text-fg-secondary text-sm sm:text-base leading-relaxed mt-2 max-w-3xl">
+          A real language model (Claude Sonnet 5.5) answered a synthetic food-delivery dataset and a public retail dataset of about a million lines, five
+          repeats each, and every number it returned matched an independent answer key. Plain phrasings that the wording check cannot place are refused by
+          default, and asking the person to confirm instead is off until people have tested it.
+        </p>
+        <h3 className="mt-10 text-lg font-semibold">Databricks sandbox: a first live check</h3>
+        <p className="text-fg-secondary text-sm sm:text-base leading-relaxed mt-2 max-w-3xl">
+          Ten questions, one table of 30 synthetic rows, one tenant of ours.
         </p>
         <ol className="mt-8 border-l border-border pl-5 sm:pl-6 space-y-5 max-w-3xl">
           {WALKTHROUGH.slice(0, 3).map((row) => (
@@ -633,12 +644,6 @@ function WalkthroughSection() {
           </ol>
         </details>
         <p className="text-sm text-fg-secondary mt-6 max-w-3xl">
-          Later, on DuckDB in our own evaluation (November 2026): a real language model (Claude Sonnet 5.5) answered a synthetic food-delivery dataset and a
-          public retail dataset of about a million lines, five repeats each, and every number it returned matched an independent answer key. Plain phrasings
-          that the wording check cannot place are refused by default, and asking the person to confirm instead is off until people have tested it. Not a
-          customer result and not a benchmark.
-        </p>
-        <p className="text-sm text-fg-secondary mt-4 max-w-3xl">
           Earlier, on the pilot with sample data: &ldquo;Show me all orders.&rdquo; was refused, and a group below the minimum size of 10 was not
           returned.
         </p>
@@ -699,7 +704,7 @@ function DataSourcesSection() {
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
           Every source gets the same treatment: certified definitions, a compiler built for that engine, a read-only identity, and a gateway
-          that refuses any table you did not name. The label says how far each one has actually been taken.
+          that refuses any table you did not name. The label says how far each one has actually been taken. DuckDB is the first warehouse taken through the full evaluation; Snowflake and Databricks have been verified live on sandboxes with synthetic data and are not yet taken as far.
         </p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2">
           {SOURCES.map((src) => (
