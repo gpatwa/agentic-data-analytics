@@ -66,3 +66,19 @@ Same shape as the original questions: zero wrong numbers, the wording gate refus
 | Olist (internal) | 78 (9) | 0 correct, 9 false refusals | 9 of 9 correct | 9 of 9 correct, 6 of 69 wrongly answered |
 
 No wrong numbers in either set. The agents marked "How are we doing?" unsupported on Retail, where the API model guessed total sales, so the Retail guess rate is lower here; on Olist they still answered the delivered-revenue-by-status question (all three phrasings), "How are we doing?" (two of three) and the November comparison (one of three) when a habitual user confirmed. The wording gate again refuses most phrasings without S6. The agent runs have no token or time figures.
+
+## Addendum: synthetic paraphrases by subscription agents (one reply per prompt)
+
+The synthetic clean paraphrases (90 questions, 51 answerable) were also answered by stand-in Claude agents on the owner's subscription, one agent per paraphrase set, the same method as the Retail and Olist paraphrases above. Replies: `reference_stack/e2e_recorded/stand_in_agent_paraphrases/agent_all_synthetic_clean.json`; report: `docs/evaluation/e2e-duckdb-agent-paraphrases-synthetic-clean-report.md`. No synonyms apply here, so setups A, B and C are the same.
+
+| Setup | Correct (of 51 answerable) | Wrong numbers | Wrongly answered (of 39 should-refuse) |
+|---|---|---|---|
+| A, B, C | 7 | 0 | 0 |
+| D, careful user | 51 | 0 | 0 |
+| E, habitual user | 51 | 0 | 2 (A10-p2, A10-p3: "reversal rows" answered as 0) |
+
+This agrees with the API run on the same paraphrases (A about 7 per repeat; D all correct), but E differs: 2 of 39 here against about 20% on the API model, so the habitual-confirmer rate depends on the model and is not settled by either run. One reply per prompt, so no spread.
+
+**A rerun, disclosed.** The first p1 agent wrote intents in the wrong shape (metrics as bare strings, no `intent_version`), so the product rejected all 17 of them; that is a format error of the stand-in, not a decision about the question. That attempt is kept as `agent_synthetic_clean_p1_attempt1_malformed.json`. The p1 set was redone with a brief to follow the schema exactly, and that agent read the intent schema file (`intent_schema.json`, the product's own schema), which the earlier p2 and p3 agents did not need to; it read no contract, key or test. The scored numbers use the rerun. The p2 and p3 sets were not rerun.
+
+Still open: the fifth API repeat of the synthetic paraphrases and API-model runs of the Retail and Olist paraphrases (need credit and a token estimate first), and dollar cost (needs prices).
