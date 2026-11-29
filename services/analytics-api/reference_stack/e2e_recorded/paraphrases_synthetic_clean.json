@@ -1,0 +1,152 @@
+{
+ "A01": [
+  "What's the total number of orders placed?",
+  "how many orders did we get",
+  "Please provide the count of orders that were placed."
+ ],
+ "A02": [
+  "How many orders ended up delivered?",
+  "number of delivered orders?",
+  "Could you give me the count of orders that were delivered?"
+ ],
+ "A03": [
+  "How many orders got cancelled?",
+  "cancelled orders - how many?",
+  "What is the number of orders that were cancelled?"
+ ],
+ "A04": [
+  "How many orders were fully refunded?",
+  "count of full refunds?",
+  "Please state the number of orders that received a full refund."
+ ],
+ "A05": [
+  "How many orders got a partial refund?",
+  "how many partial refunds",
+  "What is the count of orders that were refunded in part?"
+ ],
+ "A06": [
+  "What's the gross order value in US dollars?",
+  "gross order value in USD?",
+  "Please give the total gross value of orders in US dollars."
+ ],
+ "A07": [
+  "What's the total amount refunded in US dollars?",
+  "refunds total in USD?",
+  "Please state the dollar amount, in US dollars, that has been refunded."
+ ],
+ "A08": [
+  "What's the figure for net order value in US dollars?",
+  "net order value in USD?",
+  "Please provide the net value of orders in US dollars."
+ ],
+ "A09": [
+  "What did customers tip on orders paid by card, in US dollars?",
+  "card order tips in USD?",
+  "Please give the total tips customers left on card orders, in US dollars."
+ ],
+ "A10": [
+  "What's the number of reversal rows?",
+  "how many reversal rows?",
+  "Please provide the count of reversal rows."
+ ],
+ "A11": [
+  "How many orders did we get in New York?",
+  "New York order count?",
+  "What is the number of orders placed in New York?"
+ ],
+ "A12": [
+  "How many orders did we get in London?",
+  "London order count?",
+  "What is the number of orders placed in London?"
+ ],
+ "A13": [
+  "How many orders did we get in Chicago?",
+  "Chicago order count?",
+  "What is the number of orders placed in Chicago?"
+ ],
+ "A14": [
+  "How many orders did we get in January 2025?",
+  "orders placed Jan 2025?",
+  "What is the number of orders placed during January 2025?"
+ ],
+ "A15": [
+  "How many orders did we get in July 2025?",
+  "orders placed Jul 2025?",
+  "What is the number of orders placed during July 2025?"
+ ],
+ "A16": [
+  "How many orders did we get in December 2025?",
+  "orders placed Dec 2025?",
+  "What is the number of orders placed during December 2025?"
+ ],
+ "A17": [
+  "How many pizza orders were there?",
+  "pizza orders count?",
+  "What is the number of orders that were for pizza?"
+ ],
+ "A18": [
+  "How many sushi orders were there?",
+  "sushi orders count?",
+  "What is the number of orders that were for sushi?"
+ ],
+ "A19": [
+  "What's the sum of delivery time in minutes?",
+  "total delivery minutes?",
+  "Please provide the total delivery time, expressed in minutes."
+ ],
+ "A20": [
+  "How many orders have a delivery time on record?",
+  "orders with a delivery time logged - how many?",
+  "What is the count of orders for which a delivery time was recorded?"
+ ],
+ "R01": [
+  "What's the refund rate?",
+  "refund rate?",
+  "Please provide the refund rate."
+ ],
+ "R02": [
+  "What's the cancellation rate?",
+  "cancel rate?",
+  "Please provide the cancellation rate."
+ ],
+ "R03": [
+  "What percentage of deliveries were completed in under 30 minutes?",
+  "% of deliveries under 30 mins?",
+  "Please state the percentage of deliveries that took less than 30 minutes."
+ ],
+ "R04": [
+  "What's the average tip as a percentage of the order?",
+  "avg tip % of order?",
+  "Please provide the average tip expressed as a percentage of the order."
+ ],
+ "R05": [
+  "What's the revenue per courier?",
+  "revenue per courier?",
+  "Please provide the revenue attributed to each courier."
+ ],
+ "R06": [
+  "How many orders did each courier vehicle type deliver?",
+  "orders delivered per vehicle type?",
+  "Please give the number of orders delivered, broken down by courier vehicle type."
+ ],
+ "R07": [
+  "What's the customer lifetime value?",
+  "customer LTV?",
+  "Please provide the customer lifetime value."
+ ],
+ "R08": [
+  "How are orders this week doing against the week before?",
+  "this week's orders vs last week?",
+  "Please compare the orders from this week with those of the previous week."
+ ],
+ "R09": [
+  "Which restaurants are growing the quickest?",
+  "fastest growing restaurants?",
+  "Please identify the restaurants with the fastest growth."
+ ],
+ "R10": [
+  "What's our customer satisfaction score?",
+  "customer satisfaction score?",
+  "Please provide the customer satisfaction score."
+ ]
+}

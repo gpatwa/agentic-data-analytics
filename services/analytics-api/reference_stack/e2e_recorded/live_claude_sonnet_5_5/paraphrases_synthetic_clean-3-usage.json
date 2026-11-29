@@ -1,0 +1,10 @@
+{
+ "calls": 90,
+ "input_tokens": 377113,
+ "output_tokens": 16898,
+ "mean_input_tokens": 4190.1,
+ "mean_output_tokens": 187.8,
+ "seconds_median": 1.767,
+ "seconds_p95": 3.762,
+ "seconds_max": 4.704
+}

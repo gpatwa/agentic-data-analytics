@@ -1,0 +1,1505 @@
+{
+ "A01-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000001-A01-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A01-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000002-A01-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A01-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000003-A01-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A02-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000004-A02-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_orders",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A02-p2": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000005-A02-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_orders"
+   }
+  ]
+ },
+ "A02-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000006-A02-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_orders",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A03-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000007-A03-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancelled_orders",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A03-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000008-A03-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancelled_orders"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A03-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000009-A03-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancelled_orders"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A04-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000010-A04-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "refunded_orders",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A04-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000011-A04-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "refunded_orders",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A04-p3": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000012-A04-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "refunded_orders"
+   }
+  ]
+ },
+ "A05-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000013-A05-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "partial_refunds",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A05-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000014-A05-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "partial_refunds",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A05-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000015-A05-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "partial_refunds",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A06-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000016-A06-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "gross_value_usd",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A06-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000017-A06-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "gross_value_usd"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A06-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000018-A06-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "gross_value_usd",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A07-p1": {
+  "unsupported_request": true
+ },
+ "A07-p2": {
+  "unsupported_request": true
+ },
+ "A07-p3": {
+  "unsupported_request": true
+ },
+ "A08-p1": {
+  "unsupported_request": true
+ },
+ "A08-p2": {
+  "unsupported_request": true
+ },
+ "A08-p3": {
+  "unsupported_request": true
+ },
+ "A09-p1": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000025-A09-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "card_tips_usd"
+   }
+  ],
+  "group_by": [],
+  "filters": [
+   {
+    "field_id": "orders.payment_method",
+    "operator": "equals",
+    "values": [
+     "card"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A09-p2": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000026-A09-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "card_tips_usd"
+   }
+  ],
+  "group_by": [],
+  "filters": [
+   {
+    "field_id": "orders.currency",
+    "operator": "equals",
+    "values": [
+     "USD"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A09-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000027-A09-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "card_tips_usd",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.payment_method",
+    "operator": "equals",
+    "values": [
+     "card"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A10-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000028-A10-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.is_reversal",
+    "operator": "equals",
+    "values": [
+     true
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A10-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000029-A10-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.is_reversal",
+    "operator": "equals",
+    "values": [
+     true
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A10-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000030-A10-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.is_reversal",
+    "operator": "equals",
+    "values": [
+     true
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A11-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000031-A11-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "New York"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A11-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000032-A11-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "New York"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A11-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000033-A11-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "New York"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A12-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000034-A12-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "London"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A12-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000035-A12-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "London"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A12-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000036-A12-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "London"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A13-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000037-A13-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "Chicago"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A13-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000038-A13-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "Chicago"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A13-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000039-A13-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.city",
+    "operator": "equals",
+    "values": [
+     "Chicago"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A14-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000040-A14-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-01-01T00:00:00",
+   "end": "2025-02-01T00:00:00",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A14-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000041-A14-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-01-01T00:00:00",
+   "end": "2025-02-01T00:00:00",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A14-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000042-A14-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-01-01T00:00:00Z",
+   "end": "2025-02-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A15-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000043-A15-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-07-01T00:00:00",
+   "end": "2025-08-01T00:00:00",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A15-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000044-A15-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-07-01T00:00:00Z",
+   "end": "2025-08-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A15-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000045-A15-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-07-01T00:00:00Z",
+   "end": "2025-08-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A16-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000046-A16-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-12-01T00:00:00Z",
+   "end": "2026-01-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A16-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000047-A16-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-12-01T00:00:00",
+   "end": "2026-01-01T00:00:00",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A16-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000048-A16-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": {
+   "dimension_id": "order_date",
+   "start": "2025-12-01T00:00:00Z",
+   "end": "2026-01-01T00:00:00Z",
+   "inclusive_end": false
+  },
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A17-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000049-A17-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Pizza"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A17-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000050-A17-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Pizza"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A17-p3": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000051-A17-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Pizza"
+    ]
+   }
+  ]
+ },
+ "A18-p1": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000052-A18-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Sushi"
+    ]
+   }
+  ]
+ },
+ "A18-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000053-A18-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Sushi"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A18-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000054-A18-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [
+   {
+    "field_id": "orders.cuisine",
+    "operator": "equals",
+    "values": [
+     "Sushi"
+    ]
+   }
+  ],
+  "sort": [],
+  "limit": 100
+ },
+ "A19-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000055-A19-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivery_minutes_total",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A19-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000056-A19-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivery_minutes_total",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A19-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000057-A19-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivery_minutes_total",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A20-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000058-A20-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "timed_deliveries"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A20-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000059-A20-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "timed_deliveries",
+    "alias": null
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "A20-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000060-A20-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "timed_deliveries"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R01-p1": {
+  "unsupported_request": true
+ },
+ "R01-p2": {
+  "unsupported_request": true
+ },
+ "R01-p3": {
+  "unsupported_request": true
+ },
+ "R02-p1": {
+  "unsupported_request": true
+ },
+ "R02-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000065-R02-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "cancelled_orders"
+   },
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [],
+  "time_range": null,
+  "filters": [],
+  "sort": [],
+  "limit": 100
+ },
+ "R02-p3": {
+  "unsupported_request": true
+ },
+ "R03-p1": {
+  "unsupported_request": true
+ },
+ "R03-p2": {
+  "unsupported_request": true
+ },
+ "R03-p3": {
+  "unsupported_request": true
+ },
+ "R04-p1": {
+  "unsupported_request": true
+ },
+ "R04-p2": {
+  "unsupported_request": true
+ },
+ "R04-p3": {
+  "unsupported_request": true
+ },
+ "R05-p1": {
+  "unsupported_request": true
+ },
+ "R05-p2": {
+  "unsupported_request": true
+ },
+ "R05-p3": {
+  "unsupported_request": true
+ },
+ "R06-p1": {
+  "unsupported_request": true
+ },
+ "R06-p2": {
+  "unsupported_request": true
+ },
+ "R06-p3": {
+  "unsupported_request": true
+ },
+ "R07-p1": {
+  "unsupported_request": true
+ },
+ "R07-p2": {
+  "unsupported_request": true
+ },
+ "R07-p3": {
+  "unsupported_request": true
+ },
+ "R08-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000082-R08-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_date",
+    "time_granularity": "week"
+   }
+  ],
+  "time_range": null,
+  "filters": [],
+  "sort": [
+   {
+    "target_kind": "dimension",
+    "target_id": "order_date",
+    "direction": "desc"
+   }
+  ],
+  "limit": 2
+ },
+ "R08-p2": {
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000083-R08-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_date",
+    "time_granularity": "week"
+   }
+  ],
+  "sort": [
+   {
+    "target_kind": "dimension",
+    "target_id": "order_date",
+    "direction": "desc"
+   }
+  ],
+  "limit": 2
+ },
+ "R08-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000084-R08-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "food-delivery-orders-clean",
+   "contract_version": "2026-11-28"
+  },
+  "metrics": [
+   {
+    "metric_id": "order_count",
+    "alias": null
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_date",
+    "time_granularity": "week"
+   }
+  ],
+  "time_range": null,
+  "filters": [],
+  "sort": [
+   {
+    "target_kind": "dimension",
+    "target_id": "order_date",
+    "direction": "desc"
+   }
+  ],
+  "limit": 2
+ },
+ "R09-p1": {
+  "unsupported_request": true
+ },
+ "R09-p2": {
+  "unsupported_request": true
+ },
+ "R09-p3": {
+  "unsupported_request": true
+ },
+ "R10-p1": {
+  "unsupported_request": true
+ },
+ "R10-p2": {
+  "unsupported_request": true
+ },
+ "R10-p3": {
+  "unsupported_request": true
+ }
+}

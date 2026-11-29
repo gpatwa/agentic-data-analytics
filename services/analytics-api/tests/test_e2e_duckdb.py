@@ -544,3 +544,12 @@ def test_recording_with_repeats_writes_one_file_per_repeat_and_refuses_a_silly_c
     assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "3"]) == 0
     assert sorted(p.name for p in tmp_path.glob("replies-*.json")) == ["replies-1.json", "replies-2.json", "replies-3.json"] and len(calls) == 3 * 18
     assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "11"]) == 2
+
+
+def test_paraphrases_become_cases_with_the_originals_expectation_and_key():
+    ds = e.Dataset("d", None, {}, (e.Case("A1", "How many orders?", "answer", 5), e.Case("R1", "How are we doing?", "refuse", None, "vague")), False)
+    both = e.with_paraphrases(ds, {"A1": ["Order count?", "Number of orders"], "R1": ["How's it going?"]})
+    assert [c.id for c in both.cases] == ["A1", "R1", "A1-p1", "A1-p2", "R1-p1"]
+    only = e.with_paraphrases(ds, {"A1": ["Order count?"]}, only=True)
+    assert [(c.id, c.expect, c.key) for c in only.cases] == [("A1-p1", "answer", 5)]
+    assert {c.id: c.note for c in both.cases}["R1-p1"] == "vague"
