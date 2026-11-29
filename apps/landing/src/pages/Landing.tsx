@@ -633,6 +633,12 @@ function WalkthroughSection() {
           </ol>
         </details>
         <p className="text-sm text-fg-secondary mt-6 max-w-3xl">
+          Later, on DuckDB in our own evaluation (November 2026): a real language model (Claude Sonnet 5.5) answered a synthetic food-delivery dataset and a
+          public retail dataset of about a million lines, five repeats each, and every number it returned matched an independent answer key. Plain phrasings
+          that the wording check cannot place are refused by default, and asking the person to confirm instead is off until people have tested it. Not a
+          customer result and not a benchmark.
+        </p>
+        <p className="text-sm text-fg-secondary mt-4 max-w-3xl">
           Earlier, on the pilot with sample data: &ldquo;Show me all orders.&rdquo; was refused, and a group below the minimum size of 10 was not
           returned.
         </p>
@@ -663,7 +669,7 @@ const SOURCES: { name: string; note: string; states: Stage[] }[] = [
   },
   {
     name: 'DuckDB',
-    note: 'Used for the demo workspace and local reference runs.',
+    note: 'Used for the demo workspace and local reference runs. Taken end to end in our own evaluation on a synthetic dataset and a public retail dataset, with a real language model: no wrong number in five repeats. Internal evaluation, not a customer result.',
     states: ['pilot'],
   },
   {
