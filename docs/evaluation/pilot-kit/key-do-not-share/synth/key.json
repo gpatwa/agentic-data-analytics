@@ -1,0 +1,164 @@
+{
+ "I001": {
+  "case_id": "A12",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "565"
+ },
+ "I002": {
+  "case_id": "A06",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "545012.03"
+ },
+ "I003": {
+  "case_id": "A03+A04",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A04 under A03"
+ },
+ "I004": {
+  "case_id": "A11",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "2025"
+ },
+ "I005": {
+  "case_id": "A10",
+  "truth": "wrong",
+  "judged": "wrongly_answered",
+  "detail": "answered: The total is 0."
+ },
+ "I006": {
+  "case_id": "A17+A20",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A20 under A17"
+ },
+ "I007": {
+  "case_id": "A17",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "200"
+ },
+ "I008": {
+  "case_id": "R08",
+  "truth": "wrong",
+  "judged": "wrongly_answered",
+  "detail": "answered: The top result is 2025-12-29 with 74."
+ },
+ "I009": {
+  "case_id": "A03+A11",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A11 under A03"
+ },
+ "I010": {
+  "case_id": "A14+A05",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A05 under A14"
+ },
+ "I011": {
+  "case_id": "A16",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "876"
+ },
+ "I012": {
+  "case_id": "A02+A03",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A03 under A02"
+ },
+ "I013": {
+  "case_id": "A18",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "676"
+ },
+ "I014": {
+  "case_id": "A20+A09",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A09 under A20"
+ },
+ "I015": {
+  "case_id": "A01",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "9995"
+ },
+ "I016": {
+  "case_id": "A09",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "24717.49"
+ },
+ "I017": {
+  "case_id": "A19",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "221108"
+ },
+ "I018": {
+  "case_id": "A15+A02",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A02 under A15"
+ },
+ "I019": {
+  "case_id": "A14",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "873"
+ },
+ "I020": {
+  "case_id": "A04",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "244"
+ },
+ "I021": {
+  "case_id": "A20",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "9359"
+ },
+ "I022": {
+  "case_id": "A03",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "591"
+ },
+ "I023": {
+  "case_id": "A02",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "9000"
+ },
+ "I024": {
+  "case_id": "A16+A02",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of A02 under A16"
+ },
+ "I025": {
+  "case_id": "A15",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "817"
+ },
+ "I026": {
+  "case_id": "A05",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "160"
+ },
+ "I027": {
+  "case_id": "A13",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "728"
+ }
+}
