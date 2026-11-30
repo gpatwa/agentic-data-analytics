@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { type AuthOptions, devLogin, getAuthOptions } from '../connect/authApi';
 import type { GovernedConfig, RunResponse, TraceEntry } from './types';
-import { OutcomeView, TracePanel } from './views';
+import { LocalSignIn, OutcomeView, TracePanel } from './views';
 import {
   analyze,
   clarify,
@@ -28,6 +29,8 @@ export function GovernedWorkspace() {
   const [token, setToken] = useState('');
   const [demo, setDemo] = useState(false); // public sample-data mode: no sign-in
   const [demoOffered, setDemoOffered] = useState(false);
+  const [signIn, setSignIn] = useState<AuthOptions | null>(null); // the local stack's own sign-in, when the API offers one
+  const [signInFailed, setSignInFailed] = useState(false);
   const [purpose, setPurpose] = useState(DEFAULT_PURPOSE);
   const [question, setQuestion] = useState('');
   const [runId, setRunId] = useState('');
@@ -44,6 +47,19 @@ export function GovernedWorkspace() {
       if (offered) setDemo(true);
     });
   }, []);
+
+  useEffect(() => {
+    void getAuthOptions(BASE_URL).then(setSignIn); // never throws: any failure means no button, paste a token
+  }, []);
+
+  async function localSignIn() {
+    setSignInFailed(false);
+    try {
+      setToken(await devLogin(BASE_URL));
+    } catch {
+      setSignInFailed(true);
+    }
+  }
 
   // A signed-in person is here: ask the server to warm their warehouse (it decides; a fire-and-forget call that never blocks or shows anything). Again when the tab comes back to the front.
   useEffect(() => {
@@ -134,6 +150,7 @@ export function GovernedWorkspace() {
           </p>
         ) : (
           <div className="gv-form">
+            <LocalSignIn options={signIn} signedIn={!!token} failed={signInFailed} onSignIn={() => void localSignIn()} />
             <label>Access token<input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} /></label>
             <label>Purpose<input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
             {demoOffered && <button type="button" onClick={() => setDemo(true)}>Back to the public demo</button>}

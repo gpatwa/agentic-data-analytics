@@ -203,3 +203,15 @@ export function TracePanel({ trace }: { trace: TraceEntry[] }) {
     </section>
   );
 }
+
+/** The local stack's own sign-in, offered only when the API says it has one (a deployed instance does not): a person signs in with one click instead of pasting a token. */
+export function LocalSignIn({ options, signedIn, failed, onSignIn }: { options: { dev_login: boolean; label: string } | null; signedIn: boolean; failed: boolean; onSignIn: () => void }) {
+  if (!options?.dev_login) return null;
+  return (
+    <div className="gv-signin" data-view="local-sign-in">
+      <button type="button" onClick={onSignIn} disabled={signedIn}>{signedIn ? 'Signed in' : 'Sign in'}</button>
+      <span>{signedIn ? `as ${options.label}` : `as ${options.label}, or paste a token below`}</span>
+      {failed && <span role="alert"> Sign in failed. Paste a token instead.</span>}
+    </div>
+  );
+}

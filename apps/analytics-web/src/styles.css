@@ -205,3 +205,6 @@ tbody tr:hover { background: #f8faf7; }
 .def-list li { display: flex; justify-content: space-between; border-bottom: 1px solid #eceee9; padding: 6px 0; }
 .def-list small { color: #858c86; }
 .q-list li { padding: 5px 0; border-bottom: 1px solid #eceee9; }
+.gv-signin { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #5b635c; }
+.gv-signin button { background: #2f5d3a; color: #fff; border-color: #2f5d3a; }
+.gv-signin button:disabled { background: #e8ece7; color: #5b635c; border-color: #dce1dc; cursor: default; }

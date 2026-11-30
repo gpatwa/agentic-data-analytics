@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { RunResponse } from './types';
-import { OutcomeView, type OutcomeActions, TracePanel } from './views';
+import { LocalSignIn, OutcomeView, type OutcomeActions, TracePanel } from './views';
 import { answer } from './fixtures';
 import { traceEntry } from './workflow';
 
@@ -84,4 +84,16 @@ test('trace lists each step in order', () => {
   const html = renderToStaticMarkup(<TracePanel trace={entries} />);
   assert.ok(html.indexOf('Submitted') < html.indexOf('Checked result'));
   assert.match(renderToStaticMarkup(<TracePanel trace={[]} />), /Nothing has happened yet/);
+});
+
+test('local sign-in shows a Sign in button only when the API offers one, and says when signed in or failed', () => {
+  const offer = { dev_login: true, label: 'the local test administrator' };
+  const html = (props: Partial<Parameters<typeof LocalSignIn>[0]> = {}) => renderToStaticMarkup(<LocalSignIn options={offer} signedIn={false} failed={false} onSignIn={() => {}} {...props} />);
+  assert.equal(renderToStaticMarkup(<LocalSignIn options={null} signedIn={false} failed={false} onSignIn={() => {}} />), '');
+  assert.equal(renderToStaticMarkup(<LocalSignIn options={{ dev_login: false, label: '' }} signedIn={false} failed={false} onSignIn={() => {}} />), '');
+  assert.match(html(), /Sign in<\/button>/);
+  assert.match(html(), /or paste a token below/);
+  assert.match(html({ signedIn: true }), /Signed in<\/button>/);
+  assert.match(html({ signedIn: true }), /disabled/);
+  assert.match(html({ failed: true }), /Sign in failed\. Paste a token instead/);
 });
