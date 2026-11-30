@@ -16,6 +16,8 @@ Nothing here is decided and nothing is recorded as approved. Each item says what
 
 ## 3. Review of the two contracts certified for DuckDB
 
+Agent domain-expert advice now exists: `contract-review-synthetic.md` (0 wrong, 3 needing your decision: `delivered_orders` excludes refunded orders that reached the customer; `gross_value_usd` includes tax and tip, counts refunded orders at full value and USD only; `courier_id` classification) and `contract-review-retail.md` (0 wrong, 2 needing your decision: `customers` counts customers who appear only on cancellation lines and its policy is lower than its restricted source field; `product` is built on free-text description, not stock code). It is advice, not a review by you.
+
 `food-delivery-orders-clean` and `online-retail-ii` are certified for DuckDB only, on your instruction and the domain expert's advice, not on a per-definition reading, and either can be reversed. What a per-definition reading would cover: each metric's definition and required filters, the 26 non-goods stock codes (already approved), the restricted fields, and the one known weakness (a confident zero for a habitual confirmer, flagged by the empty-match note). I have not read them as a certifier and have not marked them reviewed.
 
 ## 4. Smaller decisions found along the way
