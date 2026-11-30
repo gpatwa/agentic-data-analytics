@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { answer } from './fixtures';
+import { buildStory, compactNumber, formatNumber, prettyLabel, storyLineSpec } from './story';
+
+const bar = (rows: (string | number | null)[][], overrides = {}) =>
+  answer({ result: { columns: ['dimension_0', 'metric_0'], rows, row_count: rows.length }, visualization: { kind: 'bar', x_column: 0, y_columns: [1], semantic_ids: ['country', 'sales_amount'], row_limit: 50 }, ...overrides });
+
+test('labels come from semantic ids and numbers are grouped', () => {
+  assert.equal(prettyLabel('orders.net_revenue'), 'Net revenue');
+  assert.equal(prettyLabel('country'), 'Country');
+  assert.equal(prettyLabel(undefined), '');
+  assert.equal(formatNumber(17712301.637), '17,712,301.64');
+  assert.equal(compactNumber(20813918.428), '20.8M');
+  assert.equal(compactNumber(5942), null);
+});
+
+test('a single number becomes a headline with its exact value kept', () => {
+  const story = buildStory(answer({ result: { columns: ['metric_0'], rows: [['20813918.428']], row_count: 1 }, visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: ['sales_amount'], row_limit: 1 } }));
+  assert.equal(story?.kind, 'stat');
+  assert.equal(story?.hero.caption, 'Sales amount');
+  assert.equal(story?.hero.value, '20,813,918.43');
+  assert.equal(story?.hero.exact, '20813918.428');
+  assert.equal(story?.hero.compact, '20.8M');
+  assert.deepEqual(story?.highlights, []);
+});
+
+test('a grouped result is drawn highest to lowest whatever order it arrives in, leads with the true top item, and states only always-valid facts', () => {
+  const story = buildStory(bar([['Germany', '431262.461'], ['France', '356944.6'], ['United Kingdom', '17712301.637']]));
+  assert.equal(story?.kind, 'bar');
+  assert.equal(story?.points.map((p) => p.x).join(','), 'United Kingdom,Germany,France');
+  assert.equal(story?.hero.exact, '17712301.637');
+  assert.equal(story?.hero.caption, 'Sales amount, top country: United Kingdom');
+  assert.equal(story?.hero.value, '17,712,301.64');
+  assert.deepEqual(story?.highlights.map((h) => h.label), ['Highest', 'Lowest', 'Highest vs lowest']);
+  assert.equal(story?.highlights[2].value, '49.6x');
+  assert.ok(!story?.highlights.some((h) => /share|%/.test(h.label + h.value)), 'no share of total: wrong for non-additive metrics');
+});
+
+test('the ratio is left out when the lowest is zero or all values are equal', () => {
+  assert.ok(!buildStory(bar([['a', 5], ['b', 0]]))?.highlights.some((h) => h.label === 'Highest vs lowest'));
+  assert.ok(!buildStory(bar([['a', 5], ['b', 5]]))?.highlights.some((h) => h.label === 'Highest vs lowest'));
+});
+
+test('a time series reports peak, latest and the change since the first period', () => {
+  const story = buildStory(answer({
+    result: { columns: ['dimension_0', 'metric_0'], rows: [['2010-12-01T00:00:00', '100'], ['2011-01-01T00:00:00', '300'], ['2011-02-01T00:00:00', '150']], row_count: 3 },
+    visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['invoice_date', 'sales_amount'], row_limit: 50 },
+  }));
+  assert.equal(story?.kind, 'line');
+  assert.deepEqual(story?.highlights, [{ label: 'Peak', value: '2011-01-01: 300' }, { label: 'Latest', value: '2011-02-01: 150' }, { label: 'Change since 2010-12-01', value: '+50%' }]);
+  const spec = storyLineSpec(story!) as { encoding: { x: { type: string } } };
+  assert.equal(spec.encoding.x.type, 'temporal');
+});
+
+test('no story when the result is not plain numbers, has negatives for bars, or there is nothing to draw', () => {
+  assert.equal(buildStory(bar([['a', 'n/a']])), null);
+  assert.equal(buildStory(bar([['a', null]])), null);
+  assert.equal(buildStory(bar([['a', 5], ['b', -2]])), null);
+  assert.equal(buildStory(bar([])), null);
+  assert.equal(buildStory(answer({ result: null })), null);
+  assert.equal(buildStory(answer({ visualization: { kind: 'table', x_column: null, y_columns: [0], semantic_ids: [], row_limit: 50 } })), null);
+});
+
+test('a truncated result says so', () => {
+  const story = buildStory(bar([['a', 3], ['b', 2]], { result: { columns: ['d', 'm'], rows: [['a', 3], ['b', 2]], row_count: 120 } }));
+  assert.equal(story?.note, 'Showing 2 of 120 rows.');
+});
