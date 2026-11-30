@@ -1,5 +1,6 @@
 """A deterministic explainer for the pilot: grounded sentences from the result's first row, no second model call.
 
+The wording says "first row", never "top": the result is not sorted by the metric, so row 0 is not the highest.
 Every number it writes is a cell of the result and is cited, so the explanation grounding check always passes or degrades to
 evidence-only; it costs nothing per answer. A model-written explainer can replace it later.
 """
@@ -17,4 +18,4 @@ def template_explainer(sheet, violations):
     cites = ("cell:r0c0",) + (("cell:r0c1",) if second is not None else ()) + ((metric,) if metric else ())
     if second is None:
         return [DraftClaim(f"The total is {first.value}.", cites)]
-    return [DraftClaim(f"The top result is {first.value} with {second.value}.", cites)]
+    return [DraftClaim(f"The first row is {first.value} with {second.value}.", cites)]
