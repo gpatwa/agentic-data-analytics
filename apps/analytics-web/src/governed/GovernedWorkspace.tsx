@@ -25,7 +25,7 @@ const BASE_URL = import.meta.env.VITE_ANALYTICS_API_URL ?? '';
 const API_KEY = import.meta.env.VITE_ANALYTICS_API_KEY ?? '';
 const DEFAULT_PURPOSE = import.meta.env.VITE_ANALYTICS_PURPOSE ?? 'analytics';
 
-export function GovernedWorkspace({ suggestions = [] }: { suggestions?: string[] }) {
+export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { suggestions?: string[]; checkForDemo?: boolean }) {
   const [token, setToken] = useState('');
   const [demo, setDemo] = useState(false); // public sample-data mode: no sign-in
   const [demoOffered, setDemoOffered] = useState(false);
@@ -42,11 +42,12 @@ export function GovernedWorkspace({ suggestions = [] }: { suggestions?: string[]
   const request = useRef<{ text: string; key: string } | null>(null);
 
   useEffect(() => {
+    if (!checkForDemo) return; // the local click-through has no public demo, so there is nothing to ask the server
     void demoAvailable(BASE_URL, API_KEY || undefined).then((offered) => {
       setDemoOffered(offered);
       if (offered) setDemo(true);
     });
-  }, []);
+  }, [checkForDemo]);
 
   useEffect(() => {
     void getAuthOptions(BASE_URL).then(setSignIn); // never throws: any failure means no button, paste a token
