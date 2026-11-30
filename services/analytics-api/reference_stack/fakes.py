@@ -110,7 +110,7 @@ def scripted_explainer(sheet, violations):
         return [DraftClaim(f"The total is {first.value}.", ("cell:r0c0", "metric:revenue"))]
     return [
         DraftClaim(
-            f"The top result is {first.value} with {second.value}.", ("cell:r0c0", "cell:r0c1", "metric:revenue")
+            f"The first row is {first.value} with {second.value}.", ("cell:r0c0", "cell:r0c1", "metric:revenue")
         )
     ]
 
