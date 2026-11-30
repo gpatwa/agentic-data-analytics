@@ -1,0 +1,116 @@
+// The answer as a picture: a headline number, a few facts and a chart, built ONLY from the verified result rows (never from the model's wording).
+// Every fact here is valid for any metric: highest, lowest, a ratio of two rows, and for a time series the peak and the change from first to latest.
+// Deliberately absent: "share of total", which is wrong for non-additive metrics such as distinct counts.
+import type { AnswerOutcome } from './types';
+
+export interface StoryPoint {
+  x: string;
+  value: number;
+  text: string;
+}
+
+export interface Story {
+  kind: 'stat' | 'bar' | 'line';
+  metric: string;
+  dimension: string | null;
+  hero: { caption: string; value: string; exact: string; compact: string | null };
+  highlights: { label: string; value: string }[];
+  points: StoryPoint[];
+  note: string | null;
+}
+
+/** 'orders.net_revenue' -> 'Net revenue'. A readable label from a semantic id (the answer carries ids, not display names). */
+export function prettyLabel(id: string | undefined): string {
+  if (!id) return '';
+  const last = id.split('.').pop() ?? id;
+  const words = last.replaceAll('_', ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+}
+
+/** 20,813,918.428 -> '20.8M'. Only for large values, shown beside the full number. */
+export function compactNumber(value: number): string | null {
+  return Math.abs(value) >= 1_000_000 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value) : null;
+}
+
+const ISO_DATETIME = /^(\d{4}-\d{2}-\d{2})T/;
+const shortX = (value: unknown): string => {
+  const text = value === null || value === undefined ? '—' : String(value);
+  const match = ISO_DATETIME.exec(text);
+  return match ? match[1] : text;
+};
+
+const percent = (value: number) => `${value > 0 ? '+' : ''}${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(value)}%`;
+
+export function buildStory(answer: AnswerOutcome): Story | null {
+  const { result, visualization: viz } = answer;
+  if (!result || !viz || result.rows.length === 0 || viz.y_columns.length === 0) return null;
+  if (viz.kind !== 'stat' && viz.kind !== 'bar' && viz.kind !== 'line') return null;
+  const yIndex = viz.y_columns[0];
+  const ids = viz.semantic_ids;
+  const metric = prettyLabel(viz.kind === 'stat' ? ids[0] : ids[1] ?? ids[0]) || 'Value';
+  const dimension = viz.x_column === null ? null : prettyLabel(ids[0]) || null;
+  const rows = result.rows.slice(0, viz.row_limit);
+  const points: StoryPoint[] = [];
+  for (const row of rows) {
+    const value = Number(row[yIndex]);
+    if (row[yIndex] === null || Number.isNaN(value)) return null; // anything not a plain number: leave it to the table
+    points.push({ x: viz.x_column === null ? metric : shortX(row[viz.x_column]), value, text: formatNumber(value) });
+  }
+  if (viz.kind === 'bar' && points.some((p) => p.value < 0)) return null; // bars from zero only; negatives stay in the table
+  const note = result.row_count > points.length ? `Showing ${points.length} of ${result.row_count.toLocaleString('en-US')} rows.` : null;
+
+  if (viz.kind === 'stat' || points.length === 1) {
+    const only = points[0];
+    return { kind: 'stat', metric, dimension, hero: { caption: metric, value: only.text, exact: String(rows[0][yIndex]), compact: compactNumber(only.value) }, highlights: [], points, note };
+  }
+
+  // Rows come back in no promised order: a category chart is drawn highest to lowest (stable for ties), a time series keeps its period order.
+  const indexed = points.map((point, index) => ({ point, row: rows[index] }));
+  if (viz.kind === 'bar') indexed.sort((a, b) => b.point.value - a.point.value);
+  const ordered = indexed.map((entry) => entry.point);
+  const highest = ordered.reduce((a, b) => (b.value > a.value ? b : a));
+  const lowest = ordered.reduce((a, b) => (b.value < a.value ? b : a));
+  const highlights: { label: string; value: string }[] = [];
+  if (viz.kind === 'line') {
+    const first = ordered[0];
+    const last = ordered[ordered.length - 1];
+    highlights.push({ label: 'Peak', value: `${highest.x}: ${highest.text}` });
+    highlights.push({ label: 'Latest', value: `${last.x}: ${last.text}` });
+    if (first.value !== 0) highlights.push({ label: `Change since ${first.x}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
+  } else {
+    highlights.push({ label: 'Highest', value: `${highest.x}: ${highest.text}` });
+    highlights.push({ label: 'Lowest', value: `${lowest.x}: ${lowest.text}` });
+    if (lowest.value > 0 && highest.value !== lowest.value) highlights.push({ label: 'Highest vs lowest', value: `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(highest.value / lowest.value)}x` });
+  }
+  const topRow = indexed.find((entry) => entry.point === highest)!.row;
+  return {
+    kind: viz.kind,
+    metric,
+    dimension,
+    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${highest.x})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactNumber(highest.value) },
+    highlights,
+    points: ordered,
+    note,
+  };
+}
+
+/** An area line for a time series. The x axis is temporal only when every point parses as a date; otherwise it is an ordered category axis. */
+export function storyLineSpec(story: Story): Record<string, unknown> {
+  const temporal = story.points.every((p) => !Number.isNaN(Date.parse(p.x)));
+  return {
+    $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
+    data: { values: story.points.map((p) => ({ x: p.x, value: p.value, label: p.text })) },
+    mark: { type: 'area', line: { color: '#2f5d3a', strokeWidth: 2 }, color: '#2f5d3a', opacity: 0.12, point: { color: '#2f5d3a', size: 42 } },
+    encoding: {
+      x: { field: 'x', type: temporal ? 'temporal' : 'ordinal', title: story.dimension ?? '', axis: { labelColor: '#5b635c', grid: false } },
+      y: { field: 'value', type: 'quantitative', title: story.metric, axis: { labelColor: '#5b635c', gridColor: '#eceee9', format: '~s' } },
+      tooltip: [{ field: 'x', title: story.dimension ?? 'Period' }, { field: 'label', title: story.metric }],
+    },
+    height: 240,
+    config: { view: { stroke: null }, axis: { domain: false, tickColor: '#dce1dc', titleColor: '#5b635c', titleFontWeight: 500 } },
+  };
+}

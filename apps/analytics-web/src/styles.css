@@ -213,3 +213,23 @@ tbody tr:hover { background: #f8faf7; }
 .gv-suggest > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .gv-suggest button { max-width: 100%; white-space: normal; text-align: left; border: 1px solid #dce0db; background: #fbfcfa; color: #626963; border-radius: 5px; padding: 5px 9px; font-size: 11px; cursor: pointer; }
 .gv-suggest button:hover { border-color: #9fa8a0; color: #263029; }
+
+.gv-story { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid #eceee9; }
+.gv-hero { display: grid; gap: 2px; }
+.gv-hero-caption { font-size: 12px; color: #5b635c; text-transform: none; }
+.gv-hero-value { font-size: 44px; line-height: 1.1; font-weight: 650; color: #1d3a26; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gv-hero-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #5b635c; }
+.gv-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; padding: 0; }
+.gv-facts li { display: grid; gap: 2px; min-width: 150px; padding: 8px 12px; border: 1px solid #dce1dc; border-radius: 8px; background: #fbfcfa; font-size: 12px; }
+.gv-facts li span { color: #5b635c; }
+.gv-facts li strong { font-size: 13px; color: #1d211e; font-variant-numeric: tabular-nums; }
+.gv-bars { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.gv-bars li { display: grid; grid-template-columns: minmax(90px, 200px) 1fr minmax(80px, auto); gap: 10px; align-items: center; font-size: 12px; }
+.gv-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #353c36; }
+.gv-bar-track { height: 18px; background: #f0f2ee; border-radius: 4px; overflow: hidden; }
+.gv-bar-fill { display: block; height: 100%; background: #9db8a4; border-radius: 4px; }
+.gv-bars li.top .gv-bar-fill { background: #2f5d3a; }
+.gv-bar-value { text-align: right; font-variant-numeric: tabular-nums; color: #1d211e; font-weight: 600; }
+.gv-details { margin: 12px 0; }
+.gv-details summary { cursor: pointer; font-size: 12px; color: #5b635c; margin-bottom: 8px; }
+@media (max-width: 560px) { .gv-hero-value { font-size: 34px; } .gv-bars li { grid-template-columns: 90px 1fr auto; } }

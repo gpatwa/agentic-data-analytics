@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
+import { buildStory, type Story, storyLineSpec } from './story';
 import { chartSpec, columnLabels, failureCopy, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -37,11 +38,14 @@ export function OutcomeView({ response, actions }: { response: RunResponse; acti
 }
 
 function AnswerView({ outcome, runId, actions }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions }) {
-  const spec = chartSpec(outcome);
+  const story = buildStory(outcome);
+  const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
+  const allVerified = outcome.explanation_status === 'grounded';
   const grounded = outcome.claims.map((claim) => groundClaim(claim, outcome.result, columnLabels(outcome)));
   return (
     <section className="gv-card" data-view="answer" aria-live="polite">
-      <h2>Answer</h2>
+      {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} />}
+      <h2>{story ? 'In words' : 'Answer'}</h2>
       <p className="gv-answer">{outcome.answer}</p>
       {outcome.explanation_status === 'evidence_only' && (
         <p className="gv-note" data-testid="evidence-only">
@@ -68,7 +72,9 @@ function AnswerView({ outcome, runId, actions }: { outcome: AnswerOutcome; runId
         </ul>
       )}
       {spec && <Chart spec={spec} />}
-      {outcome.result && <ResultTableView result={outcome.result} />}
+      {outcome.result && (story
+        ? <details className="gv-details"><summary>Data ({outcome.result.row_count.toLocaleString('en-US')} {outcome.result.row_count === 1 ? 'row' : 'rows'}, exact values)</summary><ResultTableView result={outcome.result} /></details>
+        : <ResultTableView result={outcome.result} />)}
       <dl className="gv-evidence" aria-label="Evidence">
         <dt>Run</dt><dd><code>{runId}</code></dd>
         <dt>Contract</dt><dd>{outcome.evidence.semantic_contract_version ?? 'unknown'}</dd>
@@ -83,6 +89,41 @@ function AnswerView({ outcome, runId, actions }: { outcome: AnswerOutcome; runId
         )}
       </div>
     </section>
+  );
+}
+
+/** The answer as a picture: headline number, facts, chart. Built from the verified result rows only (see story.ts). */
+export function StoryView({ story, verified, contract }: { story: Story; verified: boolean; contract: string | null }) {
+  const max = Math.max(...story.points.map((p) => p.value), 0);
+  return (
+    <div className="gv-story" data-view="story" data-kind={story.kind}>
+      <div className="gv-hero">
+        <span className="gv-hero-caption">{story.hero.caption}</span>
+        <strong className="gv-hero-value" title={`Exact: ${story.hero.exact}`}>{story.hero.value}</strong>
+        <span className="gv-hero-meta">
+          {story.hero.compact && <span>about {story.hero.compact}</span>}
+          {verified && <span className="gv-badge ok">Statement checked against the result{contract ? `, contract ${contract}` : ''}</span>}
+        </span>
+      </div>
+      {story.highlights.length > 0 && (
+        <ul className="gv-facts" aria-label="Highlights">
+          {story.highlights.map((h) => <li key={h.label}><span>{h.label}</span><strong>{h.value}</strong></li>)}
+        </ul>
+      )}
+      {story.kind === 'bar' && (
+        <ol className="gv-bars" aria-label={`${story.metric} by ${story.dimension ?? 'item'}`}>
+          {story.points.map((p, i) => (
+            <li key={`${p.x}-${i}`} className={i === 0 ? 'top' : undefined}>
+              <span className="gv-bar-label" title={p.x}>{p.x}</span>
+              <span className="gv-bar-track"><span className="gv-bar-fill" style={{ width: `${max > 0 ? Math.max((p.value / max) * 100, 0.5) : 0}%` }} /></span>
+              <span className="gv-bar-value">{p.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {story.kind === 'line' && <Chart spec={storyLineSpec(story)} />}
+      {story.note && <p className="gv-note">{story.note}</p>}
+    </div>
   );
 }
 

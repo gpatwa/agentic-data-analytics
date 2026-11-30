@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { RunResponse } from './types';
-import { LocalSignIn, OutcomeView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
+import { LocalSignIn, OutcomeView, StoryView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
 import { answer } from './fixtures';
 import { traceEntry } from './workflow';
 
@@ -104,4 +104,29 @@ test('suggested questions list each question as a button, and show nothing when 
   assert.match(html, /<button type="button">What is our total sales amount\?<\/button>/);
   assert.match(html, /How many invoices have we had\?/);
   assert.equal(renderToStaticMarkup(<SuggestedQuestions questions={[]} onPick={() => {}} />), '');
+});
+
+test('the answer leads with the story (headline, facts, bars), keeps the written statement, and moves the exact table into a collapsible', () => {
+  const html = render({ run_id: 'run-1', state: 'terminal', outcome: base });
+  assert.match(html, /data-view="story"/);
+  assert.match(html, /Revenue, top status: orders\.status|Revenue, top status: paid/);
+  assert.match(html, /gv-bar-fill/);
+  assert.match(html, /Highest vs lowest/);
+  assert.match(html, /In words/);
+  assert.match(html, /Paid brought in 1,200.5./);
+  assert.match(html, /<details class="gv-details">/);
+  assert.match(html, /Statement checked against the result/);
+});
+
+test('without a usable visualization the answer falls back to the table and shows no story', () => {
+  const html = render({ run_id: 'run-1', state: 'terminal', outcome: { ...base, visualization: null } });
+  assert.doesNotMatch(html, /data-view="story"/);
+  assert.doesNotMatch(html, /gv-details/);
+  assert.match(html, /<table>/);
+});
+
+test('the badge appears only when the statement was checked', () => {
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null };
+  assert.match(renderToStaticMarkup(<StoryView story={story} verified contract="v1" />), /Statement checked against the result, contract v1/);
+  assert.doesNotMatch(renderToStaticMarkup(<StoryView story={story} verified={false} contract="v1" />), /checked against/);
 });
