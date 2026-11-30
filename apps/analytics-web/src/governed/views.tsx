@@ -215,3 +215,14 @@ export function LocalSignIn({ options, signedIn, failed, onSignIn }: { options: 
     </div>
   );
 }
+
+/** Questions the local click-through has a recorded reply for: one click fills the question box (the person still presses Ask). Nothing is shown when there are none. */
+export function SuggestedQuestions({ questions, onPick }: { questions: string[]; onPick: (question: string) => void }) {
+  if (questions.length === 0) return null;
+  return (
+    <div className="gv-suggest" data-view="suggested-questions">
+      <span>Suggested questions</span>
+      <div>{questions.map((q) => <button type="button" key={q} onClick={() => onPick(q)}>{q}</button>)}</div>
+    </div>
+  );
+}
