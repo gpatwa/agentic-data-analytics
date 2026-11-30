@@ -1,4 +1,4 @@
-import type { AnalyticsQueryResponse, HealthResponse } from './types';
+import type { AnalyticsQueryResponse, HealthResponse, LocalDataset } from './types';
 
 const API_BASE = import.meta.env.VITE_ANALYTICS_API_URL ?? '';
 const API_KEY = import.meta.env.VITE_ANALYTICS_API_KEY ?? '';
@@ -27,4 +27,10 @@ export async function runQuery(query: string): Promise<AnalyticsQueryResponse> {
   });
   if (!response.ok) throw new Error(`Analytics request failed (${response.status})`);
   return response.json() as Promise<AnalyticsQueryResponse>;
+}
+
+export async function getLocalDataset(): Promise<LocalDataset> {
+  const response = await fetch(`${API_BASE}/api/v2/local/dataset`);
+  if (!response.ok) throw new Error(`Dataset request failed (${response.status})`);
+  return response.json() as Promise<LocalDataset>;
 }

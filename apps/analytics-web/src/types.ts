@@ -17,9 +17,23 @@ export interface AnalyticsQueryResponse {
 
 export interface HealthResponse {
   service: 'analytics-api';
-  status: 'ready' | 'degraded';
+  status: 'ready' | 'degraded' | 'ok';
+  /** Present only on the local click-through ("local DuckDB click-through"). */
+  mode?: string;
   database_configured: boolean;
   llm_configured: boolean;
   degraded_reasons?: string[];
   contract_version: 'v1';
+}
+
+/** What the local click-through's Data sources screen lists (GET /api/v2/local/dataset). Names only. */
+export interface LocalDataset {
+  name: string;
+  engine: string;
+  note: string;
+  tables: string[];
+  metrics: { id: string; name: string; certification: string }[];
+  dimensions: { id: string; name: string }[];
+  questions: string[];
+  live_model: boolean;
 }
