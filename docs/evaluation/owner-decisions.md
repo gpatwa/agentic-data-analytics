@@ -29,3 +29,7 @@ Agent domain-expert advice now exists: `contract-review-synthetic.md` (0 wrong, 
 ## Pilot (needs people)
 
 `docs/evaluation/pilot-kit/` has a sheet of 44 reading checks, a hidden key and a scorer. Two or more reviewers who did not write the contracts fill it in; the scorer reports the share of wrong readings rejected against the 80% line.
+
+## Ideas from Meta's published work (advice, none started)
+
+`docs/reviews/meta-ai-native-analytics-review.md` ranks seven ideas by business value: analysis recipes ("why did it move"), source selection when several tables resolve to one metric, an owner feedback loop into the evaluations, custom validation rules, per-user or per-connection budgets, a reuse check before new metrics, and a daily regression evaluation. Several would change certified semantics and need your explicit approval before any work; the budgets item is the same decision as section 2. The review adds no approval of its own.
