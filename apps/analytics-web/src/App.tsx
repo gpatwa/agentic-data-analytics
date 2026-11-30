@@ -17,17 +17,20 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
-import { getHealth, runQuery } from './api';
+import { getHealth, getLocalDataset, runQuery } from './api';
 import { ConnectWorkspace } from './connect/ConnectWorkspace';
 import { isConnectReturn } from './connect/productRunFlow';
 import { GovernedWorkspace } from './governed/GovernedWorkspace';
-import type { AnalyticsQueryResponse, HealthResponse } from './types';
+import { DataSourcesPanel, Notice } from './local/LocalViews';
+import type { AnalyticsQueryResponse, HealthResponse, LocalDataset } from './types';
 
 const EXAMPLES = [
   'Revenue trend by month',
   'Top 10 product categories by sales',
   'Average delivery time by customer state',
 ];
+
+const VIEW_LABEL: Record<string, string> = { workspace: 'Workspace', governed: 'Governed analysis', connect: 'Connect a warehouse', history: 'History', sources: 'Data sources' };
 
 export function App() {
   const [query, setQuery] = useState(EXAMPLES[0]);
@@ -38,7 +41,7 @@ export function App() {
   const [error, setError] = useState('');
   // The pilot serves only the governed (v2) API; VITE_ANALYTICS_DEFAULT_VIEW=governed opens it first.
   // Coming back from Snowflake's sign-in lands on /connect/review/<id>: open the Connect view there, not the default one.
-  const [view, setView] = useState<'workspace' | 'governed' | 'connect'>(() =>
+  const [view, setView] = useState<'workspace' | 'governed' | 'connect' | 'history' | 'sources'>(() =>
     isConnectReturn(window.location.pathname, window.location.search)
       ? 'connect'
       : import.meta.env.VITE_ANALYTICS_DEFAULT_VIEW === 'governed'
@@ -46,9 +49,19 @@ export function App() {
         : 'workspace',
   );
 
+  const [dataset, setDataset] = useState<LocalDataset | null>(null);
+  // The local DuckDB click-through says so in /health. It serves only the governed routes, so the other screens explain that instead of failing.
+  const local = health?.mode?.startsWith('local') === true;
+
   useEffect(() => {
     getHealth().then(setHealth).catch(() => setHealth(null));
   }, []);
+
+  useEffect(() => {
+    if (!local) return;
+    setView((current) => (current === 'workspace' ? 'governed' : current)); // the one screen that works here
+    getLocalDataset().then(setDataset).catch(() => setDataset(null));
+  }, [local]);
 
   async function submit(nextQuery = query) {
     const normalized = nextQuery.trim();
@@ -79,13 +92,13 @@ export function App() {
           <button className={view === 'workspace' ? 'nav-item active' : 'nav-item'} title="Workspace" onClick={() => setView('workspace')}><LayoutDashboard size={17} />Workspace</button>
           <button className={view === 'governed' ? 'nav-item active' : 'nav-item'} title="Governed analysis" onClick={() => setView('governed')}><CheckCircle2 size={17} />Governed</button>
           <button className={view === 'connect' ? 'nav-item active' : 'nav-item'} title="Connect a warehouse" onClick={() => setView('connect')}><Database size={17} />Connect</button>
-          <button className="nav-item" title="Query history"><History size={17} />History</button>
-          <button className="nav-item" title="Data sources"><Database size={17} />Data sources</button>
+          <button className={view === 'history' ? 'nav-item active' : 'nav-item'} title="Query history" onClick={() => setView('history')}><History size={17} />History</button>
+          <button className={view === 'sources' ? 'nav-item active' : 'nav-item'} title="Data sources" onClick={() => setView('sources')}><Database size={17} />Data sources</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="source-state">
-            <span className={health?.status === 'ready' ? 'status-dot ready' : 'status-dot'} />
-            <div><strong>Commerce demo</strong><span>{health?.status ?? 'Checking API'}</span></div>
+            <span className={health?.status === 'ready' || health?.status === 'ok' ? 'status-dot ready' : 'status-dot'} />
+            <div><strong>{local ? (dataset?.name.split(' (')[0] ?? 'Local DuckDB') : 'Commerce demo'}</strong><span>{local ? 'Local click-through' : (health?.status ?? 'Checking API')}</span></div>
           </div>
           <button className="icon-button" title="Collapse sidebar"><PanelLeftClose size={17} /></button>
         </div>
@@ -93,11 +106,22 @@ export function App() {
 
       <main>
         <header className="topbar">
-          <div><span className="eyebrow">Workspace</span><h1>Commerce overview</h1></div>
-          <button className="dataset-button"><Database size={15} />Olist commerce<ChevronDown size={14} /></button>
+          <div><span className="eyebrow">{VIEW_LABEL[view]}</span><h1>{local ? (dataset?.name.split(' (')[0] ?? 'Local DuckDB') : 'Commerce overview'}</h1></div>
+          <button className="dataset-button"><Database size={15} />{local ? 'DuckDB (local)' : 'Olist commerce'}{!local && <ChevronDown size={14} />}</button>
         </header>
 
-        {view === 'connect' ? <ConnectWorkspace /> : view === 'governed' ? <GovernedWorkspace /> : (<>
+        {view === 'sources' ? (local ? <DataSourcesPanel dataset={dataset} /> : <Notice title="Data sources" action={{ label: 'Connect a warehouse', onClick: () => setView('connect') }}>Connected warehouses are set up on the Connect screen. This screen does not list them yet.</Notice>)
+          : view === 'history' ? (local
+            ? <Notice title="History is not kept here" action={{ label: 'Open Governed', onClick: () => setView('governed') }}>The local click-through does not store past questions. Ask on the Governed screen.</Notice>
+            : history.length > 0
+              ? <section className="history-strip"><div className="section-heading"><History size={16} /><h2>Recent queries</h2></div><div className="history-list">{history.map((item) => <button key={item} onClick={() => { setView('workspace'); void submit(item); }}>{item}</button>)}</div></section>
+              : <Notice title="No queries yet" action={{ label: 'Open Workspace', onClick: () => setView('workspace') }}>Questions you ask in this session appear here.</Notice>)
+          : view === 'connect' ? (local
+            ? <Notice title="Connecting a warehouse is not available here" action={{ label: 'Open Governed', onClick: () => setView('governed') }}>This local click-through reads a DuckDB dataset on this computer. Connecting Databricks or Snowflake needs live warehouse connections, which it does not make.</Notice>
+            : <ConnectWorkspace />)
+          : view === 'governed' ? <GovernedWorkspace />
+          : local ? <Notice title="The Workspace demo is not available here" action={{ label: 'Open Governed', onClick: () => setView('governed') }}>The Workspace screen is a separate demo that needs a different service. In this local click-through, ask your questions on the Governed screen.</Notice>
+          : (<>
         <section className="query-band" aria-label="Ask a data question">
           <div className="query-input">
             <Search size={19} />

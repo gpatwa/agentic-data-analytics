@@ -24,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+from fastapi import (  # module level: the route's annotations are strings (from __future__ import annotations) and are resolved here
+    HTTPException,
+    Request,
+)
 
 from reference_stack import e2e_duckdb as e
 
@@ -56,6 +60,18 @@ def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | No
     return env, dataset
 
 
+def dataset_info(env: e.Env) -> dict[str, Any]:
+    """The loaded dataset as the Data sources screen shows it: its name, engine, the contract's metrics and dimensions, and the questions that have a recorded reply."""
+    dataset, contract = env.dataset, env.dataset.document.contract
+    return {
+        "name": dataset.name, "engine": "DuckDB (local files)", "note": dataset.note, "tables": sorted(dataset.sources),
+        "metrics": [{"id": m.id, "name": m.display_name, "certification": m.certification} for m in contract.metrics],
+        "dimensions": [{"id": d.id, "name": d.display_name} for d in contract.dimensions],
+        "questions": [c.question for c in dataset.cases if c.expect == "answer" and c.id in env.replies],
+        "live_model": env.live is not None,
+    }
+
+
 def add_routes(env: e.Env) -> None:
     from fastapi import FastAPI
 
@@ -67,6 +83,13 @@ def add_routes(env: e.Env) -> None:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "local DuckDB click-through"}
+
+    @app.get("/api/v2/local/dataset")
+    def dataset_summary(request: Request) -> dict[str, Any]:
+        """What the Data sources screen lists: the loaded dataset and what its contract defines. Names only; no row of data. Loopback only, like the sign-in."""
+        if (request.client.host if request.client else "") not in ("127.0.0.1", "::1"):
+            raise HTTPException(403, "local_only")
+        return dataset_info(env)
 
 
 def selftest(env: e.Env, dataset: e.Dataset) -> int:

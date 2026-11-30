@@ -258,6 +258,27 @@ def test_the_local_server_asks_to_confirm_then_answers_and_refuses_what_it_has_n
     assert other["outcome"]["outcome"] == "refuse"  # no recorded reply: refused, never guessed
 
 
+def test_the_data_sources_route_lists_the_loaded_dataset_and_answers_only_the_loopback_address(data, tmp_path):
+    from fastapi.testclient import TestClient
+    from reference_stack import e2e_local as local
+
+    replies = _write(tmp_path, "replies.json", {"R01": intent("sales_amount")})
+    env, dataset = local.build_env("retail", data, tmp_path / "work", replies, None)
+    local.add_routes(env)
+    assert TestClient(env.app).get("/api/v2/local/dataset").status_code == 403
+
+    class Loopback:
+        async def __call__(self, scope, receive, send):
+            await env.app({**scope, "client": ("127.0.0.1", 50000)}, receive, send)
+
+    body = TestClient(Loopback()).get("/api/v2/local/dataset").json()
+    assert body["name"] == dataset.name and body["engine"].startswith("DuckDB") and body["live_model"] is False
+    assert body["metrics"] and all({"id", "name", "certification"} <= set(m) for m in body["metrics"])
+    assert body["dimensions"] and body["tables"] == sorted(dataset.sources)
+    assert body["questions"] == [c.question for c in dataset.cases if c.id == "R01"]  # only a question with a recorded reply is offered
+    assert "United Kingdom" not in str(body)  # names only: no value from the data
+
+
 def test_the_selftest_passes_and_a_missing_file_is_refused_by_type_only(data, tmp_path):
     from reference_stack import e2e_local as local
 
