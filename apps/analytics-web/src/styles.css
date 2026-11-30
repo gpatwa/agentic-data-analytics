@@ -208,3 +208,8 @@ tbody tr:hover { background: #f8faf7; }
 .gv-signin { flex-basis: 100%; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #5b635c; }
 .gv-signin button { background: #2f5d3a; color: #fff; border-color: #2f5d3a; }
 .gv-signin button:disabled { background: #e8ece7; color: #5b635c; border-color: #dce1dc; cursor: default; }
+
+.gv-suggest { margin: 4px 0 8px; font-size: 12px; color: #5b635c; }
+.gv-suggest > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gv-suggest button { max-width: 100%; white-space: normal; text-align: left; border: 1px solid #dce0db; background: #fbfcfa; color: #626963; border-radius: 5px; padding: 5px 9px; font-size: 11px; cursor: pointer; }
+.gv-suggest button:hover { border-color: #9fa8a0; color: #263029; }

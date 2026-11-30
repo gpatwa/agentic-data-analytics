@@ -119,7 +119,7 @@ export function App() {
           : view === 'connect' ? (local
             ? <Notice title="Connecting a warehouse is not available here" action={{ label: 'Open Governed', onClick: () => setView('governed') }}>This local click-through reads a DuckDB dataset on this computer. Connecting Databricks or Snowflake needs live warehouse connections, which it does not make.</Notice>
             : <ConnectWorkspace />)
-          : view === 'governed' ? <GovernedWorkspace />
+          : view === 'governed' ? <GovernedWorkspace suggestions={local && dataset && !dataset.live_model ? dataset.questions : []} />
           : local ? <Notice title="The Workspace demo is not available here" action={{ label: 'Open Governed', onClick: () => setView('governed') }}>The Workspace screen is a separate demo that needs a different service. In this local click-through, ask your questions on the Governed screen.</Notice>
           : (<>
         <section className="query-band" aria-label="Ask a data question">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { type AuthOptions, devLogin, getAuthOptions } from '../connect/authApi';
 import type { GovernedConfig, RunResponse, TraceEntry } from './types';
-import { LocalSignIn, OutcomeView, TracePanel } from './views';
+import { LocalSignIn, OutcomeView, SuggestedQuestions, TracePanel } from './views';
 import {
   analyze,
   clarify,
@@ -25,7 +25,7 @@ const BASE_URL = import.meta.env.VITE_ANALYTICS_API_URL ?? '';
 const API_KEY = import.meta.env.VITE_ANALYTICS_API_KEY ?? '';
 const DEFAULT_PURPOSE = import.meta.env.VITE_ANALYTICS_PURPOSE ?? 'analytics';
 
-export function GovernedWorkspace() {
+export function GovernedWorkspace({ suggestions = [] }: { suggestions?: string[] }) {
   const [token, setToken] = useState('');
   const [demo, setDemo] = useState(false); // public sample-data mode: no sign-in
   const [demoOffered, setDemoOffered] = useState(false);
@@ -159,6 +159,7 @@ export function GovernedWorkspace() {
         <label className="gv-ask">Question
           <textarea rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} />
         </label>
+        <SuggestedQuestions questions={suggestions} onPick={setQuestion} />
         <div className="gv-actions">
           <button onClick={submit} disabled={busy || (!demo && !token) || question.trim().length < 3}>Ask</button>
         </div>

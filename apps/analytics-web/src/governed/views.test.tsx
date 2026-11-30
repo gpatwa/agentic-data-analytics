@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { RunResponse } from './types';
-import { LocalSignIn, OutcomeView, type OutcomeActions, TracePanel } from './views';
+import { LocalSignIn, OutcomeView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
 import { answer } from './fixtures';
 import { traceEntry } from './workflow';
 
@@ -96,4 +96,12 @@ test('local sign-in shows a Sign in button only when the API offers one, and say
   assert.match(html({ signedIn: true }), /Signed in<\/button>/);
   assert.match(html({ signedIn: true }), /disabled/);
   assert.match(html({ failed: true }), /Sign in failed\. Paste a token instead/);
+});
+
+test('suggested questions list each question as a button, and show nothing when there are none', () => {
+  const html = renderToStaticMarkup(<SuggestedQuestions questions={['What is our total sales amount?', 'How many invoices have we had?']} onPick={() => {}} />);
+  assert.match(html, /Suggested questions/);
+  assert.match(html, /<button type="button">What is our total sales amount\?<\/button>/);
+  assert.match(html, /How many invoices have we had\?/);
+  assert.equal(renderToStaticMarkup(<SuggestedQuestions questions={[]} onPick={() => {}} />), '');
 });
