@@ -65,7 +65,14 @@ export function buildStory(answer: AnswerOutcome): Story | null {
 
   if (viz.kind === 'stat' || points.length === 1) {
     const only = points[0];
-    return { kind: 'stat', metric, dimension, hero: { caption: metric, value: only.text, exact: String(rows[0][yIndex]), compact: compactNumber(only.value) }, highlights: [], points, note };
+    // One group came back from a grouped question ("which product sold the most?"): the headline must name it, and say there is nothing to compare.
+    const grouped = viz.x_column !== null;
+    return {
+      kind: 'stat', metric, dimension,
+      hero: { caption: grouped ? `${metric}, ${dimension?.toLowerCase() ?? 'item'}: ${only.x}` : metric, value: only.text, exact: String(rows[0][yIndex]), compact: compactNumber(only.value) },
+      highlights: [], points,
+      note: note ?? (grouped ? 'Only one row came back, so there is nothing to compare it with.' : null),
+    };
   }
 
   // Rows come back in no promised order: a category chart is drawn highest to lowest (stable for ties), a time series keeps its period order.
