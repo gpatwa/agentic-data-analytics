@@ -332,3 +332,16 @@ export function verifyReplay(original: RunResponse, replay: RunResponse): Replay
     ? { verified: true, message: 'Replay verified: same run and identical result fingerprint.' }
     : { verified: false, message: 'Replay returned a different result fingerprint.' };
 }
+
+/** "I read this as: X. Is that what you meant?" -> "X", but only when the chosen option is the affirmative one; otherwise nothing (no reading was confirmed). */
+export function confirmedReading(response: RunResponse | null, selectedId: string): string | null {
+  const outcome = response?.outcome;
+  if (!outcome || outcome.outcome !== 'clarify') return null;
+  for (const question of outcome.questions) {
+    const choice = question.choices.find((c) => c.id === selectedId);
+    if (!choice || !/^yes\b/i.test(choice.label)) continue;
+    const match = /^I read this as:\s*(.*?)\.?\s*Is that what you meant\?\s*$/s.exec(question.prompt);
+    if (match && match[1].trim()) return match[1].trim();
+  }
+  return null;
+}

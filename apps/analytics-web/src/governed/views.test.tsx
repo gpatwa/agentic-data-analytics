@@ -126,7 +126,20 @@ test('without a usable visualization the answer falls back to the table and show
 });
 
 test('the badge appears only when the statement was checked', () => {
-  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null };
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: "M is 5.", limits: [] };
   assert.match(renderToStaticMarkup(<StoryView story={story} verified contract="v1" />), /Statement checked against the result, contract v1/);
   assert.doesNotMatch(renderToStaticMarkup(<StoryView story={story} verified={false} contract="v1" />), /checked against/);
+});
+
+test('the answer leads with the question and a takeaway, then shows how far to trust it and what it does not tell you', () => {
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: 'M is 5.', limits: ['One figure only.'] };
+  const html = renderToStaticMarkup(<StoryView story={story} verified={false} contract="v1" question="What is M?" reading="M, no filter" rows={1} />);
+  assert.match(html, /You asked<\/span> What is M\?/);
+  assert.match(html, /data-testid="takeaway">M is 5\./);
+  assert.match(html, /Certified definitions, contract v1/);
+  assert.match(html, /Figures are exact; the written statement was not verified/);
+  assert.match(html, /1 row from the data/);
+  assert.match(html, /You confirmed this reading:<\/strong> M, no filter/);
+  assert.match(html, /What this does not tell you/);
+  assert.match(html, /One figure only\./);
 });

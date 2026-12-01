@@ -10,6 +10,7 @@ import {
   chartSpec,
   columnLabels,
   clarify,
+  confirmedReading,
   decideReview,
   errorMessage,
   getRun,
@@ -175,4 +176,11 @@ test('warm asks the server once, never throws, and sends nothing in the public d
   assert.equal(await warm(config, broken), 'failed');
   const html = (async () => new Response('<html>', { status: 502 })) as unknown as typeof fetch;
   assert.equal(await warm(config, html), 'failed');
+});
+
+test('the reading a person confirmed is the prompt without its framing, and only when they said yes', () => {
+  const response = { run_id: 'r', state: 'waiting_clarification', outcome: { ...base, outcome: 'clarify', questions: [{ id: 'q', prompt: 'I read this as: Sales amount, grouped by Product; sorted. Is that what you meant?', choices: [{ id: 'yes', label: 'Yes, that is what I meant' }, { id: 'no', label: 'No, that is not what I meant' }], free_text_allowed: false }] } } as unknown as RunResponse;
+  assert.equal(confirmedReading(response, 'yes'), 'Sales amount, grouped by Product; sorted');
+  assert.equal(confirmedReading(response, 'no'), null);
+  assert.equal(confirmedReading(null, 'yes'), null);
 });

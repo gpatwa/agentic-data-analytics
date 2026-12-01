@@ -6,6 +6,7 @@ import { LocalSignIn, OutcomeView, SuggestedQuestions, TracePanel } from './view
 import {
   analyze,
   clarify,
+  confirmedReading,
   decideReview,
   demoAvailable,
   demoVisitorId,
@@ -40,6 +41,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
   const [busy, setBusy] = useState(false);
   const [replay, setReplay] = useState<ReplayVerdict | null>(null);
   const request = useRef<{ text: string; key: string } | null>(null);
+  const [asked, setAsked] = useState(''); // the question as it was submitted (the box may be edited afterwards)
+  const [reading, setReading] = useState(''); // the reading the person confirmed, if they were asked
 
   useEffect(() => {
     if (!checkForDemo) return; // the local click-through has no public demo, so there is nothing to ask the server
@@ -107,6 +110,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
     const text = question.trim();
     if (text.length < 3 || busy) return;
     request.current = { text, key: newIdempotencyKey() };
+    setAsked(text);
+    setReading('');
     setTrace([]);
     void run('Submitted', () => analyze(config(), text, request.current!.key));
   }
@@ -115,7 +120,12 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
   const actions = {
     busy,
     replay,
-    onClarify: (code: string, id: string) => current && void run(`Clarified ${code}`, () => clarify(config(), current, code, id)),
+    onClarify: (code: string, id: string) => {
+      if (!current) return;
+      const confirmed = confirmedReading(response, id);
+      if (confirmed) setReading(confirmed);
+      void run(`Clarified ${code}`, () => clarify(config(), current, code, id));
+    },
     onDecide: (decision: 'approved' | 'rejected', fingerprint: string) => {
       if (demo) return setError('Reviews are not available in the public demo.');
       if (current) void run(`Review ${decision}`, () => decideReview(config(), current, decision, fingerprint));
@@ -172,7 +182,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
         )}
       </section>
       {error && <div className="error-banner" role="alert">{error}</div>}
-      {response && <OutcomeView response={response} actions={actions} />}
+      {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} />}
       <TracePanel trace={trace} />
     </div>
   );
