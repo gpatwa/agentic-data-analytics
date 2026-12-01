@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { answer } from './fixtures';
-import { buildStory, compactNumber, formatNumber, prettyLabel, storyLineSpec } from './story';
+import { buildStory, compactNumber, followUps, formatNumber, prettyLabel, storyLineSpec } from './story';
 
 const bar = (rows: (string | number | null)[][], overrides = {}) =>
   answer({ result: { columns: ['dimension_0', 'metric_0'], rows, row_count: rows.length }, visualization: { kind: 'bar', x_column: 0, y_columns: [1], semantic_ids: ['country', 'sales_amount'], row_limit: 50 }, ...overrides });
@@ -95,4 +95,15 @@ test('a time series takeaway says rose or fell with the first and last periods, 
   const line = buildStory(answer({ result: { columns: ['month', 'm'], rows, row_count: 3 }, visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['month', 'sales_amount'], row_limit: 50 } }));
   assert.equal(line?.takeaway, 'Sales amount rose from 100 in 2010-12-01 to 150 in 2011-02-01 (+50%); the peak was 150 in 2011-02-01.');
   assert.match(line?.limits[0] ?? '', /not why/);
+});
+
+test('follow-ups are complete questions drawn from the answer and the dimensions the person can see, never from outside it', () => {
+  const a = bar([['France', '356944.6'], ['United Kingdom', '17712301.637'], ['Germany', '431262.461']], { evidence: { semantic_contract_version: 'v1', metric_ids: ['sales_amount'], dimension_ids: ['country'], result_fingerprint: null } });
+  const story = buildStory(a)!;
+  const items = followUps(story, a, ['Country', 'Product', 'Month', 'Customer', 'Region']);
+  assert.deepEqual(items.map((i) => i.question), ['What is the sales amount for United Kingdom?', 'What is the sales amount for France?', 'Show sales amount by product', 'Show sales amount by month']);
+  assert.ok(items.length <= 4);
+  const total = answer({ result: { columns: ['m'], rows: [['5']], row_count: 1 }, visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: ['sales_amount'], row_limit: 1 }, evidence: { semantic_contract_version: 'v1', metric_ids: ['sales_amount'], dimension_ids: [], result_fingerprint: null } });
+  assert.deepEqual(followUps(buildStory(total)!, total, []), []);
+  assert.deepEqual(followUps(buildStory(total)!, total, ['Country']).map((i) => i.question), ['Show sales amount by country']);
 });

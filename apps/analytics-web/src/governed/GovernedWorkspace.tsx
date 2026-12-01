@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { type AuthOptions, devLogin, getAuthOptions } from '../connect/authApi';
-import type { GovernedConfig, RunResponse, TraceEntry } from './types';
+import { buildStory } from './story';
+import type { AnswerOutcome, GovernedConfig, RunResponse, TraceEntry } from './types';
+import { EarlierAnswers, type EarlierAnswer } from './views';
 import { LocalSignIn, OutcomeView, SuggestedQuestions, TracePanel } from './views';
 import {
   analyze,
@@ -26,7 +28,7 @@ const BASE_URL = import.meta.env.VITE_ANALYTICS_API_URL ?? '';
 const API_KEY = import.meta.env.VITE_ANALYTICS_API_KEY ?? '';
 const DEFAULT_PURPOSE = import.meta.env.VITE_ANALYTICS_PURPOSE ?? 'analytics';
 
-export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { suggestions?: string[]; checkForDemo?: boolean }) {
+export function GovernedWorkspace({ suggestions = [], checkForDemo = true, followUpDimensions, suggestFollowUps = true }: { suggestions?: string[]; checkForDemo?: boolean; followUpDimensions?: string[]; suggestFollowUps?: boolean }) {
   const [token, setToken] = useState('');
   const [demo, setDemo] = useState(false); // public sample-data mode: no sign-in
   const [demoOffered, setDemoOffered] = useState(false);
@@ -42,7 +44,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
   const [replay, setReplay] = useState<ReplayVerdict | null>(null);
   const request = useRef<{ text: string; key: string } | null>(null);
   const [asked, setAsked] = useState(''); // the question as it was submitted (the box may be edited afterwards)
-  const [reading, setReading] = useState(''); // the reading the person confirmed, if they were asked
+  const [reading, setReading] = useState('');
+  const [earlier, setEarlier] = useState<(EarlierAnswer & { response: RunResponse; reading: string })[]>([]); // answers from this visit, so a new question does not lose the last one // the reading the person confirmed, if they were asked
 
   useEffect(() => {
     if (!checkForDemo) return; // the local click-through has no public demo, so there is nothing to ask the server
@@ -106,10 +109,28 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
     }
   }
 
+  function keepCurrentAnswer() {
+    const outcome = response?.outcome;
+    if (!response || !outcome || outcome.outcome !== 'answer') return;
+    const summary = buildStory(outcome as AnswerOutcome)?.takeaway ?? (outcome as AnswerOutcome).answer;
+    setEarlier((list) => [{ runId: response.run_id, question: asked || 'Question', summary, response, reading }, ...list.filter((item) => item.runId !== response.run_id)].slice(0, 10));
+  }
+
+  function openEarlier(runId: string) {
+    const item = earlier.find((entry) => entry.runId === runId);
+    if (!item) return;
+    keepCurrentAnswer();
+    setResponse(item.response);
+    setAsked(item.question);
+    setReading(item.reading);
+    setReplay(null);
+  }
+
   function submit() {
     const text = question.trim();
     if (text.length < 3 || busy) return;
     request.current = { text, key: newIdempotencyKey() };
+    keepCurrentAnswer();
     setAsked(text);
     setReading('');
     setTrace([]);
@@ -182,7 +203,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true }: { s
         )}
       </section>
       {error && <div className="error-banner" role="alert">{error}</div>}
-      {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} />}
+      {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} dimensions={followUpDimensions} onFollowUp={suggestFollowUps ? setQuestion : undefined} />}
+      <EarlierAnswers items={earlier.filter((item) => item.runId !== response?.run_id)} onOpen={openEarlier} />
       <TracePanel trace={trace} />
     </div>
   );

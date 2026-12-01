@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
-import { buildStory, prettyLabel, type Story, storyLineSpec } from './story';
+import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
 import { chartSpec, columnLabels, failureCopy, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -14,7 +14,7 @@ export interface OutcomeActions {
   replay: ReplayVerdict | null;
 }
 
-export function OutcomeView({ response, actions, question, reading }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string }) {
+export function OutcomeView({ response, actions, question, reading, dimensions, onFollowUp }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
   const outcome = response.outcome;
   switch (viewKind(response)) {
     case 'running':
@@ -25,7 +25,7 @@ export function OutcomeView({ response, actions, question, reading }: { response
         </section>
       );
     case 'answer':
-      return <AnswerView outcome={outcome as AnswerOutcome} runId={response.run_id} actions={actions} question={question} reading={reading} />;
+      return <AnswerView outcome={outcome as AnswerOutcome} runId={response.run_id} actions={actions} question={question} reading={reading} dimensions={dimensions} onFollowUp={onFollowUp} />;
     case 'clarify':
       return <ClarifyView outcome={outcome as ClarifyOutcome} actions={actions} />;
     case 'review':
@@ -45,14 +45,16 @@ export function answerRepeatsClaims(answer: string, claims: { text: string }[]):
   return target === squash(claims.map((c) => c.text).join(' ')) || claims.some((c) => squash(c.text) === target);
 }
 
-function AnswerView({ outcome, runId, actions, question, reading }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string }) {
+function AnswerView({ outcome, runId, actions, question, reading, dimensions, onFollowUp }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
   const story = buildStory(outcome);
   const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
   const allVerified = outcome.explanation_status === 'grounded';
+  const next = story && onFollowUp ? followUps(story, outcome, dimensions) : [];
   const grounded = outcome.claims.map((claim) => groundClaim(claim, outcome.result, columnLabels(outcome)));
   return (
     <section className="gv-card" data-view="answer" aria-live="polite">
       {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} question={question} reading={reading} rows={outcome.result?.row_count} />}
+      {next.length > 0 && <FollowUps items={next} onPick={onFollowUp!} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
       {!answerRepeatsClaims(outcome.answer, outcome.claims) && <p className="gv-answer">{outcome.answer}</p>}
       {outcome.explanation_status === 'evidence_only' && (
@@ -293,5 +295,31 @@ export function SuggestedQuestions({ questions, onPick }: { questions: string[];
       <span>Suggested questions</span>
       <div>{questions.map((q) => <button type="button" key={q} onClick={() => onPick(q)}>{q}</button>)}</div>
     </div>
+  );
+}
+
+/** Follow-ups: one click puts a complete question in the box for the person to read, edit and ask. It is a new run; nothing carries over unseen. */
+export function FollowUps({ items, onPick }: { items: FollowUp[]; onPick: (question: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="gv-suggest gv-followups" data-view="follow-ups">
+      <span>Ask next <small>(asked as a new question; nothing is carried over)</small></span>
+      <div>{items.map((f) => <button type="button" key={f.question} title={f.question} onClick={() => onPick(f.question)}>{f.label}</button>)}</div>
+    </div>
+  );
+}
+
+export interface EarlierAnswer { runId: string; question: string; summary: string }
+
+/** Answers asked earlier in this visit, newest first. Clicking one brings it back as it was (the run is not asked again). */
+export function EarlierAnswers({ items, onOpen }: { items: EarlierAnswer[]; onOpen: (runId: string) => void }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="gv-card gv-earlier" data-view="earlier-answers" aria-label="Earlier answers">
+      <h2>Earlier in this visit</h2>
+      <ul>{items.map((item) => (
+        <li key={item.runId}><button type="button" onClick={() => onOpen(item.runId)}><strong>{item.question}</strong><span>{item.summary}</span></button></li>
+      ))}</ul>
+    </section>
   );
 }

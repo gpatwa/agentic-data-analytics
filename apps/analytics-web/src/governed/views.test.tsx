@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { RunResponse } from './types';
-import { answerRepeatsClaims, LocalSignIn, OutcomeView, StoryView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
+import { answerRepeatsClaims, EarlierAnswers, FollowUps, LocalSignIn, OutcomeView, StoryView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
 import { answer } from './fixtures';
 import { traceEntry } from './workflow';
 
@@ -159,4 +159,21 @@ test('the exact table is headed with readable names, and the evidence sits in a 
   assert.match(html, /<details class="gv-evidence-details"><summary>Evidence and replay<\/summary>/);
   const plain = render({ run_id: 'run-1', state: 'terminal', outcome: { ...base, visualization: null } });
   assert.match(plain, /<details class="gv-evidence-details" open="">/);
+});
+
+test('follow-ups appear under a story only when the screen can act on them, as plain buttons that fill the box', () => {
+  const run = { run_id: 'run-1', state: 'terminal' as const, outcome: base };
+  assert.doesNotMatch(render(run), /data-view="follow-ups"/);
+  const withFollowUps = renderToStaticMarkup(<OutcomeView response={run} actions={actions} dimensions={['Month']} onFollowUp={() => undefined} />);
+  assert.match(withFollowUps, /data-view="follow-ups"/);
+  assert.match(withFollowUps, /asked as a new question; nothing is carried over/);
+  assert.match(withFollowUps, /title="Show revenue by month"/);
+  assert.equal(renderToStaticMarkup(<FollowUps items={[]} onPick={() => undefined} />), '');
+});
+
+test('earlier answers list the question and its takeaway, and nothing when there are none', () => {
+  assert.equal(renderToStaticMarkup(<EarlierAnswers items={[]} onOpen={() => undefined} />), '');
+  const html = renderToStaticMarkup(<EarlierAnswers items={[{ runId: 'r1', question: 'What is X?', summary: 'X is 5.' }]} onOpen={() => undefined} />);
+  assert.match(html, /Earlier in this visit/);
+  assert.match(html, /<strong>What is X\?<\/strong><span>X is 5\.<\/span>/);
 });
