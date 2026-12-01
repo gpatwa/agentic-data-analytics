@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
-import { buildStory, type Story, storyLineSpec } from './story';
+import { buildStory, prettyLabel, type Story, storyLineSpec } from './story';
 import { chartSpec, columnLabels, failureCopy, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -37,6 +37,14 @@ export function OutcomeView({ response, actions, question, reading }: { response
   }
 }
 
+/** True when the written answer is only the claims run together, so showing both prints the same sentence twice. */
+export function answerRepeatsClaims(answer: string, claims: { text: string }[]): boolean {
+  if (claims.length === 0) return false;
+  const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const target = squash(answer);
+  return target === squash(claims.map((c) => c.text).join(' ')) || claims.some((c) => squash(c.text) === target);
+}
+
 function AnswerView({ outcome, runId, actions, question, reading }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string }) {
   const story = buildStory(outcome);
   const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
@@ -46,7 +54,7 @@ function AnswerView({ outcome, runId, actions, question, reading }: { outcome: A
     <section className="gv-card" data-view="answer" aria-live="polite">
       {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} question={question} reading={reading} rows={outcome.result?.row_count} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
-      <p className="gv-answer">{outcome.answer}</p>
+      {!answerRepeatsClaims(outcome.answer, outcome.claims) && <p className="gv-answer">{outcome.answer}</p>}
       {outcome.explanation_status === 'evidence_only' && (
         <p className="gv-note" data-testid="evidence-only">
           No narrative could be verified against the result, so only the evidence is shown.
@@ -73,21 +81,24 @@ function AnswerView({ outcome, runId, actions, question, reading }: { outcome: A
       )}
       {spec && <Chart spec={spec} />}
       {outcome.result && (story
-        ? <details className="gv-details"><summary>Data ({outcome.result.row_count.toLocaleString('en-US')} {outcome.result.row_count === 1 ? 'row' : 'rows'}, exact values)</summary><ResultTableView result={outcome.result} /></details>
-        : <ResultTableView result={outcome.result} />)}
-      <dl className="gv-evidence" aria-label="Evidence">
-        <dt>Run</dt><dd><code>{runId}</code></dd>
-        <dt>Contract</dt><dd>{outcome.evidence.semantic_contract_version ?? 'unknown'}</dd>
-        <dt>Metrics</dt><dd>{outcome.evidence.metric_ids.join(', ') || 'none'}</dd>
-        <dt>Dimensions</dt><dd>{outcome.evidence.dimension_ids.join(', ') || 'none'}</dd>
-        <dt>Result fingerprint</dt><dd><code>{outcome.evidence.result_fingerprint ?? 'none'}</code></dd>
-      </dl>
-      <div className="gv-actions">
-        <button onClick={actions.onReplay} disabled={actions.busy}>Replay and verify</button>
-        {actions.replay && (
-          <span role="status" className={actions.replay.verified ? 'gv-badge ok' : 'gv-badge bad'}>{actions.replay.message}</span>
-        )}
-      </div>
+        ? <details className="gv-details"><summary>Data ({outcome.result.row_count.toLocaleString('en-US')} {outcome.result.row_count === 1 ? 'row' : 'rows'}, exact values)</summary><ResultTableView result={outcome.result} labels={columnLabels(outcome)} /></details>
+        : <ResultTableView result={outcome.result} labels={columnLabels(outcome)} />)}
+      <details className="gv-evidence-details" open={!story}>
+        <summary>Evidence and replay</summary>
+        <dl className="gv-evidence" aria-label="Evidence">
+          <dt>Run</dt><dd><code>{runId}</code></dd>
+          <dt>Contract</dt><dd>{outcome.evidence.semantic_contract_version ?? 'unknown'}</dd>
+          <dt>Metrics</dt><dd>{outcome.evidence.metric_ids.join(', ') || 'none'}</dd>
+          <dt>Dimensions</dt><dd>{outcome.evidence.dimension_ids.join(', ') || 'none'}</dd>
+          <dt>Result fingerprint</dt><dd><code>{outcome.evidence.result_fingerprint ?? 'none'}</code></dd>
+        </dl>
+        <div className="gv-actions">
+          <button onClick={actions.onReplay} disabled={actions.busy}>Replay and verify</button>
+          {actions.replay && (
+            <span role="status" className={actions.replay.verified ? 'gv-badge ok' : 'gv-badge bad'}>{actions.replay.message}</span>
+          )}
+        </div>
+      </details>
     </section>
   );
 }
@@ -209,11 +220,11 @@ function FailedView({ outcome, actions }: { outcome: FailedOutcome; actions: Out
   );
 }
 
-function ResultTableView({ result }: { result: NonNullable<AnswerOutcome['result']> }) {
+function ResultTableView({ result, labels = {} }: { result: NonNullable<AnswerOutcome['result']>; labels?: Record<number, string> }) {
   return (
     <div className="table-scroll">
       <table>
-        <thead><tr>{result.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+        <thead><tr>{result.columns.map((column, index) => <th key={`${column}-${index}`} title={column}>{labels[index] ? prettyLabel(labels[index]) : column}</th>)}</tr></thead>
         <tbody>
           {result.rows.slice(0, 50).map((row, rowIndex) => (
             <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell === null ? '—' : String(cell)}</td>)}</tr>

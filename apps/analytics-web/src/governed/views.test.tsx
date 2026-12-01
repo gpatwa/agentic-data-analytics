@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { RunResponse } from './types';
-import { LocalSignIn, OutcomeView, StoryView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
+import { answerRepeatsClaims, LocalSignIn, OutcomeView, StoryView, SuggestedQuestions, type OutcomeActions, TracePanel } from './views';
 import { answer } from './fixtures';
 import { traceEntry } from './workflow';
 
@@ -142,4 +142,21 @@ test('the answer leads with the question and a takeaway, then shows how far to t
   assert.match(html, /You confirmed this reading:<\/strong> M, no filter/);
   assert.match(html, /What this does not tell you/);
   assert.match(html, /One figure only\./);
+});
+
+test('the written statement is shown once: its claim carries it, and a different statement is still shown', () => {
+  const same = render({ run_id: 'run-1', state: 'terminal', outcome: base });
+  assert.equal((same.match(/Paid brought in 1,200\.5\./g) ?? []).length, 1);
+  const different = render({ run_id: 'run-1', state: 'terminal', outcome: { ...base, answer: 'Paid led the month.' } });
+  assert.match(different, /gv-answer">Paid led the month\./);
+  assert.equal(answerRepeatsClaims('A.  B.', [{ text: 'A.' }, { text: 'B.' }]), true);
+  assert.equal(answerRepeatsClaims('Anything', []), false);
+});
+
+test('the exact table is headed with readable names, and the evidence sits in a collapsible behind the story', () => {
+  const html = render({ run_id: 'run-1', state: 'terminal', outcome: { ...base, result: { columns: ['dimension_0', 'metric_0'], rows: [['paid', '1200.5'], ['refunded', '300']], row_count: 2 } } });
+  assert.match(html, /<th title="dimension_0">Status<\/th><th title="metric_0">Revenue<\/th>/);
+  assert.match(html, /<details class="gv-evidence-details"><summary>Evidence and replay<\/summary>/);
+  const plain = render({ run_id: 'run-1', state: 'terminal', outcome: { ...base, visualization: null } });
+  assert.match(plain, /<details class="gv-evidence-details" open="">/);
 });
