@@ -243,3 +243,11 @@ tbody tr:hover { background: #f8faf7; }
 .gv-limits { margin: 10px 0 0; padding: 10px 12px; background: #f6f7f4; border-radius: 8px; font-size: 13px; color: #3d463f; }
 .gv-limits p { margin: 0 0 4px; }
 .gv-limits ul { margin: 0; padding-left: 18px; }
+
+.gv-followups { margin: 12px 0 4px; }
+.gv-followups small { color: #7b837c; }
+.gv-earlier h2 { font-size: 14px; margin: 0 0 8px; }
+.gv-earlier ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gv-earlier button { width: 100%; text-align: left; display: grid; gap: 2px; border: 1px solid #dce0db; background: #fbfcfa; border-radius: 6px; padding: 8px 10px; cursor: pointer; color: #263029; }
+.gv-earlier button span { font-size: 12px; color: #5b635c; }
+.gv-earlier button:hover { border-color: #9fa8a0; }

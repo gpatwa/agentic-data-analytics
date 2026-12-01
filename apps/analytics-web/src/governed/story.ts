@@ -143,3 +143,27 @@ export function storyLineSpec(story: Story): Record<string, unknown> {
     config: { view: { stroke: null }, axis: { domain: false, tickColor: '#dce1dc', titleColor: '#5b635c', titleFontWeight: 500 } },
   };
 }
+
+export interface FollowUp {
+  label: string;
+  /** A complete, self-contained question. It is asked as a new run: nothing from this answer is carried over behind the scenes. */
+  question: string;
+}
+
+/** Follow-up questions drawn only from this answer and the vocabulary the person is already allowed to see (dimension names, when the screen has them). At most four. */
+export function followUps(story: Story, answer: AnswerOutcome, dimensions: string[] = []): FollowUp[] {
+  const metric = story.metric.toLowerCase();
+  const out: FollowUp[] = [];
+  if (story.kind === 'bar' && story.dimension && story.points.length >= 2) {
+    const top = story.points[0];
+    const bottom = story.points[story.points.length - 1];
+    out.push({ label: `Only ${top.x}`, question: `What is the ${metric} for ${top.x}?` });
+    if (bottom.x !== top.x) out.push({ label: `Only ${bottom.x}`, question: `What is the ${metric} for ${bottom.x}?` });
+  }
+  const used = new Set(answer.evidence.dimension_ids.map((id) => prettyLabel(id).toLowerCase()));
+  for (const name of dimensions) {
+    if (out.length >= 4) break;
+    if (!used.has(name.toLowerCase())) out.push({ label: `By ${name.toLowerCase()}`, question: `Show ${metric} by ${name.toLowerCase()}` });
+  }
+  return out.slice(0, 4);
+}
