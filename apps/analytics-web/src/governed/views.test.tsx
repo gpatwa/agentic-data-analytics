@@ -126,13 +126,13 @@ test('without a usable visualization the answer falls back to the table and show
 });
 
 test('the badge appears only when the statement was checked', () => {
-  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: "M is 5.", limits: [] };
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: "M is 5.", limits: [], scope: [] };
   assert.match(renderToStaticMarkup(<StoryView story={story} verified contract="v1" />), /Statement checked against the result, contract v1/);
   assert.doesNotMatch(renderToStaticMarkup(<StoryView story={story} verified={false} contract="v1" />), /checked against/);
 });
 
 test('the answer leads with the question and a takeaway, then shows how far to trust it and what it does not tell you', () => {
-  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: 'M is 5.', limits: ['One figure only.'] };
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: 'M is 5.', limits: ['One figure only.'], scope: ['Country is Germany'] };
   const html = renderToStaticMarkup(<StoryView story={story} verified={false} contract="v1" question="What is M?" reading="M, no filter" rows={1} />);
   assert.match(html, /You asked<\/span> What is M\?/);
   assert.match(html, /data-testid="takeaway">M is 5\./);
@@ -176,4 +176,10 @@ test('earlier answers list the question and its takeaway, and nothing when there
   const html = renderToStaticMarkup(<EarlierAnswers items={[{ runId: 'r1', question: 'What is X?', summary: 'X is 5.' }]} onOpen={() => undefined} />);
   assert.match(html, /Earlier in this visit/);
   assert.match(html, /<strong>What is X\?<\/strong><span>X is 5\.<\/span>/);
+});
+
+test('the answer states what the question applied, or that nothing was applied', () => {
+  const story = { kind: 'stat' as const, metric: 'M', dimension: null, hero: { caption: 'M', value: '5', exact: '5', compact: null }, highlights: [], points: [], note: null, takeaway: 'M is 5.', limits: [], scope: ['Country is Germany', 'Invoice date from 2010-12-01 to 2010-12-31'] };
+  assert.match(renderToStaticMarkup(<StoryView story={story} verified contract="v1" />), /Applied from your question:<\/strong> Country is Germany; Invoice date from 2010-12-01 to 2010-12-31/);
+  assert.match(renderToStaticMarkup(<StoryView story={{ ...story, scope: [] }} verified contract="v1" />), /no filter or time period \(a metric&#x27;s own definition may still limit it\)/);
 });

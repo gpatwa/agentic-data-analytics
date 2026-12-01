@@ -466,6 +466,24 @@ def _empty_match_note(intent: dict[str, Any] | None, result: Any) -> list[str]:
     return [f"The result is zero or empty with these conditions applied: {'; '.join(parts)}. That can mean no row matched them, not only that the count is zero."]
 
 
+def _applied_filters(intent: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The conditions the validated intent applied, as the evidence lists them: each filter (one row per value of an in / not_in list) and the time period as
+    a from and a to bound on its dimension. Only what the question itself asked for: a metric's own built-in limits live in the contract, which is not read here."""
+    intent = intent or {}
+    rows: list[dict[str, Any]] = []
+    for item in intent.get("filters") or []:
+        for value in item.get("values") or [None]:
+            rows.append({"field_id": item["field_id"], "operator": str(item["operator"]), "value": value})
+    period = intent.get("time_range")
+    if period:
+        dimension = period["dimension_id"]
+        if period.get("start"):
+            rows.append({"field_id": dimension, "operator": "greater_than_or_equal", "value": str(period["start"])})
+        if period.get("end"):
+            rows.append({"field_id": dimension, "operator": "less_than_or_equal" if period.get("inclusive_end", True) else "less_than", "value": str(period["end"])})
+    return rows
+
+
 def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial) -> AnalyticsAnswerOutcome:
     explanation, result = material.explanation, material.result
     viz = explanation.visualization
@@ -494,6 +512,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "semantic_contract_version": contract,
             "metric_ids": [m["metric_id"] for m in (state.intent or {}).get("metrics", [])],
             "dimension_ids": [g["dimension_id"] for g in (state.intent or {}).get("group_by", [])],
+            "filters": _applied_filters(state.intent),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )
