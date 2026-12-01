@@ -525,8 +525,23 @@ def test_the_governed_answer_to_a_filter_that_matches_nothing_says_so(data):
     body = env.ask(next(c for c in ds.cases if c.id == "R10"))
     out = body["outcome"]
     assert out["outcome"] == "answer" and any("country equals Atlantis" in a and "no row matched" in a for a in out["assumptions"])
+    assert out["evidence"]["filters"] == [{"field_id": "lines.country", "operator": "equals", "value": "Atlantis"}]  # the answer states the condition it applied
     ok = env.ask(next(c for c in ds.cases if c.id == "R03"))  # no reply recorded for it: refused, and a refusal carries no such note
     assert ok["outcome"].get("assumptions", []) == [] or ok["outcome"]["outcome"] != "answer"
+
+
+def test_the_applied_filters_list_each_condition_and_each_time_bound_and_nothing_else():
+    from app.runtime.analyze_service import _applied_filters
+
+    assert _applied_filters(None) == [] and _applied_filters({"metrics": [{"metric_id": "m"}]}) == []
+    got = _applied_filters({"filters": [{"field_id": "lines.country", "operator": "in", "values": ["Germany", "France"]}, {"field_id": "lines.qty", "operator": "greater_than", "values": [5]}],
+                            "time_range": {"dimension_id": "invoice_date", "start": "2010-12-01T00:00:00", "end": "2010-12-31T00:00:00", "inclusive_end": False}})
+    assert got == [
+        {"field_id": "lines.country", "operator": "in", "value": "Germany"}, {"field_id": "lines.country", "operator": "in", "value": "France"},
+        {"field_id": "lines.qty", "operator": "greater_than", "value": 5},
+        {"field_id": "invoice_date", "operator": "greater_than_or_equal", "value": "2010-12-01T00:00:00"}, {"field_id": "invoice_date", "operator": "less_than", "value": "2010-12-31T00:00:00"},
+    ]
+    assert _applied_filters({"time_range": {"dimension_id": "d", "start": "2010-01-01"}}) == [{"field_id": "d", "operator": "greater_than_or_equal", "value": "2010-01-01"}]
 
 
 # ---- the cost bounds are settings, defaults unchanged -----------------------------------------------------------------------------------------------

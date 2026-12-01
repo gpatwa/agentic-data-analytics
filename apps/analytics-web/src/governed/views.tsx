@@ -141,6 +141,7 @@ export function StoryView({ story, verified, contract, question, reading, rows }
           : <span className="gv-badge warn">Figures are exact; the written statement was not verified</span>}
         {rows !== undefined && <span className="gv-badge">{rows.toLocaleString('en-US')} {rows === 1 ? 'row' : 'rows'} from the data</span>}
       </div>
+      <p className="gv-scope" data-testid="scope"><strong>Applied from your question:</strong> {story.scope.length > 0 ? story.scope.join('; ') : 'no filter or time period (a metric\'s own definition may still limit it)'}</p>
       {(story.note || story.limits.length > 0 || reading) && (
         <div className="gv-limits">
           {reading && <p><strong>You confirmed this reading:</strong> {reading}</p>}

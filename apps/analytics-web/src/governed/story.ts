@@ -1,7 +1,7 @@
 // The answer as a picture: a headline number, a few facts and a chart, built ONLY from the verified result rows (never from the model's wording).
 // Every fact here is valid for any metric: highest, lowest, a ratio of two rows, and for a time series the peak and the change from first to latest.
 // Deliberately absent: "share of total", which is wrong for non-additive metrics such as distinct counts.
-import type { AnswerOutcome } from './types';
+import type { AnswerOutcome, AppliedFilter } from './types';
 
 export interface StoryPoint {
   x: string;
@@ -21,6 +21,8 @@ export interface Story {
   takeaway: string;
   /** What the picture does not tell the reader. */
   limits: string[];
+  /** Plain phrases for what the question applied ('Country is Germany or France'); empty when it applied nothing. */
+  scope: string[];
 }
 
 /** 'orders.net_revenue' -> 'Net revenue'. A readable label from a semantic id (the answer carries ids, not display names). */
@@ -78,6 +80,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
       note: note ?? (grouped ? 'Only one row came back, so there is nothing to compare it with.' : null),
       takeaway: grouped ? `Only ${only.x} came back: ${metric.toLowerCase()} is ${only.text}.` : `${metric} is ${only.text}.`,
       limits: grouped ? [] : ['This is one figure for the whole question, so it says nothing about trend or comparison.'],
+      scope: scopePhrases(answer.evidence?.filters),
     };
   }
 
@@ -124,6 +127,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     note,
     takeaway,
     limits,
+    scope: scopePhrases(answer.evidence?.filters),
   };
 }
 
@@ -166,4 +170,41 @@ export function followUps(story: Story, answer: AnswerOutcome, dimensions: strin
     if (!used.has(name.toLowerCase())) out.push({ label: `By ${name.toLowerCase()}`, question: `Show ${metric} by ${name.toLowerCase()}` });
   }
   return out.slice(0, 4);
+}
+
+const OPERATOR_WORDS: Record<string, string> = {
+  equals: 'is', not_equals: 'is not', in: 'is', not_in: 'is not',
+  greater_than: 'is more than', greater_than_or_equal: 'is at least', less_than: 'is less than', less_than_or_equal: 'is at most',
+};
+const dateOnly = (value: unknown): string => String(value).replace(/T.*$/, '');
+const joinOr = (values: string[]) => (values.length <= 1 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`);
+
+/** What the question applied, in words, from the evidence's filter list. A from and a to bound on one field read as a period. */
+export function scopePhrases(filters: AppliedFilter[] | undefined): string[] {
+  const groups = new Map<string, { field: string; operator: string; values: string[] }>();
+  for (const f of filters ?? []) {
+    const key = `${f.field_id}|${f.operator}`;
+    const group = groups.get(key) ?? { field: prettyLabel(f.field_id), operator: f.operator, values: [] };
+    group.values.push(f.value === null || f.value === undefined ? '' : String(f.value));
+    groups.set(key, group);
+  }
+  const phrases: string[] = [];
+  const periods = new Map<string, { from?: string; to?: string; before?: boolean }>();
+  for (const f of filters ?? []) {
+    if (!['greater_than_or_equal', 'less_than_or_equal', 'less_than'].includes(f.operator) || typeof f.value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(f.value)) continue;
+    const period = periods.get(f.field_id) ?? {};
+    if (f.operator === 'greater_than_or_equal') period.from = dateOnly(f.value);
+    else { period.to = dateOnly(f.value); period.before = f.operator === 'less_than'; }
+    periods.set(f.field_id, period);
+  }
+  const inPeriod = new Set<string>();
+  for (const [field, p] of periods) {
+    inPeriod.add(field);
+    phrases.push(`${prettyLabel(field)} ${p.from && p.to ? `from ${p.from} ${p.before ? 'to before' : 'to'} ${p.to}` : p.from ? `from ${p.from}` : `${p.before ? 'before' : 'up to'} ${p.to}`}`);
+  }
+  for (const [key, g] of groups) {
+    if (inPeriod.has(key.split('|')[0]) && ['greater_than_or_equal', 'less_than_or_equal', 'less_than'].includes(g.operator)) continue;
+    phrases.push(`${g.field} ${OPERATOR_WORDS[g.operator] ?? g.operator.replace(/_/g, ' ')} ${joinOr(g.values)}`);
+  }
+  return phrases;
 }

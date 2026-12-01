@@ -251,3 +251,5 @@ tbody tr:hover { background: #f8faf7; }
 .gv-earlier button { width: 100%; text-align: left; display: grid; gap: 2px; border: 1px solid #dce0db; background: #fbfcfa; border-radius: 6px; padding: 8px 10px; cursor: pointer; color: #263029; }
 .gv-earlier button span { font-size: 12px; color: #5b635c; }
 .gv-earlier button:hover { border-color: #9fa8a0; }
+
+.gv-scope { margin: 10px 0 0; font-size: 13px; color: #3d463f; }

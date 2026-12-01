@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { answer } from './fixtures';
-import { buildStory, compactNumber, followUps, formatNumber, prettyLabel, storyLineSpec } from './story';
+import { buildStory, compactNumber, followUps, scopePhrases, formatNumber, prettyLabel, storyLineSpec } from './story';
 
 const bar = (rows: (string | number | null)[][], overrides = {}) =>
   answer({ result: { columns: ['dimension_0', 'metric_0'], rows, row_count: rows.length }, visualization: { kind: 'bar', x_column: 0, y_columns: [1], semantic_ids: ['country', 'sales_amount'], row_limit: 50 }, ...overrides });
@@ -106,4 +106,21 @@ test('follow-ups are complete questions drawn from the answer and the dimensions
   const total = answer({ result: { columns: ['m'], rows: [['5']], row_count: 1 }, visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: ['sales_amount'], row_limit: 1 }, evidence: { semantic_contract_version: 'v1', metric_ids: ['sales_amount'], dimension_ids: [], result_fingerprint: null } });
   assert.deepEqual(followUps(buildStory(total)!, total, []), []);
   assert.deepEqual(followUps(buildStory(total)!, total, ['Country']).map((i) => i.question), ['Show sales amount by country']);
+});
+
+test('scope phrases read the evidence filters as plain words, group list values, and join a from and a to bound into a period', () => {
+  assert.deepEqual(scopePhrases(undefined), []);
+  assert.deepEqual(scopePhrases([]), []);
+  assert.deepEqual(scopePhrases([
+    { field_id: 'lines.country', operator: 'in', value: 'Germany' }, { field_id: 'lines.country', operator: 'in', value: 'France' }, { field_id: 'lines.country', operator: 'in', value: 'Spain' },
+    { field_id: 'lines.qty', operator: 'greater_than', value: 5 },
+    { field_id: 'invoice_date', operator: 'greater_than_or_equal', value: '2010-12-01T00:00:00' }, { field_id: 'invoice_date', operator: 'less_than', value: '2011-01-01T00:00:00' },
+  ]), ['Invoice date from 2010-12-01 to before 2011-01-01', 'Country is Germany, France or Spain', 'Qty is more than 5']);
+  assert.deepEqual(scopePhrases([{ field_id: 'lines.country', operator: 'not_equals', value: 'Atlantis' }]), ['Country is not Atlantis']);
+  assert.deepEqual(scopePhrases([{ field_id: 'd', operator: 'greater_than_or_equal', value: '2010-01-01' }]), ['D from 2010-01-01']);
+});
+
+test('a story carries the scope from the answer evidence', () => {
+  const a = bar([['A', 5], ['B', 3]], { evidence: { semantic_contract_version: 'v1', metric_ids: ['m'], dimension_ids: ['country'], filters: [{ field_id: 'lines.country', operator: 'equals', value: 'A' }], result_fingerprint: null } });
+  assert.deepEqual(buildStory(a)?.scope, ['Country is A']);
 });
