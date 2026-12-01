@@ -17,6 +17,10 @@ export interface Story {
   highlights: { label: string; value: string }[];
   points: StoryPoint[];
   note: string | null;
+  /** One plain sentence for the reader who has to act on this, from the rows alone. */
+  takeaway: string;
+  /** What the picture does not tell the reader. */
+  limits: string[];
 }
 
 /** 'orders.net_revenue' -> 'Net revenue'. A readable label from a semantic id (the answer carries ids, not display names). */
@@ -72,6 +76,8 @@ export function buildStory(answer: AnswerOutcome): Story | null {
       hero: { caption: grouped ? `${metric}, ${dimension?.toLowerCase() ?? 'item'}: ${only.x}` : metric, value: only.text, exact: String(rows[0][yIndex]), compact: compactNumber(only.value) },
       highlights: [], points,
       note: note ?? (grouped ? 'Only one row came back, so there is nothing to compare it with.' : null),
+      takeaway: grouped ? `Only ${only.x} came back: ${metric.toLowerCase()} is ${only.text}.` : `${metric} is ${only.text}.`,
+      limits: grouped ? [] : ['This is one figure for the whole question, so it says nothing about trend or comparison.'],
     };
   }
 
@@ -81,10 +87,10 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   const ordered = indexed.map((entry) => entry.point);
   const highest = ordered.reduce((a, b) => (b.value > a.value ? b : a));
   const lowest = ordered.reduce((a, b) => (b.value < a.value ? b : a));
+  const first = ordered[0];
+  const last = ordered[ordered.length - 1];
   const highlights: { label: string; value: string }[] = [];
   if (viz.kind === 'line') {
-    const first = ordered[0];
-    const last = ordered[ordered.length - 1];
     highlights.push({ label: 'Peak', value: `${highest.x}: ${highest.text}` });
     highlights.push({ label: 'Latest', value: `${last.x}: ${last.text}` });
     if (first.value !== 0) highlights.push({ label: `Change since ${first.x}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
@@ -94,6 +100,20 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     if (lowest.value > 0 && highest.value !== lowest.value) highlights.push({ label: 'Highest vs lowest', value: `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(highest.value / lowest.value)}x` });
   }
   const topRow = indexed.find((entry) => entry.point === highest)!.row;
+  const ratio = lowest.value > 0 && highest.value !== lowest.value ? highest.value / lowest.value : null;
+  let takeaway: string;
+  if (viz.kind === 'line') {
+    const move = first.value === 0 ? '' : ` (${percent(((last.value - first.value) / Math.abs(first.value)) * 100)})`;
+    const verb = last.value > first.value ? 'rose' : last.value < first.value ? 'fell' : 'was unchanged';
+    takeaway = `${metric} ${verb} from ${first.text} in ${first.x} to ${last.text} in ${last.x}${last.value === first.value ? '' : move}; the peak was ${highest.text} in ${highest.x}.`;
+  } else if (highest.value === lowest.value) {
+    takeaway = `All ${points.length} ${dimension?.toLowerCase() ?? 'item'} values have the same ${metric.toLowerCase()}: ${highest.text}.`;
+  } else {
+    takeaway = `${highest.x} has the highest ${metric.toLowerCase()} at ${highest.text}${ratio ? (ratio < 2 ? `, ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format((ratio - 1) * 100)}% above ${lowest.x}` : `, ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(ratio)}x ${lowest.x}`) : `, ahead of ${lowest.x} at ${lowest.text}`}.`;
+  }
+  const limits = viz.kind === 'line'
+    ? [`Covers ${points.length} periods, ${first.x} to ${last.x}. It shows what changed, not why.`]
+    : [`Compares only the ${points.length} rows returned; anything not returned is not shown.`];
   return {
     kind: viz.kind,
     metric,
@@ -102,6 +122,8 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     highlights,
     points: ordered,
     note,
+    takeaway,
+    limits,
   };
 }
 

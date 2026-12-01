@@ -74,3 +74,25 @@ test('one group from a grouped question keeps its name in the headline and says 
   assert.equal(story?.hero.value, '110,249');
   assert.match(story?.note ?? '', /nothing to compare/);
 });
+
+test('the takeaway states only what the rows prove, and the limits say what the picture cannot', () => {
+  const grouped = buildStory(bar([['France', '356944.6'], ['United Kingdom', '17712301.637'], ['Germany', '431262.461']]));
+  assert.equal(grouped?.takeaway, 'United Kingdom has the highest sales amount at 17,712,301.64, 49.6x France.');
+  assert.match(grouped?.limits[0] ?? '', /only the 3 rows returned/);
+  const close = buildStory(bar([['A', '344563.25'], ['B', '322657.48']]));
+  assert.equal(close?.takeaway, 'A has the highest sales amount at 344,563.25, 7% above B.');
+  const one = buildStory(bar([['Germany', '431262.461']]));
+  assert.equal(one?.takeaway, 'Only Germany came back: sales amount is 431,262.46.');
+  const total = buildStory(answer({ result: { columns: ['m'], rows: [['20813918.428']], row_count: 1 }, visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: ['sales_amount'], row_limit: 1 } }));
+  assert.equal(total?.takeaway, 'Sales amount is 20,813,918.43.');
+  assert.match(total?.limits[0] ?? '', /nothing about trend or comparison/);
+  const tie = buildStory(bar([['A', 5], ['B', 5]]));
+  assert.equal(tie?.takeaway, 'All 2 country values have the same sales amount: 5.');
+});
+
+test('a time series takeaway says rose or fell with the first and last periods, and that it shows what changed, not why', () => {
+  const rows = [['2010-12-01T00:00:00', '100'], ['2011-01-01T00:00:00', '80'], ['2011-02-01T00:00:00', '150']];
+  const line = buildStory(answer({ result: { columns: ['month', 'm'], rows, row_count: 3 }, visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['month', 'sales_amount'], row_limit: 50 } }));
+  assert.equal(line?.takeaway, 'Sales amount rose from 100 in 2010-12-01 to 150 in 2011-02-01 (+50%); the peak was 150 in 2011-02-01.');
+  assert.match(line?.limits[0] ?? '', /not why/);
+});

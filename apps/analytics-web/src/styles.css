@@ -233,3 +233,13 @@ tbody tr:hover { background: #f8faf7; }
 .gv-details { margin: 12px 0; }
 .gv-details summary { cursor: pointer; font-size: 12px; color: #5b635c; margin-bottom: 8px; }
 @media (max-width: 560px) { .gv-hero-value { font-size: 34px; } .gv-bars li { grid-template-columns: 90px 1fr auto; } }
+
+.gv-badge.warn { background: #fdf1d8; color: #6b4a00; }
+.gv-question-asked { margin: 0 0 6px; font-size: 13px; color: #5b635c; }
+.gv-question-asked span { text-transform: uppercase; letter-spacing: .06em; font-size: 11px; margin-right: 6px; }
+.gv-takeaway { margin: 0 0 12px; font-size: 19px; line-height: 1.35; font-weight: 600; color: #17301f; }
+.gv-trust { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+.gv-trust .gv-badge:not(.ok):not(.warn) { background: #eef0ec; color: #3d463f; }
+.gv-limits { margin: 10px 0 0; padding: 10px 12px; background: #f6f7f4; border-radius: 8px; font-size: 13px; color: #3d463f; }
+.gv-limits p { margin: 0 0 4px; }
+.gv-limits ul { margin: 0; padding-left: 18px; }

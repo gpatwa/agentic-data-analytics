@@ -14,7 +14,7 @@ export interface OutcomeActions {
   replay: ReplayVerdict | null;
 }
 
-export function OutcomeView({ response, actions }: { response: RunResponse; actions: OutcomeActions }) {
+export function OutcomeView({ response, actions, question, reading }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string }) {
   const outcome = response.outcome;
   switch (viewKind(response)) {
     case 'running':
@@ -25,7 +25,7 @@ export function OutcomeView({ response, actions }: { response: RunResponse; acti
         </section>
       );
     case 'answer':
-      return <AnswerView outcome={outcome as AnswerOutcome} runId={response.run_id} actions={actions} />;
+      return <AnswerView outcome={outcome as AnswerOutcome} runId={response.run_id} actions={actions} question={question} reading={reading} />;
     case 'clarify':
       return <ClarifyView outcome={outcome as ClarifyOutcome} actions={actions} />;
     case 'review':
@@ -37,14 +37,14 @@ export function OutcomeView({ response, actions }: { response: RunResponse; acti
   }
 }
 
-function AnswerView({ outcome, runId, actions }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions }) {
+function AnswerView({ outcome, runId, actions, question, reading }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string }) {
   const story = buildStory(outcome);
   const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
   const allVerified = outcome.explanation_status === 'grounded';
   const grounded = outcome.claims.map((claim) => groundClaim(claim, outcome.result, columnLabels(outcome)));
   return (
     <section className="gv-card" data-view="answer" aria-live="polite">
-      {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} />}
+      {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} question={question} reading={reading} rows={outcome.result?.row_count} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
       <p className="gv-answer">{outcome.answer}</p>
       {outcome.explanation_status === 'evidence_only' && (
@@ -92,18 +92,17 @@ function AnswerView({ outcome, runId, actions }: { outcome: AnswerOutcome; runId
   );
 }
 
-/** The answer as a picture: headline number, facts, chart. Built from the verified result rows only (see story.ts). */
-export function StoryView({ story, verified, contract }: { story: Story; verified: boolean; contract: string | null }) {
+/** The answer for the person who has to act on it: the question, one plain takeaway, the picture, how far to trust it, and what it does not say. Rows only (see story.ts). */
+export function StoryView({ story, verified, contract, question, reading, rows }: { story: Story; verified: boolean; contract: string | null; question?: string; reading?: string; rows?: number }) {
   const max = Math.max(...story.points.map((p) => p.value), 0);
   return (
     <div className="gv-story" data-view="story" data-kind={story.kind}>
+      {question && <p className="gv-question-asked"><span>You asked</span> {question}</p>}
+      <p className="gv-takeaway" data-testid="takeaway">{story.takeaway}</p>
       <div className="gv-hero">
         <span className="gv-hero-caption">{story.hero.caption}</span>
         <strong className="gv-hero-value" title={`Exact: ${story.hero.exact}`}>{story.hero.value}</strong>
-        <span className="gv-hero-meta">
-          {story.hero.compact && <span>about {story.hero.compact}</span>}
-          {verified && <span className="gv-badge ok">Statement checked against the result{contract ? `, contract ${contract}` : ''}</span>}
-        </span>
+        {story.hero.compact && <span className="gv-hero-meta"><span>about {story.hero.compact}</span></span>}
       </div>
       {story.highlights.length > 0 && (
         <ul className="gv-facts" aria-label="Highlights">
@@ -122,7 +121,25 @@ export function StoryView({ story, verified, contract }: { story: Story; verifie
         </ol>
       )}
       {story.kind === 'line' && <Chart spec={storyLineSpec(story)} />}
-      {story.note && <p className="gv-note">{story.note}</p>}
+      <div className="gv-trust" aria-label="How far to trust this">
+        {contract && <span className="gv-badge ok">Certified definitions, contract {contract}</span>}
+        {verified
+          ? <span className="gv-badge ok">Statement checked against the result, contract {contract ?? 'unknown'}</span>
+          : <span className="gv-badge warn">Figures are exact; the written statement was not verified</span>}
+        {rows !== undefined && <span className="gv-badge">{rows.toLocaleString('en-US')} {rows === 1 ? 'row' : 'rows'} from the data</span>}
+      </div>
+      {(story.note || story.limits.length > 0 || reading) && (
+        <div className="gv-limits">
+          {reading && <p><strong>You confirmed this reading:</strong> {reading}</p>}
+          {(story.note || story.limits.length > 0) && <p><strong>What this does not tell you:</strong></p>}
+          {(story.note || story.limits.length > 0) && (
+            <ul>
+              {story.note && <li>{story.note}</li>}
+              {story.limits.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
