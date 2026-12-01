@@ -67,3 +67,10 @@ test('a truncated result says so', () => {
   const story = buildStory(bar([['a', 3], ['b', 2]], { result: { columns: ['d', 'm'], rows: [['a', 3], ['b', 2]], row_count: 120 } }));
   assert.equal(story?.note, 'Showing 2 of 120 rows.');
 });
+
+test('one group from a grouped question keeps its name in the headline and says there is nothing to compare', () => {
+  const story = buildStory(answer({ result: { columns: ['product', 'units'], rows: [['WORLD WAR 2 GLIDERS', '110249']], row_count: 1 }, visualization: { kind: 'bar', x_column: 0, y_columns: [1], semantic_ids: ['product', 'units_sold'], row_limit: 20 } }));
+  assert.equal(story?.hero.caption, 'Units sold, product: WORLD WAR 2 GLIDERS');
+  assert.equal(story?.hero.value, '110,249');
+  assert.match(story?.note ?? '', /nothing to compare/);
+});
