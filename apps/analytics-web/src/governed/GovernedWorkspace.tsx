@@ -9,6 +9,7 @@ import {
   analyze,
   clarify,
   confirmedReading,
+  declinedReading,
   decideReview,
   demoAvailable,
   demoVisitorId,
@@ -46,6 +47,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
   const request = useRef<{ text: string; key: string } | null>(null);
   const [asked, setAsked] = useState(''); // the question as it was submitted (the box may be edited afterwards)
   const [reading, setReading] = useState('');
+  const [declined, setDeclined] = useState(false);
   const [earlier, setEarlier] = useState<(EarlierAnswer & { response: RunResponse; reading: string })[]>([]); // answers from this visit, so a new question does not lose the last one // the reading the person confirmed, if they were asked
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
     setResponse(item.response);
     setAsked(item.question);
     setReading(item.reading);
+    setDeclined(false);
     setReplay(null);
   }
 
@@ -134,6 +137,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
     keepCurrentAnswer();
     setAsked(text);
     setReading('');
+    setDeclined(false);
     setTrace([]);
     void run('Submitted', () => analyze(config(), text, request.current!.key));
   }
@@ -146,6 +150,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       if (!current) return;
       const confirmed = confirmedReading(response, id);
       if (confirmed) setReading(confirmed);
+      setDeclined(declinedReading(response, id));
       void run(`Clarified ${code}`, () => clarify(config(), current, code, id));
     },
     onDecide: (decision: 'approved' | 'rejected', fingerprint: string) => {
@@ -205,7 +210,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
         )}
       </section>
       {error && <div className="error-banner" role="alert">{error}</div>}
-      {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} dimensions={followUpDimensions} onFollowUp={suggestFollowUps ? setQuestion : undefined} />}
+      {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} declined={declined} dimensions={followUpDimensions} onFollowUp={suggestFollowUps ? setQuestion : undefined} />}
       <EarlierAnswers items={earlier.filter((item) => item.runId !== response?.run_id)} onOpen={openEarlier} />
       <TracePanel trace={trace} answer={response?.outcome?.outcome === 'answer' ? (response.outcome as AnswerOutcome) : undefined} question={asked || undefined} reading={reading || undefined} />
     </div>

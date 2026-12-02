@@ -11,6 +11,7 @@ import {
   columnLabels,
   clarify,
   confirmedReading,
+  declinedReading,
   decideReview,
   errorMessage,
   getRun,
@@ -184,6 +185,15 @@ test('the reading a person confirmed is the prompt without its framing, and only
   assert.equal(confirmedReading(response, 'yes'), 'Sales amount, grouped by Product; sorted');
   assert.equal(confirmedReading(response, 'no'), null);
   assert.equal(confirmedReading(null, 'yes'), null);
+});
+
+test('a no to the reading is recognised as a no, and a yes, another run state or nothing is not', () => {
+  const response = { run_id: 'r', state: 'waiting_clarification', outcome: { ...base, outcome: 'clarify', questions: [{ id: 'q', prompt: 'I read this as: X. Is that what you meant?', choices: [{ id: 'yes', label: 'Yes, that is what I meant' }, { id: 'no', label: 'No, that is not what I meant' }], free_text_allowed: false }] } } as unknown as RunResponse;
+  assert.equal(declinedReading(response, 'no'), true);
+  assert.equal(declinedReading(response, 'yes'), false);
+  assert.equal(declinedReading(response, 'other'), false);
+  assert.equal(declinedReading(null, 'no'), false);
+  assert.equal(declinedReading(run(answer()), 'no'), false);
 });
 
 test('feedback posts the verdict with the purpose and an idempotency key, sends a note only with a no, and a yes carries reason other', async () => {
