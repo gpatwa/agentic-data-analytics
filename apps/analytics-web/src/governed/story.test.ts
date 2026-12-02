@@ -49,9 +49,17 @@ test('a time series reports peak, latest and the change since the first period',
     visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['invoice_date', 'sales_amount'], row_limit: 50 },
   }));
   assert.equal(story?.kind, 'line');
-  assert.deepEqual(story?.highlights, [{ label: 'Peak', value: '2011-01-01: 300' }, { label: 'Latest', value: '2011-02-01: 150' }, { label: 'Change since 2010-12-01', value: '+50%' }]);
+  assert.deepEqual(story?.highlights, [{ label: 'Peak', value: 'Jan 2011: 300' }, { label: 'Latest', value: 'Feb 2011: 150' }, { label: 'Change since Dec 2010', value: '+50%' }]);
   const spec = storyLineSpec(story!) as { encoding: { x: { type: string } } };
   assert.equal(spec.encoding.x.type, 'temporal');
+});
+
+test('a series that is not monthly keeps its dates in the words, and a monthly one keeps its dates for the chart', () => {
+  const rows = [['2011-01-03T00:00:00', '10'], ['2011-01-04T00:00:00', '20']];
+  const line = buildStory(answer({ result: { columns: ['day', 'm'], rows, row_count: 2 }, visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['day', 'sales_amount'], row_limit: 50 } }));
+  assert.match(line?.takeaway ?? '', /in 2011-01-03 to 20 in 2011-01-04/);
+  const monthly = buildStory(answer({ result: { columns: ['month', 'm'], rows: [['2011-01-01T00:00:00', '10'], ['2011-02-01T00:00:00', '20']], row_count: 2 }, visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['month', 'sales_amount'], row_limit: 50 } }));
+  assert.equal(monthly?.points[0].x, '2011-01-01');
 });
 
 test('no story when the result is not plain numbers, has negatives for bars, or there is nothing to draw', () => {
@@ -93,8 +101,9 @@ test('the takeaway states only what the rows prove, and the limits say what the 
 test('a time series takeaway says rose or fell with the first and last periods, and that it shows what changed, not why', () => {
   const rows = [['2010-12-01T00:00:00', '100'], ['2011-01-01T00:00:00', '80'], ['2011-02-01T00:00:00', '150']];
   const line = buildStory(answer({ result: { columns: ['month', 'm'], rows, row_count: 3 }, visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['month', 'sales_amount'], row_limit: 50 } }));
-  assert.equal(line?.takeaway, 'Sales amount rose from 100 in 2010-12-01 to 150 in 2011-02-01 (+50%); the peak was 150 in 2011-02-01.');
-  assert.match(line?.limits[0] ?? '', /not why/);
+  assert.equal(line?.takeaway, 'Sales amount rose from 100 in Dec 2010 to 150 in Feb 2011 (+50%); the peak was 150 in Feb 2011.');
+  assert.match(line?.limits[0] ?? '', /Dec 2010 to Feb 2011.*not why/);
+  assert.match(line?.limits[1] ?? '', /latest period may be only partly covered/);
 });
 
 test('follow-ups are complete questions drawn from the answer and the dimensions the person can see, never from outside it', () => {

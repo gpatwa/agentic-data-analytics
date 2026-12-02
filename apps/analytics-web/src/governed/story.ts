@@ -95,11 +95,14 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   const lowest = ordered.reduce((a, b) => (b.value < a.value ? b : a));
   const first = ordered[0];
   const last = ordered[ordered.length - 1];
+  // A monthly series (every point the first of a month) reads as "Dec 2009" in the words; the chart keeps the raw dates.
+  const monthly = viz.kind === 'line' && ordered.length > 1 && ordered.every((p) => /^\d{4}-\d{2}-01(?:[T ]00:00:00(?:\.0+)?)?$/.test(p.x));
+  const when = (x: string) => (monthly ? `${MONTHS[Number(x.slice(5, 7)) - 1]} ${x.slice(0, 4)}` : x);
   const highlights: { label: string; value: string }[] = [];
   if (viz.kind === 'line') {
-    highlights.push({ label: 'Peak', value: `${highest.x}: ${highest.text}` });
-    highlights.push({ label: 'Latest', value: `${last.x}: ${last.text}` });
-    if (first.value !== 0) highlights.push({ label: `Change since ${first.x}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
+    highlights.push({ label: 'Peak', value: `${when(highest.x)}: ${highest.text}` });
+    highlights.push({ label: 'Latest', value: `${when(last.x)}: ${last.text}` });
+    if (first.value !== 0) highlights.push({ label: `Change since ${when(first.x)}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
   } else {
     highlights.push({ label: 'Highest', value: `${highest.x}: ${highest.text}` });
     highlights.push({ label: 'Lowest', value: `${lowest.x}: ${lowest.text}` });
@@ -111,20 +114,20 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   if (viz.kind === 'line') {
     const move = first.value === 0 ? '' : ` (${percent(((last.value - first.value) / Math.abs(first.value)) * 100)})`;
     const verb = last.value > first.value ? 'rose' : last.value < first.value ? 'fell' : 'was unchanged';
-    takeaway = `${metric} ${verb} from ${first.text} in ${first.x} to ${last.text} in ${last.x}${last.value === first.value ? '' : move}; the peak was ${highest.text} in ${highest.x}.`;
+    takeaway = `${metric} ${verb} from ${first.text} in ${when(first.x)} to ${last.text} in ${when(last.x)}${last.value === first.value ? '' : move}; the peak was ${highest.text} in ${when(highest.x)}.`;
   } else if (highest.value === lowest.value) {
     takeaway = `All ${points.length} ${dimension?.toLowerCase() ?? 'item'} values have the same ${metric.toLowerCase()}: ${highest.text}.`;
   } else {
     takeaway = `${highest.x} has the highest ${metric.toLowerCase()} at ${highest.text}${ratio ? (ratio < 2 ? `, ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format((ratio - 1) * 100)}% above ${lowest.x}` : `, ${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(ratio)}x ${lowest.x}`) : `, ahead of ${lowest.x} at ${lowest.text}`}.`;
   }
   const limits = viz.kind === 'line'
-    ? [`Covers ${points.length} periods, ${first.x} to ${last.x}. It shows what changed, not why.`]
+    ? [`Covers ${points.length} periods, ${when(first.x)} to ${when(last.x)}. It shows what changed, not why.`, 'The latest period may be only partly covered, which can make a recent drop look bigger than it is.']
     : [`Compares only the ${points.length} rows returned; anything not returned is not shown.`];
   return {
     kind: viz.kind,
     metric,
     dimension,
-    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${highest.x})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactNumber(highest.value) },
+    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${when(highest.x)})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactNumber(highest.value) },
     highlights,
     points: ordered,
     note,
@@ -181,6 +184,8 @@ const OPERATOR_WORDS: Record<string, string> = {
   greater_than: 'is more than', greater_than_or_equal: 'is at least', less_than: 'is less than', less_than_or_equal: 'is at most',
 };
 const dateOnly = (value: unknown): string => String(value).replace(/T.*$/, '');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 const joinOr = (values: string[]) => {
   if (values.length > 5) return `${values.slice(0, 3).join(', ')} or ${values.length - 3} others`;  // a long list (a metric excludes many codes) stays one readable phrase
   return values.length <= 1 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`;
