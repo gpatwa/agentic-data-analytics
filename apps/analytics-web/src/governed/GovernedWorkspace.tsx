@@ -18,6 +18,7 @@ import {
   isSettled,
   newIdempotencyKey,
   pollUntilSettled,
+  sendFeedback,
   type ReplayVerdict,
   traceEntry,
   verifyReplay,
@@ -151,6 +152,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       if (demo) return setError('Reviews are not available in the public demo.');
       if (current) void run(`Review ${decision}`, () => decideReview(config(), current, decision, fingerprint));
     },
+    onFeedback: demo || !current ? undefined : (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => sendFeedback(config(), current, verdict, reasonCode, note, newIdempotencyKey()).then(() => undefined),
     onRetry: submit,
     onReplay: async () => {
       if (!response) return;

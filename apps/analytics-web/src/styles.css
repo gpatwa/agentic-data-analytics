@@ -253,3 +253,7 @@ tbody tr:hover { background: #f8faf7; }
 .gv-earlier button:hover { border-color: #9fa8a0; }
 
 .gv-scope { margin: 10px 0 0; font-size: 13px; color: #3d463f; }
+
+.gv-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid #e2e6e1; border-radius: 8px; font-size: 14px; color: #4a524b; }
+.gv-feedback label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.gv-feedback select, .gv-feedback textarea { font: inherit; }

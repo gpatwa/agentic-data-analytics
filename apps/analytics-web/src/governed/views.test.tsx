@@ -185,3 +185,12 @@ test('the answer states what the question applied, or that nothing was applied',
   assert.doesNotMatch(renderToStaticMarkup(<StoryView story={story} verified contract="v1" />), /Always applied/);
   assert.match(renderToStaticMarkup(<StoryView story={{ ...story, always: ['Is cancellation: no'] }} verified contract="v1" />), /Always applied by this metric:<\/strong> Is cancellation: no/);
 });
+
+test('the feedback box is offered on an answer only when feedback is wired, and shows the question first', () => {
+  const run = { run_id: 'run-1', state: 'terminal' as const, outcome: base };
+  assert.doesNotMatch(render(run), /Was this answer right/);
+  const html = render(run, { onFeedback: async () => undefined });
+  assert.match(html, /data-testid="feedback"/);
+  assert.match(html, /Was this answer right\?/);
+  assert.match(html, /No, this is wrong/);
+});
