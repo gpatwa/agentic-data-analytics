@@ -17,6 +17,7 @@ import {
   groundClaim,
   pollUntilSettled,
   resolveCite,
+  sendFeedback,
   verifyReplay,
   warm,
   viewKind,
@@ -183,4 +184,17 @@ test('the reading a person confirmed is the prompt without its framing, and only
   assert.equal(confirmedReading(response, 'yes'), 'Sales amount, grouped by Product; sorted');
   assert.equal(confirmedReading(response, 'no'), null);
   assert.equal(confirmedReading(null, 'yes'), null);
+});
+
+test('feedback posts the verdict with the purpose and an idempotency key, sends a note only with a no, and a yes carries reason other', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const ok = async (url: string | URL | Request, init?: RequestInit) => { seen.push({ url: String(url), init: init! }); return new Response(JSON.stringify({ feedback_id: 'f1', created: true }), { status: 201 }); };
+  await sendFeedback(config, 'run 1', 'incorrect', 'wrong_filter', '  only Germany  ', 'web-key-12345', ok as typeof fetch);
+  await sendFeedback(config, 'run-1', 'correct', 'wrong_filter', 'ignored', 'web-key-67890', ok as typeof fetch);
+  assert.equal(seen[0].url, 'http://api/api/v2/analytics/runs/run%201/feedback');
+  assert.equal((seen[0].init.headers as Record<string, string>)['Idempotency-Key'], 'web-key-12345');
+  assert.deepEqual(JSON.parse(seen[0].init.body as string), { purpose: 'analytics', verdict: 'incorrect', reason_code: 'wrong_filter', note: 'only Germany' });
+  assert.deepEqual(JSON.parse(seen[1].init.body as string), { purpose: 'analytics', verdict: 'correct', reason_code: 'other' });
+  const refused = async () => new Response('{}', { status: 503 });
+  await assert.rejects(sendFeedback(config, 'run-1', 'correct', 'other', '', 'web-key-00000', refused as unknown as typeof fetch), (e: unknown) => e instanceof ApiError && e.status === 503);
 });

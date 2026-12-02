@@ -130,6 +130,37 @@ export const clarify = (
     ),
   }).then(parse);
 
+/** Plain-words reasons for "this is wrong", each a reason code the server accepts. */
+export const FEEDBACK_REASONS: { code: string; label: string }[] = [
+  { code: 'wrong_metric', label: 'It used the wrong measure' },
+  { code: 'wrong_filter', label: 'It filtered on the wrong thing' },
+  { code: 'wrong_time_range', label: 'It used the wrong time period' },
+  { code: 'wrong_grain', label: 'It grouped the wrong way' },
+  { code: 'missing_context', label: 'It missed something I meant' },
+  { code: 'stale_data', label: 'The data looks out of date' },
+  { code: 'unclear_explanation', label: 'The explanation is unclear' },
+  { code: 'other', label: 'Something else' },
+];
+
+/** Record a person's verdict on one finished run. The server binds it to the run's sealed evidence; it changes nothing by itself. A 'correct' verdict carries reason 'other' (the server's rule). */
+export const sendFeedback = (
+  config: GovernedConfig,
+  runId: string,
+  verdict: 'correct' | 'incorrect',
+  reasonCode: string,
+  note: string,
+  key: string,
+  doFetch: Fetch = fetch,
+) =>
+  doFetch(`${base(config)}/runs/${encodeURIComponent(runId)}/feedback`, {
+    method: 'POST',
+    headers: headers(config, { 'Idempotency-Key': key }),
+    body: JSON.stringify({ purpose: config.purpose, verdict, reason_code: verdict === 'correct' ? 'other' : reasonCode, ...(note.trim() && verdict === 'incorrect' ? { note: note.trim().slice(0, 2000) } : {}) }),
+  }).then(async (response) => {
+    if (!response.ok) throw new ApiError(response.status, `http_${response.status}`);
+    return response.json() as Promise<{ feedback_id: string; created: boolean }>;
+  });
+
 export const decideReview = (
   config: GovernedConfig,
   runId: string,

@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
 import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
-import { chartSpec, columnLabels, failureCopy, groundClaim, type ReplayVerdict, viewKind } from './workflow';
+import { chartSpec, columnLabels, failureCopy, FEEDBACK_REASONS, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
   busy: boolean;
@@ -12,6 +12,45 @@ export interface OutcomeActions {
   onRetry: () => void;
   onReplay: () => void;
   replay: ReplayVerdict | null;
+  /** Record a verdict on this run; absent where feedback is not offered (the public demo). */
+  onFeedback?: (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => Promise<void>;
+}
+
+/** "Was this right?" for one answer: a yes, or a no with the reason in plain words. It records a verdict against the run; it never changes the answer or anything else. */
+export function FeedbackBox({ onSubmit }: { onSubmit: (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => Promise<void> }) {
+  const [step, setStep] = useState<'ask' | 'reason' | 'sending' | 'sent' | 'failed'>('ask');
+  const [reason, setReason] = useState('wrong_metric');
+  const [note, setNote] = useState('');
+  const send = (verdict: 'correct' | 'incorrect') => {
+    setStep('sending');
+    onSubmit(verdict, reason, note).then(() => setStep('sent'), () => setStep('failed'));
+  };
+  if (step === 'sent') return <p className="gv-feedback" data-testid="feedback-sent">Thanks. Your answer is recorded against this run's evidence. It does not change anything by itself.</p>;
+  return (
+    <div className="gv-feedback" data-testid="feedback">
+      {step === 'ask' && (
+        <>
+          <span>Was this answer right?</span>
+          <button type="button" onClick={() => send('correct')}>Yes</button>
+          <button type="button" onClick={() => setStep('reason')}>No, this is wrong</button>
+        </>
+      )}
+      {(step === 'reason' || step === 'failed' || step === 'sending') && (
+        <>
+          <label>What was wrong?
+            <select value={reason} onChange={(event) => setReason(event.target.value)} disabled={step === 'sending'}>
+              {FEEDBACK_REASONS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+            </select>
+          </label>
+          <label>Anything to add? (optional)
+            <textarea value={note} maxLength={2000} rows={2} onChange={(event) => setNote(event.target.value)} disabled={step === 'sending'} />
+          </label>
+          <button type="button" onClick={() => send('incorrect')} disabled={step === 'sending'}>{step === 'sending' ? 'Sending' : 'Send'}</button>
+          {step === 'failed' && <small className="gv-problems" role="alert">Could not record that. Try again.</small>}
+        </>
+      )}
+    </div>
+  );
 }
 
 export function OutcomeView({ response, actions, question, reading, dimensions, onFollowUp }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
@@ -55,6 +94,7 @@ function AnswerView({ outcome, runId, actions, question, reading, dimensions, on
     <section className="gv-card" data-view="answer" aria-live="polite">
       {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} question={question} reading={reading} rows={outcome.result?.row_count} />}
       {next.length > 0 && <FollowUps items={next} onPick={onFollowUp!} />}
+      {actions.onFeedback && <FeedbackBox key={runId} onSubmit={actions.onFeedback} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
       {!answerRepeatsClaims(outcome.answer, outcome.claims) && <p className="gv-answer">{outcome.answer}</p>}
       {outcome.explanation_status === 'evidence_only' && (
