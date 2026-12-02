@@ -148,6 +148,21 @@ def interpretation_token(intent: AnalyticalIntent) -> str:
     return "I:" + hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
+def _period_phrase(period, dimension: str) -> str:
+    """The time period in words, with its dates, so the person confirms what will actually run ("limited to invoice date from 2010-12-01 to before 2011-01-01")."""
+    def day(value) -> str:
+        return value.date().isoformat() if (value.hour, value.minute, value.second, value.microsecond) == (0, 0, 0, 0) else value.isoformat(timespec="minutes")
+
+    name = dimension.lower()
+    if period.start and period.end:
+        return f"limited to {name} from {day(period.start)} to {'' if period.inclusive_end else 'before '}{day(period.end)}"
+    if period.start:
+        return f"limited to {name} from {day(period.start)}"
+    if period.end:
+        return f"limited to {name} {'up to' if period.inclusive_end else 'before'} {day(period.end)}"
+    return "limited to a time period"
+
+
 def describe_interpretation(intent: AnalyticalIntent, contract: SemanticContract) -> str:
     """Plain words for the person, built from the certified contract and the intent's ids. Never data values from the warehouse."""
     names = {m.id: m for m in contract.metrics}
@@ -175,7 +190,7 @@ def describe_interpretation(intent: AnalyticalIntent, contract: SemanticContract
     if intent.filters:
         extras.append("filtered by " + "; ".join(f"{f.field_id.split('.')[-1].replace('_', ' ')} {f.operator.replace('_', ' ')} {', '.join(str(v)[:40] for v in f.values)}" for f in intent.filters))
     if intent.time_range:
-        extras.append("limited to a time period")
+        extras.append(_period_phrase(intent.time_range, label(dims.get(intent.time_range.dimension_id), intent.time_range.dimension_id)))
     if intent.sort:
         extras.append("sorted")
     text += "; " + ("; ".join(extras) if extras else "with no other filter, no time period and no sort") + ". Is that what you meant?"

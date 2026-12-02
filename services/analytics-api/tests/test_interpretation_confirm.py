@@ -176,3 +176,22 @@ def test_the_description_names_the_filter_a_metric_always_applies():
                                               "semantic_contract": {"contract_id": "online-retail-ii", "contract_version": "fixture-1"}})
     text = describe_interpretation(intent, doc.contract)
     assert "always limited to: is cancellation equals False" in text and "no other filter" in text  # the person is told cancellations are left out
+
+
+def test_the_description_names_the_time_period_with_its_dates():
+    from reference_stack import e2e_online_retail as retail
+
+    from packages.platform_contracts.analytics_intent import AnalyticalIntent
+
+    doc = retail.document()
+
+    def read(period):
+        intent = AnalyticalIntent.model_validate({"query_id": "q", "tenant_id": "tenant-a", "dataset_id": "lines", "metrics": [{"metric_id": "sales_amount"}], "time_range": period,
+                                                  "semantic_contract": {"contract_id": "online-retail-ii", "contract_version": "fixture-1"}})
+        return describe_interpretation(intent, doc.contract)
+
+    both = read({"dimension_id": "invoice_date", "start": "2010-12-01T00:00:00", "end": "2011-01-01T00:00:00", "inclusive_end": False})
+    assert "limited to invoice date from 2010-12-01 to before 2011-01-01" in both and "a time period" not in both
+    assert "limited to invoice date from 2010-12-01 to 2010-12-31" in read({"dimension_id": "invoice_date", "start": "2010-12-01T00:00:00", "end": "2010-12-31T00:00:00"})
+    assert "limited to invoice date from 2010-12-01." in read({"dimension_id": "invoice_date", "start": "2010-12-01T00:00:00"})
+    assert "limited to invoice date before 2011-01-01." in read({"dimension_id": "invoice_date", "end": "2011-01-01T00:00:00", "inclusive_end": False})
