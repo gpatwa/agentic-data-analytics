@@ -54,7 +54,7 @@ export function FeedbackBox({ onSubmit }: { onSubmit: (verdict: 'correct' | 'inc
   );
 }
 
-export function OutcomeView({ response, actions, question, reading, dimensions, onFollowUp }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
+export function OutcomeView({ response, actions, question, reading, dimensions, onFollowUp, declined }: { response: RunResponse; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void; declined?: boolean }) {
   const outcome = response.outcome;
   switch (viewKind(response)) {
     case 'running':
@@ -71,7 +71,7 @@ export function OutcomeView({ response, actions, question, reading, dimensions, 
     case 'review':
       return <ReviewView outcome={outcome as ReviewOutcome} actions={actions} />;
     case 'refuse':
-      return <RefuseView outcome={outcome as RefuseOutcome} />;
+      return <RefuseView outcome={outcome as RefuseOutcome} declined={declined} />;
     default:
       return <FailedView outcome={outcome as FailedOutcome} actions={actions} />;
   }
@@ -243,7 +243,17 @@ function ReviewView({ outcome, actions }: { outcome: ReviewOutcome; actions: Out
   );
 }
 
-function RefuseView({ outcome }: { outcome: RefuseOutcome }) {
+function RefuseView({ outcome, declined }: { outcome: RefuseOutcome; declined?: boolean }) {
+  if (declined) {
+    // The person said "no" to the reading: say plainly that nothing ran, and keep the server's wording below as the detail.
+    return (
+      <section className="gv-card gv-refuse" data-view="refuse" data-declined="true" role="alert">
+        <h2>Nothing was run</h2>
+        <p>You said that was not what you meant, so I did not run it. Try asking again in other words, for example by naming the measure and the grouping you want.</p>
+        <small>Detail: {outcome.explanation} (reason: {outcome.reason_code})</small>
+      </section>
+    );
+  }
   return (
     <section className="gv-card gv-refuse" data-view="refuse" role="alert">
       <h2>Not answered</h2>

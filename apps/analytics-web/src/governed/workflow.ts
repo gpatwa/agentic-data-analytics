@@ -364,6 +364,13 @@ export function verifyReplay(original: RunResponse, replay: RunResponse): Replay
     : { verified: false, message: 'Replay returned a different result fingerprint.' };
 }
 
+/** True when the chosen option on a "did you mean this?" question is the negative one ("No, that is not what I meant"), so the screen can say nothing was run instead of showing the refusal alone. */
+export function declinedReading(response: RunResponse | null, selectedId: string): boolean {
+  const outcome = response?.outcome;
+  if (!outcome || outcome.outcome !== 'clarify') return false;
+  return outcome.questions.some((question) => question.choices.some((c) => c.id === selectedId && /^no\b/i.test(c.label)));
+}
+
 /** "I read this as: X. Is that what you meant?" -> "X", but only when the chosen option is the affirmative one; otherwise nothing (no reading was confirmed). */
 export function confirmedReading(response: RunResponse | null, selectedId: string): string | null {
   const outcome = response?.outcome;

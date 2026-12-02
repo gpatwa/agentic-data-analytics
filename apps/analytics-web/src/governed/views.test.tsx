@@ -204,3 +204,15 @@ test('the trace shows how an answer was made above the events, and only for an a
   assert.match(html, /Revenue by status\?/);
   assert.doesNotMatch(renderToStaticMarkup(<TracePanel trace={entries} />), /How this answer was made/);
 });
+
+test('a refusal after a no to the reading says nothing was run and keeps the server detail below; otherwise it reads as before', () => {
+  const refused = { run_id: 'r', state: 'terminal' as const, outcome: { ...shell, outcome: 'refuse' as const, reason_code: 'unsupported_request', explanation: 'metric not in question:sales amount.', remediation: 'Rephrase the question.' } };
+  const declined = renderToStaticMarkup(<OutcomeView response={refused} actions={actions} declined />);
+  assert.match(declined, /data-declined="true"/);
+  assert.match(declined, /Nothing was run/);
+  assert.match(declined, /You said that was not what you meant, so I did not run it/);
+  assert.match(declined, /Detail: metric not in question:sales amount\. \(reason: unsupported_request\)/);
+  const plain = renderToStaticMarkup(<OutcomeView response={refused} actions={actions} />);
+  assert.match(plain, /Not answered/);
+  assert.doesNotMatch(plain, /Nothing was run/);
+});
