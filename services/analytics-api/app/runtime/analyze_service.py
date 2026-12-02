@@ -67,6 +67,7 @@ class ServiceError(Exception):
 class AnswerMaterial:
     result: ExecutionResult
     explanation: Explanation
+    limits: tuple[dict[str, Any], ...] = ()  # the metric's own built-in limits, read from the certified contract by the source that holds it (see built_in_limits)
 
 
 class AnswerSource(Protocol):
@@ -466,6 +467,30 @@ def _empty_match_note(intent: dict[str, Any] | None, result: Any) -> list[str]:
     return [f"The result is zero or empty with these conditions applied: {'; '.join(parts)}. That can mean no row matched them, not only that the count is zero."]
 
 
+def built_in_limits(contracts: Any, intent: dict[str, Any] | None) -> tuple[dict[str, Any], ...]:
+    """The limits each asked-for metric always carries, from its certified contract (`required_filter_ids`), as the evidence lists them. A person cannot see these in
+    their question, so the answer states them. Empty when the contract is not found: the screen then simply shows less, never something invented."""
+    ref = (intent or {}).get("semantic_contract") or {}
+    try:
+        contract = contracts.get_certified(ref["contract_id"], ref["contract_version"]).contract
+    except (KeyError, LookupError, AttributeError):
+        return ()
+    filters = {f.id: f for f in contract.filters}
+    wanted = {m["metric_id"] for m in (intent or {}).get("metrics", [])}
+    rows: list[dict[str, Any]] = []
+    for metric in contract.metrics:
+        for filter_id in metric.required_filter_ids if metric.id in wanted else []:
+            f = filters.get(filter_id)
+            if f is None:
+                continue
+            literal = f.literal_value if f.value_source == "literal" else None
+            for value in (literal if isinstance(literal, list) else [literal]):  # one row per value of an in / not_in list, like the applied filters
+                row = {"field_id": f.field_id, "operator": str(f.operator), "value": value}
+                if row not in rows:
+                    rows.append(row)
+    return tuple(rows)
+
+
 def _applied_filters(intent: dict[str, Any] | None) -> list[dict[str, Any]]:
     """The conditions the validated intent applied, as the evidence lists them: each filter (one row per value of an in / not_in list) and the time period as
     a from and a to bound on its dimension. Only what the question itself asked for: a metric's own built-in limits live in the contract, which is not read here."""
@@ -513,6 +538,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "metric_ids": [m["metric_id"] for m in (state.intent or {}).get("metrics", [])],
             "dimension_ids": [g["dimension_id"] for g in (state.intent or {}).get("group_by", [])],
             "filters": _applied_filters(state.intent),
+            "limits": list(material.limits),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )

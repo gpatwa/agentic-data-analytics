@@ -39,8 +39,10 @@ export interface AnswerEvidence {
   semantic_contract_version: string | null;
   metric_ids: string[];
   dimension_ids: string[];
-  /** The conditions the question applied (its filters and time period). A metric's own built-in limits are not listed here. */
+  /** The conditions the question applied (its filters and time period). */
   filters?: AppliedFilter[];
+  /** The limits the metric itself always applies, from its certified contract. */
+  limits?: AppliedFilter[];
   result_fingerprint: string | null;
 }
 

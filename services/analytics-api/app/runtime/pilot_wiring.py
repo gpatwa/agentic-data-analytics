@@ -65,7 +65,7 @@ from app.runtime import (
     review_decision_node,
     structured_intent_node,
 )
-from app.runtime.analyze_service import AnswerMaterial, GovernedAnalyzeService
+from app.runtime.analyze_service import AnswerMaterial, GovernedAnalyzeService, built_in_limits
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.feedback_service import FeedbackService
 from app.runtime.feedback_store import FeedbackStore
@@ -240,6 +240,7 @@ class GovernedRuntime:
             return AnswerMaterial(
                 self.results.get(state.tenant_id, state.run_id, state.execution_reference),
                 self.explanations.get(state.tenant_id, state.run_id),
+                built_in_limits(self._tenant(state.tenant_id).contracts, state.intent),
             )
         except LookupError:
             return None

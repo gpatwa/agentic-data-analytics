@@ -116,8 +116,16 @@ test('scope phrases read the evidence filters as plain words, group list values,
     { field_id: 'lines.qty', operator: 'greater_than', value: 5 },
     { field_id: 'invoice_date', operator: 'greater_than_or_equal', value: '2010-12-01T00:00:00' }, { field_id: 'invoice_date', operator: 'less_than', value: '2011-01-01T00:00:00' },
   ]), ['Invoice date from 2010-12-01 to before 2011-01-01', 'Country is Germany, France or Spain', 'Qty is more than 5']);
+  assert.deepEqual(scopePhrases(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((value) => ({ field_id: 'lines.code', operator: 'not_in', value }))), ['Code is not A, B, C or 4 others']);
   assert.deepEqual(scopePhrases([{ field_id: 'lines.country', operator: 'not_equals', value: 'Atlantis' }]), ['Country is not Atlantis']);
   assert.deepEqual(scopePhrases([{ field_id: 'd', operator: 'greater_than_or_equal', value: '2010-01-01' }]), ['D from 2010-01-01']);
+});
+
+test('a yes or no limit reads as a yes or no, and a story carries the metric limits apart from the scope', () => {
+  assert.deepEqual(scopePhrases([{ field_id: 'lines.is_cancellation', operator: 'equals', value: false }]), ['Is cancellation: no']);
+  const a = bar([['A', 5], ['B', 3]], { evidence: { semantic_contract_version: 'v1', metric_ids: ['m'], dimension_ids: ['country'], limits: [{ field_id: 'lines.is_cancellation', operator: 'equals', value: false }], result_fingerprint: null } });
+  assert.deepEqual(buildStory(a)?.always, ['Is cancellation: no']);
+  assert.deepEqual(buildStory(a)?.scope, []);
 });
 
 test('a story carries the scope from the answer evidence', () => {

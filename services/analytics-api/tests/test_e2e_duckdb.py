@@ -526,6 +526,7 @@ def test_the_governed_answer_to_a_filter_that_matches_nothing_says_so(data):
     out = body["outcome"]
     assert out["outcome"] == "answer" and any("country equals Atlantis" in a and "no row matched" in a for a in out["assumptions"])
     assert out["evidence"]["filters"] == [{"field_id": "lines.country", "operator": "equals", "value": "Atlantis"}]  # the answer states the condition it applied
+    assert out["evidence"]["limits"] == [{"field_id": "lines.is_cancellation", "operator": "equals", "value": True}]  # and the limit the metric always carries, from its contract
     ok = env.ask(next(c for c in ds.cases if c.id == "R03"))  # no reply recorded for it: refused, and a refusal carries no such note
     assert ok["outcome"].get("assumptions", []) == [] or ok["outcome"]["outcome"] != "answer"
 
@@ -542,6 +543,22 @@ def test_the_applied_filters_list_each_condition_and_each_time_bound_and_nothing
         {"field_id": "invoice_date", "operator": "greater_than_or_equal", "value": "2010-12-01T00:00:00"}, {"field_id": "invoice_date", "operator": "less_than", "value": "2010-12-31T00:00:00"},
     ]
     assert _applied_filters({"time_range": {"dimension_id": "d", "start": "2010-01-01"}}) == [{"field_id": "d", "operator": "greater_than_or_equal", "value": "2010-01-01"}]
+
+
+def test_built_in_limits_come_from_the_contract_for_the_metrics_asked_and_say_nothing_when_it_is_missing(data):
+    from types import SimpleNamespace
+
+    from app.runtime.analyze_service import built_in_limits
+
+    contracts = retail.build_certified(data).document
+    registry = SimpleNamespace(get_certified=lambda cid, ver: contracts if (cid, ver) == (contracts.contract.id, contracts.contract.version) else (_ for _ in ()).throw(LookupError()))
+    ref = {"contract_id": contracts.contract.id, "contract_version": contracts.contract.version}
+    got = built_in_limits(registry, {"metrics": [{"metric_id": "sales_amount"}], "semantic_contract": ref})
+    assert got == ({"field_id": "lines.is_cancellation", "operator": "equals", "value": False},)
+    assert built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref})[0]["field_id"] == "lines.is_cancellation" and len(built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref})) >= 2
+    assert all(isinstance(r["value"], (bool, int, float, str, type(None))) for r in built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref}))  # a list value is one row per value
+    assert built_in_limits(registry, {"metrics": [{"metric_id": "sales_amount"}], "semantic_contract": {"contract_id": "x", "contract_version": "y"}}) == ()
+    assert built_in_limits(registry, None) == ()
 
 
 # ---- the cost bounds are settings, defaults unchanged -----------------------------------------------------------------------------------------------

@@ -61,6 +61,7 @@ class AnalyticsAnswerEvidence(BaseModel):
     source_asset_ids: list[str] = Field(default_factory=list)
     provenance: list[AnalyticsProvenance] = Field(default_factory=list)
     filters: list[AnalyticsFilterEvidence] = Field(default_factory=list)
+    limits: list[AnalyticsFilterEvidence] = Field(default_factory=list)  # the metric's own built-in limits from its certified contract; `filters` are what the question asked for
     generated_sql: str | None = None
     result_fingerprint: str | None = Field(default=None, max_length=255)
     data_freshness_at: datetime | None = None
