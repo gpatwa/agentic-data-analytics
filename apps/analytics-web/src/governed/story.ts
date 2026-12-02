@@ -23,6 +23,8 @@ export interface Story {
   limits: string[];
   /** Plain phrases for what the question applied ('Country is Germany or France'); empty when it applied nothing. */
   scope: string[];
+  /** Plain phrases for the limits the metric itself always applies (from its certified contract); empty when none are known. */
+  always: string[];
 }
 
 /** 'orders.net_revenue' -> 'Net revenue'. A readable label from a semantic id (the answer carries ids, not display names). */
@@ -81,6 +83,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
       takeaway: grouped ? `Only ${only.x} came back: ${metric.toLowerCase()} is ${only.text}.` : `${metric} is ${only.text}.`,
       limits: grouped ? [] : ['This is one figure for the whole question, so it says nothing about trend or comparison.'],
       scope: scopePhrases(answer.evidence?.filters),
+      always: scopePhrases(answer.evidence?.limits),
     };
   }
 
@@ -128,6 +131,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     takeaway,
     limits,
     scope: scopePhrases(answer.evidence?.filters),
+    always: scopePhrases(answer.evidence?.limits),
   };
 }
 
@@ -177,7 +181,10 @@ const OPERATOR_WORDS: Record<string, string> = {
   greater_than: 'is more than', greater_than_or_equal: 'is at least', less_than: 'is less than', less_than_or_equal: 'is at most',
 };
 const dateOnly = (value: unknown): string => String(value).replace(/T.*$/, '');
-const joinOr = (values: string[]) => (values.length <= 1 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`);
+const joinOr = (values: string[]) => {
+  if (values.length > 5) return `${values.slice(0, 3).join(', ')} or ${values.length - 3} others`;  // a long list (a metric excludes many codes) stays one readable phrase
+  return values.length <= 1 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`;
+};
 
 /** What the question applied, in words, from the evidence's filter list. A from and a to bound on one field read as a period. */
 export function scopePhrases(filters: AppliedFilter[] | undefined): string[] {
@@ -203,6 +210,7 @@ export function scopePhrases(filters: AppliedFilter[] | undefined): string[] {
     phrases.push(`${prettyLabel(field)} ${p.from && p.to ? `from ${p.from} ${p.before ? 'to before' : 'to'} ${p.to}` : p.from ? `from ${p.from}` : `${p.before ? 'before' : 'up to'} ${p.to}`}`);
   }
   for (const [key, g] of groups) {
+    if (g.operator === 'equals' && g.values.length === 1 && (g.values[0] === 'true' || g.values[0] === 'false')) { phrases.push(`${g.field}: ${g.values[0] === 'true' ? 'yes' : 'no'}`); continue; }  // a yes/no field reads better than "is false"
     if (inPeriod.has(key.split('|')[0]) && ['greater_than_or_equal', 'less_than_or_equal', 'less_than'].includes(g.operator)) continue;
     phrases.push(`${g.field} ${OPERATOR_WORDS[g.operator] ?? g.operator.replace(/_/g, ' ')} ${joinOr(g.values)}`);
   }
