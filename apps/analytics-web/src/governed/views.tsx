@@ -3,6 +3,7 @@ import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
 import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
+import { howAnswerWasMade } from './explain';
 import { chartSpec, columnLabels, failureCopy, FEEDBACK_REASONS, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -296,10 +297,22 @@ function Chart({ spec }: { spec: Record<string, unknown> }) {
   return <div ref={ref} className="chart" role="img" aria-label="Result chart" />;
 }
 
-export function TracePanel({ trace }: { trace: TraceEntry[] }) {
+export function TracePanel({ trace, answer, question, reading }: { trace: TraceEntry[]; answer?: AnswerOutcome; question?: string; reading?: string }) {
+  const steps = answer ? howAnswerWasMade(answer, { question, reading }) : [];
   return (
     <section className="gv-card" aria-label="Run trace" data-view="trace">
       <h2>Trace</h2>
+      {steps.length > 0 && (
+        <>
+          <h3>How this answer was made</h3>
+          <ol className="gv-made" data-testid="how-made">
+            {steps.map((step, index) => (
+              <li key={index}><strong>{step.title}</strong><span>{step.text}</span></li>
+            ))}
+          </ol>
+          <h3>Events</h3>
+        </>
+      )}
       {trace.length === 0 ? (
         <p>Nothing has happened yet.</p>
       ) : (

@@ -207,7 +207,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       {error && <div className="error-banner" role="alert">{error}</div>}
       {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} dimensions={followUpDimensions} onFollowUp={suggestFollowUps ? setQuestion : undefined} />}
       <EarlierAnswers items={earlier.filter((item) => item.runId !== response?.run_id)} onOpen={openEarlier} />
-      <TracePanel trace={trace} />
+      <TracePanel trace={trace} answer={response?.outcome?.outcome === 'answer' ? (response.outcome as AnswerOutcome) : undefined} question={asked || undefined} reading={reading || undefined} />
     </div>
   );
 }

@@ -194,3 +194,13 @@ test('the feedback box is offered on an answer only when feedback is wired, and 
   assert.match(html, /Was this answer right\?/);
   assert.match(html, /No, this is wrong/);
 });
+
+test('the trace shows how an answer was made above the events, and only for an answer', () => {
+  const entries = [{ at: '2026-10-03T10:00:00.000Z', label: 'Submitted' }];
+  const html = renderToStaticMarkup(<TracePanel trace={entries} answer={base} question="Revenue by status?" />);
+  assert.match(html, /data-testid="how-made"/);
+  assert.match(html, /How this answer was made/);
+  assert.ok(html.indexOf('How this answer was made') < html.indexOf('Submitted'));
+  assert.match(html, /Revenue by status\?/);
+  assert.doesNotMatch(renderToStaticMarkup(<TracePanel trace={entries} />), /How this answer was made/);
+});
