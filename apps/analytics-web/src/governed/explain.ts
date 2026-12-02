@@ -18,7 +18,7 @@ export function howAnswerWasMade(answer: AnswerOutcome, context: { question?: st
 
   const measure = list(evidence.metric_ids);
   const grouping = evidence.dimension_ids.length > 0 ? `, grouped by ${list(evidence.dimension_ids).toLowerCase()}` : '';
-  if (context.reading) steps.push({ title: 'Read as', text: `${context.reading} You confirmed this before anything ran.` });
+  if (context.reading) steps.push({ title: 'Read as', text: `${context.reading.replace(/[.\s]+$/, '')}. You confirmed this before anything ran.` });
   else if (measure) steps.push({ title: 'Read as', text: `${measure}${grouping}.` });
 
   if (evidence.semantic_contract_version) {
