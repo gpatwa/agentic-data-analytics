@@ -477,6 +477,12 @@ milestones:
       approved_at: 2026-12-02
       scope: "The owner accepts GBP (sterling) as the currency of the Online Retail II money metrics (sales_amount, cancellation_amount, goods_sales, average_invoice_value), on the strength of the UCI source's own statement that UnitPrice is in sterling (the source's claim, not proven by the data). This is decision 1 of services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md only. It does NOT approve a new contract version carrying units, certifying anything, or showing units in answers (decision 2: the owner's separate semantic-certification approval), and it changes no certified file."
       record: "Asked whether to accept GBP as the stated currency, with options \"Yes, accept GBP\" and \"Hold GBP back\"; the user answered \"Yes, accept GBP\" on 2026-12-02."
+    retail_units_version:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-02
+      scope: "The owner approves a new version of the certified online-retail-ii contract, 2026-12-02 (file semantic_registry_online_retail/contracts/online-retail-ii-v2.json), that differs from 2026-11-28 only by a unit on each of its nine metrics: GBP on sales_amount, cancellation_amount, goods_sales and average_invoice_value, and a counted thing (units, invoice lines, invoices, customers) on the rest, as in services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md. Version 2026-11-28 stays in the registry unchanged. Certified FOR DUCKDB ONLY. It does NOT approve serving the contract in any environment, any other contract change or synonym, 'revenue' being defined, any Databricks or Snowflake step, or S6 for real users. The agent applied the approved change; the owner did not read the file line by line."
+      record: "Asked \"Approve a new contract version carrying the units?\" with options \"Yes, approve it\" and \"Not yet\"; the user answered \"Yes, approve it\" on 2026-12-02."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user

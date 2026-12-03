@@ -68,6 +68,7 @@ class AnswerMaterial:
     result: ExecutionResult
     explanation: Explanation
     limits: tuple[dict[str, Any], ...] = ()  # the metric's own built-in limits, read from the certified contract by the source that holds it (see built_in_limits)
+    units: tuple[dict[str, Any], ...] = ()  # the unit each asked-for metric states in its certified contract (see metric_units); empty when it states none
 
 
 class AnswerSource(Protocol):
@@ -491,6 +492,18 @@ def built_in_limits(contracts: Any, intent: dict[str, Any] | None) -> tuple[dict
     return tuple(rows)
 
 
+def metric_units(contracts: Any, intent: dict[str, Any] | None) -> tuple[dict[str, Any], ...]:
+    """The unit each asked-for metric states in its certified contract, as `{metric_id, kind, code?, label?}`. A metric that states none is left out, so the screen shows a bare
+    number rather than a unit nobody certified. Empty when the contract is not found."""
+    ref = (intent or {}).get("semantic_contract") or {}
+    try:
+        contract = contracts.get_certified(ref["contract_id"], ref["contract_version"]).contract
+    except (KeyError, LookupError, AttributeError):
+        return ()
+    units = {m.id: m.unit for m in contract.metrics if getattr(m, "unit", None) is not None}
+    return tuple({"metric_id": m["metric_id"], **units[m["metric_id"]].model_dump(mode="json")} for m in (intent or {}).get("metrics", []) if m["metric_id"] in units)
+
+
 def _applied_filters(intent: dict[str, Any] | None) -> list[dict[str, Any]]:
     """The conditions the validated intent applied, as the evidence lists them: each filter (one row per value of an in / not_in list) and the time period as
     a from and a to bound on its dimension. Only what the question itself asked for: a metric's own built-in limits live in the contract, which is not read here."""
@@ -539,6 +552,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "dimension_ids": [g["dimension_id"] for g in (state.intent or {}).get("group_by", [])],
             "filters": _applied_filters(state.intent),
             "limits": list(material.limits),
+            "units": list(material.units),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )

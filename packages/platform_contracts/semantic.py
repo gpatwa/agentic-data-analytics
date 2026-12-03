@@ -137,6 +137,10 @@ class SemanticUnit(BaseModel):
     code: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     label: str | None = Field(default=None, min_length=1, max_length=64)
 
+    @model_serializer(mode="wrap")
+    def _omit_empty(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
     @model_validator(mode="after")
     def _shape(self) -> "SemanticUnit":
         if self.kind == "currency" and not self.code:

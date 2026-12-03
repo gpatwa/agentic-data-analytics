@@ -141,3 +141,30 @@ test('a story carries the scope from the answer evidence', () => {
   const a = bar([['A', 5], ['B', 3]], { evidence: { semantic_contract_version: 'v1', metric_ids: ['m'], dimension_ids: ['country'], filters: [{ field_id: 'lines.country', operator: 'equals', value: 'A' }], result_fingerprint: null } });
   assert.deepEqual(buildStory(a)?.scope, ['Country is A']);
 });
+
+const withUnits = (a: ReturnType<typeof answer>, units: { metric_id: string; kind: string; code?: string; label?: string }[]) =>
+  ({ ...a, evidence: { ...a.evidence, units } }) as ReturnType<typeof answer>;
+const stat = (id: string, value: string) => answer({ result: { columns: ['metric_0'], rows: [[value]], row_count: 1 }, visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: [id], row_limit: 1 } });
+
+test('a currency unit puts its sign on the headline, the short form and the sentence; the exact value stays bare', () => {
+  const story = buildStory(withUnits(stat('sales_amount', '20813918.428'), [{ metric_id: 'sales_amount', kind: 'currency', code: 'GBP' }]));
+  assert.equal(story?.hero.value, '£20,813,918.43');
+  assert.equal(story?.hero.compact, '£20.8M');
+  assert.equal(story?.hero.exact, '20813918.428');
+  assert.equal(story?.takeaway, 'Sales amount is £20,813,918.43.');
+});
+
+test('a counted unit is named after the number in the headline and the sentence', () => {
+  const story = buildStory(withUnits(stat('units_sold', '431262'), [{ metric_id: 'units_sold', kind: 'count', label: 'units' }]));
+  assert.equal(story?.hero.value, '431,262 units');
+  assert.equal(story?.takeaway, 'Units sold is 431,262 units.');
+});
+
+test('bars and their facts carry the currency sign, and a metric with no stated unit stays a bare number', () => {
+  const sterling = buildStory(withUnits(bar([['Germany', '431262.461'], ['United Kingdom', '17712301.637']]), [{ metric_id: 'sales_amount', kind: 'currency', code: 'GBP' }]));
+  assert.equal(sterling?.hero.value, '£17,712,301.64');
+  assert.equal(sterling?.highlights[0].value, 'United Kingdom: £17,712,301.64');
+  assert.equal(sterling?.points[0].text, '£17,712,301.64');
+  assert.equal(buildStory(stat('sales_amount', '5'))?.hero.value, '5');
+  assert.equal(buildStory(withUnits(stat('sales_amount', '5'), [{ metric_id: 'other', kind: 'currency', code: 'GBP' }]))?.hero.value, '5');
+});

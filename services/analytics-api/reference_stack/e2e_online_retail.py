@@ -168,12 +168,12 @@ def cases(k: dict[str, Any], version: int = 1) -> tuple[Case, ...]:
     return tuple(v2_changes.get(c.id, c) for c in base) + extra
 
 
-def build_certified(data_dir: Path) -> Dataset:
+def build_certified(data_dir: Path, units: bool = False) -> Dataset:
     """The `online-retail-ii` contract as certified for DuckDB on 2026-11-28 (country list profiled from the data), over the same 21 questions."""
     from reference_stack import online_retail_contract as orc
 
     parquet = Path(data_dir) / "online_retail_ii.parquet"
-    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build(parquet),
+    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build_units() if units else orc.build(parquet),
                    sources={TABLE: parquet}, cases=cases(keys(parquet), 3), certified_by_owner=True, note="`online-retail-ii` as certified for DuckDB on 2026-11-28 (no synonym; 'revenue' not defined).")
 
 

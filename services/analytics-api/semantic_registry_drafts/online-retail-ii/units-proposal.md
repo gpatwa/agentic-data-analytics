@@ -1,8 +1,8 @@
-# Proposal: units and currency for the Online Retail II metrics (DRAFT, NOT CERTIFIED)
+# Units and currency for the Online Retail II metrics (approved; contract version 2026-12-02)
 
-Status: **proposal for owner review.** Nothing here is certified. The certified contract
-(`semantic_registry_online_retail/contracts/online-retail-ii-v1.json`, version 2026-11-28) is unchanged. Adding units
-means a **new contract version** and a **new semantic-certification decision by the owner**; I have not recorded one.
+Status: **approved by the owner on 2026-12-02 and applied as contract version 2026-12-02**
+(`semantic_registry_online_retail/contracts/online-retail-ii-v2.json`, DuckDB only). Version 2026-11-28 (`-v1.json`) stays in the
+registry unchanged. The program file records both decisions (`retail_currency_gbp`, `retail_units_version`).
 
 ## Why
 
@@ -35,10 +35,10 @@ stated" and answers keep showing a bare number, so every existing contract hashe
 ## Decisions for the owner
 
 1. ~~Accept GBP as the stated currency~~ **Accepted by the owner on 2026-12-02** (recorded as `retail_currency_gbp` in the program file).
-2. **Still open:** approve a new contract version carrying these units (a semantic-certification gate; record it in
+2. **Approved by the owner on 2026-12-02** (`retail_units_version`): a new contract version carrying these units (a semantic-certification gate; record it in
    `docs/execution/enterprise-analytics/agentic-data-stack-program.yaml`).
 3. After approval I would show the unit in the answer: "£17,712,301.64" for GBP, "431,262 units" for counts.
 
 ## Not in this change
 
-No certified contract was edited, nothing was certified, and answers do not show units yet.
+No existing certified file was edited. Serving the contract in any environment, synonyms, and defining "revenue" are not approved.
