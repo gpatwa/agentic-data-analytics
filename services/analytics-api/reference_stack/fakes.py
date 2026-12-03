@@ -100,19 +100,10 @@ class ScriptedIntentClient:
 
 
 def scripted_explainer(sheet, violations):
-    """Grounded prose from the first row only; cites exactly the cells it quotes."""
-    from app.execution import DraftClaim
+    """Grounded prose from one row only (the highest when all rows are known); cites exactly the cells it quotes."""
+    from app.runtime.template_explainer import template_explainer
 
-    first, second = sheet.get("cell:r0c0"), sheet.get("cell:r0c1")
-    if first is None:
-        raise LookupError("no rows to explain")
-    if second is None:
-        return [DraftClaim(f"The total is {first.value}.", ("cell:r0c0", "metric:revenue"))]
-    return [
-        DraftClaim(
-            f"The first row is {first.value} with {second.value}.", ("cell:r0c0", "cell:r0c1", "metric:revenue")
-        )
-    ]
+    return template_explainer(sheet, violations)
 
 
 # ---- context, search, ontology, contracts ----
