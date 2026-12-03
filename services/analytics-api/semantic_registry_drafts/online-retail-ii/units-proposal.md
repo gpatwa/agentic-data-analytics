@@ -34,9 +34,8 @@ stated" and answers keep showing a bare number, so every existing contract hashe
 
 ## Decisions for the owner
 
-1. Accept GBP as the stated currency on the strength of the source's sentence above, or hold it back until you have
-   confirmed it another way.
-2. Approve a new contract version carrying these units (a semantic-certification gate; record it in
+1. ~~Accept GBP as the stated currency~~ **Accepted by the owner on 2026-12-02** (recorded as `retail_currency_gbp` in the program file).
+2. **Still open:** approve a new contract version carrying these units (a semantic-certification gate; record it in
    `docs/execution/enterprise-analytics/agentic-data-stack-program.yaml`).
 3. After approval I would show the unit in the answer: "£17,712,301.64" for GBP, "431,262 units" for counts.
 

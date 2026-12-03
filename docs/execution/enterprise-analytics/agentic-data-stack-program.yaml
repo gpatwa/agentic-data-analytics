@@ -471,6 +471,12 @@ milestones:
       approved_at: 2026-11-28
       scope: "The Retail goods exclusion list as proposed: the 26 stock codes in NON_MERCHANDISE (reference_stack/e2e_online_retail.py): postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers. The DCGS* gift sets, PADS and SP1002 stay as goods. This is the owner's reading of the list that defines goods_sales and average_invoice_value in online-retail-ii (DuckDB only). Any change is a new contract version. It does NOT approve any warehouse step, serving the contract anywhere, or a synonym."
       record: "Asked \"Do you accept the Retail non-goods stock-code list?\" with options \"Accept the list\" and \"I'll edit it\"; the user answered \"Accept the list\" on 2026-11-28."
+    retail_currency_gbp:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-02
+      scope: "The owner accepts GBP (sterling) as the currency of the Online Retail II money metrics (sales_amount, cancellation_amount, goods_sales, average_invoice_value), on the strength of the UCI source's own statement that UnitPrice is in sterling (the source's claim, not proven by the data). This is decision 1 of services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md only. It does NOT approve a new contract version carrying units, certifying anything, or showing units in answers (decision 2: the owner's separate semantic-certification approval), and it changes no certified file."
+      record: "Asked whether to accept GBP as the stated currency, with options \"Yes, accept GBP\" and \"Hold GBP back\"; the user answered \"Yes, accept GBP\" on 2026-12-02."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
