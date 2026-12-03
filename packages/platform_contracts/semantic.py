@@ -53,6 +53,8 @@ class _Worded(BaseModel):
             data.pop("known_values")
         if "display_name" in data and data["display_name"] is None:
             data.pop("display_name")
+        if "unit" in data and data["unit"] is None:
+            data.pop("unit")
         return data
 
 
@@ -126,6 +128,28 @@ class SemanticDimension(_Worded):
     owner_ids: list[str] = Field(min_length=1)
 
 
+class SemanticUnit(BaseModel):
+    """What a metric's number is measured in. Optional; absent means the contract does not say, and answers show a bare number.
+
+    A currency names an ISO 4217 code; a count names what is counted. Only a certified contract's unit is shown as certified."""
+
+    kind: Literal["currency", "count"]
+    code: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    label: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_serializer(mode="wrap")
+    def _omit_empty(self, handler):
+        return {k: v for k, v in handler(self).items() if v is not None}
+
+    @model_validator(mode="after")
+    def _shape(self) -> "SemanticUnit":
+        if self.kind == "currency" and not self.code:
+            raise ValueError("currency_unit_needs_code")
+        if self.kind == "count" and (self.code or not self.label):
+            raise ValueError("count_unit_needs_label_only")
+        return self
+
+
 class SemanticMetric(_Worded):
     id: str = Field(min_length=1, max_length=255)
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -138,6 +162,7 @@ class SemanticMetric(_Worded):
     required_filter_ids: list[str] = Field(default_factory=list)
     certification: Literal["certified", "candidate"] = "candidate"
     owner_ids: list[str] = Field(min_length=1)
+    unit: SemanticUnit | None = None
 
     @model_validator(mode="after")
     def validate_formula_shape(self) -> "SemanticMetric":

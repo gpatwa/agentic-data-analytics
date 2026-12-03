@@ -1,7 +1,7 @@
 // The answer as a picture: a headline number, a few facts and a chart, built ONLY from the verified result rows (never from the model's wording).
 // Every fact here is valid for any metric: highest, lowest, a ratio of two rows, and for a time series the peak and the change from first to latest.
 // Deliberately absent: "share of total", which is wrong for non-additive metrics such as distinct counts.
-import type { AnswerOutcome, AppliedFilter } from './types';
+import type { AnswerOutcome, AppliedFilter, MetricUnit } from './types';
 
 export interface StoryPoint {
   x: string;
@@ -39,10 +39,24 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
 }
 
+const SYMBOLS: Record<string, string> = { GBP: '£', USD: '$', EUR: '€' };
+
+/** A money amount gets its currency sign ('£1,234.5', '-£5'); anything else is left as the plain number. */
+export function withCurrency(text: string, unit: MetricUnit | undefined): string {
+  if (unit?.kind !== 'currency' || !unit.code) return text;
+  const sign = SYMBOLS[unit.code] ?? `${unit.code} `;
+  return text.startsWith('-') ? `-${sign}${text.slice(1)}` : `${sign}${text}`;
+}
+
 /** 20,813,918.428 -> '20.8M'. Only for large values, shown beside the full number. */
 export function compactNumber(value: number): string | null {
   return Math.abs(value) >= 1_000_000 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value) : null;
 }
+
+const compactWith = (value: number, unit: MetricUnit | undefined): string | null => {
+  const compact = compactNumber(value);
+  return compact === null ? null : withCurrency(compact, unit);
+};
 
 const ISO_DATETIME = /^(\d{4}-\d{2}-\d{2})T/;
 const shortX = (value: unknown): string => {
@@ -61,12 +75,14 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   const ids = viz.semantic_ids;
   const metric = prettyLabel(viz.kind === 'stat' ? ids[0] : ids[1] ?? ids[0]) || 'Value';
   const dimension = viz.x_column === null ? null : prettyLabel(ids[0]) || null;
+  const unit = answer.evidence?.units?.find((u) => u.metric_id === (viz.kind === 'stat' ? ids[0] : ids[1] ?? ids[0]));
+  const counted = unit?.kind === 'count' && unit.label ? ` ${unit.label}` : ''; // '431,262 units' in the headline and the sentence; bars and chart labels stay bare
   const rows = result.rows.slice(0, viz.row_limit);
   const points: StoryPoint[] = [];
   for (const row of rows) {
     const value = Number(row[yIndex]);
     if (row[yIndex] === null || Number.isNaN(value)) return null; // anything not a plain number: leave it to the table
-    points.push({ x: viz.x_column === null ? metric : shortX(row[viz.x_column]), value, text: formatNumber(value) });
+    points.push({ x: viz.x_column === null ? metric : shortX(row[viz.x_column]), value, text: withCurrency(formatNumber(value), unit) });
   }
   if (viz.kind === 'bar' && points.some((p) => p.value < 0)) return null; // bars from zero only; negatives stay in the table
   const note = result.row_count > points.length ? `Showing ${points.length} of ${result.row_count.toLocaleString('en-US')} rows.` : null;
@@ -77,10 +93,10 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     const grouped = viz.x_column !== null;
     return {
       kind: 'stat', metric, dimension,
-      hero: { caption: grouped ? `${metric}, ${dimension?.toLowerCase() ?? 'item'}: ${only.x}` : metric, value: only.text, exact: String(rows[0][yIndex]), compact: compactNumber(only.value) },
+      hero: { caption: grouped ? `${metric}, ${dimension?.toLowerCase() ?? 'item'}: ${only.x}` : metric, value: only.text + counted, exact: String(rows[0][yIndex]), compact: compactWith(only.value, unit) },
       highlights: [], points,
       note: note ?? (grouped ? 'Only one row came back, so there is nothing to compare it with.' : null),
-      takeaway: grouped ? `Only ${only.x} came back: ${metric.toLowerCase()} is ${only.text}.` : `${metric} is ${only.text}.`,
+      takeaway: grouped ? `Only ${only.x} came back: ${metric.toLowerCase()} is ${only.text}${counted}.` : `${metric} is ${only.text}${counted}.`,
       limits: grouped ? [] : ['This is one figure for the whole question, so it says nothing about trend or comparison.'],
       scope: scopePhrases(answer.evidence?.filters),
       always: scopePhrases(answer.evidence?.limits),
@@ -127,7 +143,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     kind: viz.kind,
     metric,
     dimension,
-    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${when(highest.x)})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactNumber(highest.value) },
+    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${when(highest.x)})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactWith(highest.value, unit) },
     highlights,
     points: ordered,
     note,

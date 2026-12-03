@@ -31,6 +31,15 @@ class AnalyticsFilterEvidence(BaseModel):
     value: bool | int | float | str | None = None
 
 
+class AnalyticsMetricUnit(BaseModel):
+    """What a metric's number is measured in, as its certified contract states it."""
+
+    metric_id: str = Field(min_length=1, max_length=255)
+    kind: str = Field(min_length=1, max_length=32)
+    code: str | None = Field(default=None, max_length=8)
+    label: str | None = Field(default=None, max_length=64)
+
+
 class AnalyticsProvenance(BaseModel):
     """A versioned context asset cited by an answer without exposing raw data."""
 
@@ -62,6 +71,7 @@ class AnalyticsAnswerEvidence(BaseModel):
     provenance: list[AnalyticsProvenance] = Field(default_factory=list)
     filters: list[AnalyticsFilterEvidence] = Field(default_factory=list)
     limits: list[AnalyticsFilterEvidence] = Field(default_factory=list)  # the metric's own built-in limits from its certified contract; `filters` are what the question asked for
+    units: list[AnalyticsMetricUnit] = Field(default_factory=list)  # a metric's stated unit (currency code or counted thing); absent when its contract states none
     generated_sql: str | None = None
     result_fingerprint: str | None = Field(default=None, max_length=255)
     data_freshness_at: datetime | None = None

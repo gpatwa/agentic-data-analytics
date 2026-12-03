@@ -35,6 +35,13 @@ export interface AppliedFilter {
   value?: string | number | boolean | null;
 }
 
+export interface MetricUnit {
+  metric_id: string;
+  kind: 'currency' | 'count' | string;
+  code?: string | null;
+  label?: string | null;
+}
+
 export interface AnswerEvidence {
   semantic_contract_version: string | null;
   metric_ids: string[];
@@ -43,6 +50,8 @@ export interface AnswerEvidence {
   filters?: AppliedFilter[];
   /** The limits the metric itself always applies, from its certified contract. */
   limits?: AppliedFilter[];
+  /** What each metric's number is measured in, when its certified contract says: a currency code or a counted thing. */
+  units?: MetricUnit[];
   result_fingerprint: string | null;
 }
 

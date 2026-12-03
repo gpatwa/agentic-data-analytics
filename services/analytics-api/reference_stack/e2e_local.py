@@ -37,10 +37,10 @@ TOKEN_HOURS = 8
 
 
 def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None) -> tuple[e.Env, e.Dataset]:
-    if dataset_name == "retail_certified":
+    if dataset_name in ("retail_certified", "retail_certified_units"):
         from reference_stack import e2e_online_retail as m
 
-        dataset = m.build_certified(data)
+        dataset = m.build_certified(data, units=dataset_name == "retail_certified_units")
     elif dataset_name in ("retail", "retail2", "retail3"):
         from reference_stack import e2e_online_retail as m
 
@@ -56,7 +56,15 @@ def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | No
     if synonyms_file:
         proposed = {k: v for k, v in e.load_json(synonyms_file).items() if k != "notes"}
         dataset, _, _ = e.accept_synonyms(dataset, proposed)
-    env = e.Env(dataset, work / "env", e.load_json(replies_file) if replies_file else {}, coverage=True, cost_cap=1e9, s6=True, live=live)
+    replies = e.load_json(replies_file) if replies_file else {}
+    if dataset_name == "retail_certified_units":  # the recorded replies name 2026-11-28; this contract is 2026-12-02 (only that string is rewritten)
+        from reference_stack import online_retail_contract as orc
+
+        for reply in replies.values():
+            ref = reply.get("semantic_contract") if isinstance(reply, dict) else None
+            if ref and ref.get("contract_version") == orc.VERSION:
+                ref["contract_version"] = orc.UNITS_VERSION
+    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live)
     return env, dataset
 
 
@@ -122,7 +130,7 @@ def banner(dataset: e.Dataset, env: e.Env, *, web: bool, port: int, token_file: 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="reference_stack.e2e_local", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("dataset", choices=("retail", "retail2", "retail3", "retail_certified", "olist", "synthetic", "synthetic_certified", "synthetic_clean_certified"))
+    p.add_argument("dataset", choices=("retail", "retail2", "retail3", "retail_certified", "retail_certified_units", "olist", "synthetic", "synthetic_certified", "synthetic_clean_certified"))
     p.add_argument("--data", required=True, type=Path)
     p.add_argument("--work", type=Path, help="a directory for prepared files (olist) and the throwaway control database; default: a temporary one")
     p.add_argument("--replies", type=Path, help="recorded replies (required unless --live-model)")
