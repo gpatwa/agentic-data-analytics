@@ -164,7 +164,7 @@ class Env:
         async def no_key() -> None:
             return None
 
-        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback), no_key))
+        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback, recipes=runtime.recipe_service()), no_key))
         self.app, self.client, self.stack = app, TestClient(app), stack
         self.by_question = {_norm(c.question): self.replies[c.id] for c in dataset.cases if c.id in self.replies}  # for a live server, where no case id is known
 

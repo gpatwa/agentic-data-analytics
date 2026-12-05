@@ -8,6 +8,7 @@ import { LocalSignIn, OutcomeView, SuggestedQuestions, TracePanel } from './view
 import {
   analyze,
   clarify,
+  comparisonFailure,
   confirmedReading,
   declinedReading,
   decideReview,
@@ -18,7 +19,9 @@ import {
   getRun,
   isSettled,
   newIdempotencyKey,
+  planComparison,
   pollUntilSettled,
+  runComparison,
   sendFeedback,
   type ReplayVerdict,
   traceEntry,
@@ -158,6 +161,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       if (current) void run(`Review ${decision}`, () => decideReview(config(), current, decision, fingerprint));
     },
     onFeedback: demo || !current ? undefined : (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => sendFeedback(config(), current, verdict, reasonCode, note, newIdempotencyKey()).then(() => undefined),
+    onComparePlan: demo || !current ? undefined : () => planComparison(config(), current).catch(comparisonFailure),
+    onCompare: demo || !current ? undefined : () => runComparison(config(), current, newIdempotencyKey()).catch(comparisonFailure),
     onRetry: submit,
     onReplay: async () => {
       if (!response) return;

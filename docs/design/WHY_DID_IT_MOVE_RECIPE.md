@@ -1,7 +1,9 @@
 # Proposal: a certified "why did it move" recipe (DuckDB, Online Retail II)
 
-Status: **proposal for owner review. Not approved, not built.** It adds new certified behaviour, so it needs your explicit approval before any
-work (see `docs/reviews/meta-ai-native-analytics-review.md`, idea 1). Nothing here changes a contract.
+Status: **approved by the owner on 2026-12-05 (`compare_periods_recipe` in the program file) and built** for DuckDB and Online Retail II, additive
+metrics only. Choices not separately answered were taken at the defaults below: country and product, "where the change is concentrated" wording.
+Nothing here changes a contract. Code: `app/runtime/recipes.py`; endpoints `/api/v2/analytics/recipes/compare-periods` and `/plan`.
+A breakdown with more values than the 1,000-row limit (Online Retail II's product) is left out and said so, never partly compared.
 
 ## What it is
 

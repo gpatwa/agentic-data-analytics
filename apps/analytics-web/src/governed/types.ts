@@ -42,6 +42,9 @@ export interface MetricUnit {
   label?: string | null;
 }
 
+/** The unit alone, without the metric it belongs to. */
+export type UnitShape = Pick<MetricUnit, 'kind' | 'code' | 'label'>;
+
 export interface AnswerEvidence {
   semantic_contract_version: string | null;
   metric_ids: string[];

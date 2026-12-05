@@ -4,6 +4,7 @@ import type { VisualizationSpec } from 'vega-embed';
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
 import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
 import { howAnswerWasMade } from './explain';
+import { amount, type Comparison, type ComparisonPlan, comparisonHeadline, concentration, moverLine, periodLabel, SKIP_REASONS } from './compare';
 import { chartSpec, columnLabels, failureCopy, FEEDBACK_REASONS, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -15,6 +16,81 @@ export interface OutcomeActions {
   replay: ReplayVerdict | null;
   /** Record a verdict on this run; absent where feedback is not offered (the public demo). */
   onFeedback?: (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => Promise<void>;
+  /** The comparison with the period before; absent where it is not offered (the public demo). Both reject with a plain-words message. */
+  onComparePlan?: () => Promise<ComparisonPlan>;
+  onCompare?: () => Promise<Comparison>;
+}
+
+/** A total over a period can be compared with the period before it. The server decides for real; this only decides whether to offer the button. */
+export const offersComparison = (story: Story | null, outcome: AnswerOutcome): boolean => {
+  const filters = outcome.evidence.filters ?? [];
+  return story?.kind === 'stat' && story.dimension === null
+    && filters.some((f) => f.operator.startsWith('greater_than')) && filters.some((f) => f.operator.startsWith('less_than'));
+};
+
+/** "Compare with the period before": say what will run, ask, then show where the change is concentrated. Every step is an ordinary governed run. */
+export function CompareBox({ onPlan, onRun }: { onPlan: () => Promise<ComparisonPlan>; onRun: () => Promise<Comparison> }) {
+  const [step, setStep] = useState<'idle' | 'planning' | 'confirm' | 'running' | 'done' | 'failed'>('idle');
+  const [plan, setPlan] = useState<ComparisonPlan | null>(null);
+  const [result, setResult] = useState<Comparison | null>(null);
+  const [problem, setProblem] = useState('');
+  const fail = (failure: unknown) => { setProblem(failure instanceof Error ? failure.message : 'Something went wrong.'); setStep('failed'); };
+  if (step === 'done' && result) return <ComparisonView comparison={result} />;
+  return (
+    <div className="gv-compare" data-testid="compare">
+      {(step === 'idle' || step === 'failed' || step === 'planning') && (
+        <button type="button" disabled={step === 'planning'} onClick={() => { setStep('planning'); onPlan().then((p) => { setPlan(p); setStep('confirm'); }, fail); }}>
+          Compare with the period before
+        </button>
+      )}
+      {step === 'failed' && <small className="gv-problems" role="alert">{problem}</small>}
+      {(step === 'confirm' || step === 'running') && plan && (
+        <div data-testid="compare-plan">
+          <p>
+            I will compare <strong>{plan.metric_label.toLowerCase()}</strong> in <strong>{periodLabel(plan.current)}</strong> with <strong>{periodLabel(plan.previous)}</strong>
+            {plan.dimensions.length > 0 && <>, and look at it by {plan.dimensions.map((d) => d.label.toLowerCase()).join(' and ')}</>}.
+            That runs {plan.steps} more governed {plan.steps === 1 ? 'question' : 'questions'}. It shows where the change is, not why it happened.
+          </p>
+          <div className="gv-actions">
+            <button type="button" disabled={step === 'running'} onClick={() => { setStep('running'); onRun().then((r) => { setResult(r); setStep('done'); }, fail); }}>
+              {step === 'running' ? 'Running' : 'Yes, run the comparison'}
+            </button>
+            <button type="button" disabled={step === 'running'} onClick={() => setStep('idle')}>No</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
+  return (
+    <div className="gv-compare-result" data-testid="comparison">
+      <h2>Compared with the period before</h2>
+      <p className="gv-takeaway" data-testid="comparison-headline">{comparisonHeadline(c)}</p>
+      <dl className="gv-facts">
+        <div><dt>{periodLabel(c.previous)}</dt><dd>{amount(c.previous.value, c.unit)}</dd></div>
+        <div><dt>{periodLabel(c.current)}</dt><dd>{amount(c.current.value, c.unit)}</dd></div>
+        <div><dt>Change</dt><dd>{amount(c.change, c.unit)}{c.change_percent !== null ? ` (${Number(c.change_percent) > 0 ? '+' : ''}${c.change_percent}%)` : ''}</dd></div>
+      </dl>
+      {c.breakdowns.map((b) => (
+        <div key={b.dimension_id} data-testid={`breakdown-${b.dimension_id}`}>
+          <h3>By {b.label.toLowerCase()}</h3>
+          <p>{concentration(b, c)}</p>
+          <ul>
+            {b.movers.map((m) => <li key={m.value}>{moverLine(m, c)}</li>)}
+            {b.other.rows > 0 && <li>All {b.other.rows} other rows together: {amount(b.other.change, c.unit)}</li>}
+          </ul>
+        </div>
+      ))}
+      {c.skipped.map((s) => <p key={s.dimension_id} className="gv-note">By {s.label.toLowerCase()}: this {SKIP_REASONS[s.reason] ?? 'could not be compared, so it is left out.'}</p>)}
+      <ul className="gv-limits">{c.limits.map((text) => <li key={text}>{text}</li>)}</ul>
+      <details className="gv-details">
+        <summary>How this was made ({c.steps.length} governed runs)</summary>
+        <ol>{c.steps.map((s) => <li key={s.run_id}>{s.what}. Run <code>{s.run_id}</code></li>)}</ol>
+      </details>
+    </div>
+  );
 }
 
 /** "Was this right?" for one answer: a yes, or a no with the reason in plain words. It records a verdict against the run; it never changes the answer or anything else. */
@@ -95,6 +171,7 @@ function AnswerView({ outcome, runId, actions, question, reading, dimensions, on
     <section className="gv-card" data-view="answer" aria-live="polite">
       {story && <StoryView story={story} verified={allVerified} contract={outcome.evidence.semantic_contract_version} question={question} reading={reading} rows={outcome.result?.row_count} />}
       {next.length > 0 && <FollowUps items={next} onPick={onFollowUp!} />}
+      {actions.onComparePlan && actions.onCompare && offersComparison(story, outcome) && <CompareBox key={runId} onPlan={actions.onComparePlan} onRun={actions.onCompare} />}
       {actions.onFeedback && <FeedbackBox key={runId} onSubmit={actions.onFeedback} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
       {!answerRepeatsClaims(outcome.answer, outcome.claims) && <p className="gv-answer">{outcome.answer}</p>}

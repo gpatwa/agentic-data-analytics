@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from pydantic import BaseModel, Field
 
 from app.runtime.analyze_service import GovernedAnalyzeService, ServiceError
 from app.runtime.feedback_service import FeedbackService
@@ -24,6 +25,11 @@ from packages.platform_contracts.feedback import FeedbackReceipt, FeedbackSubmis
 from packages.platform_contracts.security import AnalyticsIdentity
 
 
+class RecipeRequest(BaseModel):
+    purpose: str = Field(min_length=1, max_length=255)
+    run_id: str = Field(min_length=1, max_length=255)  # the answered question the comparison starts from
+
+
 @dataclass
 class V2Runtime:
     service: GovernedAnalyzeService | None = None
@@ -31,6 +37,7 @@ class V2Runtime:
     feedback: FeedbackService | None = None
     resolver: IdentityResolver | None = None  # when set, it replaces the bare verifier (groups, delegation)
     briefs: Any = None  # a ReviewBriefService; reviewers and the review assistant read briefs through it
+    recipes: Any = None  # a RecipeService (app.runtime.recipes); None leaves the recipe endpoints answering 503
     warm: Any = None  # a WarmUpService (app.connect.warmup_service) when Connect on Databricks is enabled; None otherwise
 
 
@@ -79,6 +86,26 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
             ),
             response,
         )
+
+    def recipe(call):
+        from app.runtime.recipes import RecipeError
+
+        if runtime.recipes is None:
+            raise HTTPException(503, "recipes_not_configured")
+        try:
+            return call(runtime.recipes)
+        except RecipeError as exc:
+            raise HTTPException(exc.status, {"code": exc.code, "detail": exc.detail}) from exc
+
+    @router.post("/recipes/compare-periods/plan")
+    def compare_periods_plan(body: RecipeRequest, who: AnalyticsIdentity = Depends(identity)):
+        """What the comparison would cover, for the person to confirm. Runs nothing."""
+        return recipe(lambda r: r.plan(who, purpose=body.purpose, base_run_id=body.run_id))
+
+    @router.post("/recipes/compare-periods")
+    def compare_periods(body: RecipeRequest, who: AnalyticsIdentity = Depends(identity), idempotency_key: str | None = Header(default=None)):
+        """Compare an answered question's metric with the period just before it, and say where the change is concentrated. Every step is an ordinary governed run."""
+        return recipe(lambda r: r.compare_periods(who, purpose=body.purpose, idempotency_key=idempotency_key or "", base_run_id=body.run_id))
 
     @router.get("/runs/{run_id}", response_model=AnalyzeRunResponse)
     def status(run_id: str, purpose: str, response: Response, who: AnalyticsIdentity = Depends(identity)):
