@@ -255,6 +255,12 @@ tbody tr:hover { background: #f8faf7; }
 .gv-scope { margin: 10px 0 0; font-size: 13px; color: #3d463f; }
 
 .gv-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid #e2e6e1; border-radius: 8px; font-size: 14px; color: #4a524b; }
+.gv-compare { margin: 14px 0 4px; font-size: 14px; color: #4a524b; }
+.gv-compare p { margin: 8px 0; }
+.gv-compare-result { margin: 18px 0; padding: 14px 16px; border: 1px solid #e2e6e1; border-radius: 10px; }
+.gv-compare-result h2 { margin: 0 0 6px; font-size: 18px; }
+.gv-compare-result h3 { margin: 14px 0 4px; font-size: 15px; }
+.gv-compare-result ul { margin: 4px 0 8px; padding-left: 20px; }
 .gv-feedback label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .gv-feedback select, .gv-feedback textarea { font: inherit; }
 

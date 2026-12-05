@@ -1,6 +1,7 @@
 // Pure workflow logic for the governed analytics UI (ADS-047): API client, state mapping,
 // client-side claim grounding, chart spec, trace, and replay verification. No React here.
 
+import type { Comparison, ComparisonPlan } from './compare';
 import type {
   AnswerOutcome,
   Claim,
@@ -383,3 +384,50 @@ export function confirmedReading(response: RunResponse | null, selectedId: strin
   }
   return null;
 }
+
+const recipeFailure = async (response: Response): Promise<never> => {
+  let code = `http_${response.status}`;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    const detail = body.detail;
+    if (typeof detail === 'string') code = detail;
+    else if (detail && typeof detail === 'object' && typeof (detail as { code?: unknown }).code === 'string') code = (detail as { code: string }).code;
+  } catch {
+    /* non-JSON error body: keep the status code */
+  }
+  throw new ApiError(response.status, code);
+};
+
+/** What "compare with the period before" would cover, for the person to confirm. Runs nothing. */
+export const planComparison = (config: GovernedConfig, runId: string, doFetch: Fetch = fetch) =>
+  doFetch(`${base(config)}/recipes/compare-periods/plan`, {
+    method: 'POST',
+    headers: headers(config),
+    body: JSON.stringify({ purpose: config.purpose, run_id: runId }),
+  }).then(async (response) => (response.ok ? (response.json() as Promise<ComparisonPlan>) : recipeFailure(response)));
+
+/** Run the confirmed comparison: ordinary governed runs for the earlier period and each breakdown, then arithmetic over their verified rows. */
+export const runComparison = (config: GovernedConfig, runId: string, key: string, doFetch: Fetch = fetch) =>
+  doFetch(`${base(config)}/recipes/compare-periods`, {
+    method: 'POST',
+    headers: headers(config, { 'Idempotency-Key': key }),
+    body: JSON.stringify({ purpose: config.purpose, run_id: runId }),
+  }).then(async (response) => (response.ok ? (response.json() as Promise<Comparison>) : recipeFailure(response)));
+
+/** Turn a failed comparison call into an error whose message is plain words (the session is not affected). */
+export const comparisonFailure = (failure: unknown): never => {
+  throw new Error(failure instanceof ApiError ? (COMPARISON_MESSAGES[failure.code] ?? MESSAGES[failure.code] ?? 'The comparison could not be made.') : errorMessage(failure));
+};
+
+/** Plain words for why a comparison could not be offered. */
+export const COMPARISON_MESSAGES: Record<string, string> = {
+  needs_a_period: 'This question has no period to compare. Ask for a total over a period first, such as a month.',
+  needs_a_single_total: 'Ask for one total over a period first. The comparison adds the breakdowns itself.',
+  one_metric_only: 'A comparison covers one measure at a time.',
+  metric_not_additive: 'This measure cannot be compared by adding up rows (an average, a ratio or a distinct count), so no comparison is offered.',
+  period_not_day_aligned: 'The period must start and end at midnight so the earlier period can be the same length.',
+  step_not_answered: 'One of the comparison steps was not answered, so no comparison is shown.',
+  human_required: 'A person must confirm a comparison.',
+  contract_not_certified: 'The definitions behind this answer are not certified, so no comparison is offered.',
+  run_not_answered: 'Only an answered question can be compared.',
+};

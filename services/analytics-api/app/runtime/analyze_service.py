@@ -113,8 +113,15 @@ class GovernedAnalyzeService:
 
     # ---- operations ----
 
+    def analyze_prepared(
+        self, identity: AnalyticsIdentity, *, purpose: str, idempotency_key: str, request_text: str, intent: dict[str, Any]
+    ) -> AnalyzeRunResponse:
+        """Start a run from an intent the product itself derived (a recipe step), skipping only the model's reading of a question. Everything after
+        that is the ordinary path: the intent is validated against the certified contract, then policy, cost, compile, execute, checks and evidence."""
+        return self.analyze(identity, purpose=purpose, idempotency_key=idempotency_key, request_text=request_text, _prepared=intent)
+
     def analyze(
-        self, identity: AnalyticsIdentity, *, purpose: str, idempotency_key: str, request_text: str
+        self, identity: AnalyticsIdentity, *, purpose: str, idempotency_key: str, request_text: str, _prepared: dict[str, Any] | None = None
     ) -> AnalyzeRunResponse:
         self._authorize(identity, purpose)
         if not _KEY.match(idempotency_key or ""):
@@ -132,6 +139,8 @@ class GovernedAnalyzeService:
                 raise ServiceError(403 if forbidden else 503, exc.code) from exc
             except Exception as exc:  # noqa: BLE001 - a dead context provider is "unavailable", not an unhandled 500
                 raise ServiceError(503, "context_unavailable") from exc
+            if _prepared is not None:
+                state = state.model_copy(update={"current_node": "resolve", "intent": {**_prepared, "query_id": request.request_id, "tenant_id": identity.tenant_id}})
             try:
                 self.runner_factory(identity, request).start(state, owner_id=_owner(), lease_token=_owner())
             except IntegrityError as exc:  # a concurrent duplicate may have won the create race
