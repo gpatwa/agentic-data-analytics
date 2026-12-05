@@ -1,7 +1,7 @@
 // The answer as a picture: a headline number, a few facts and a chart, built ONLY from the verified result rows (never from the model's wording).
 // Every fact here is valid for any metric: highest, lowest, a ratio of two rows, and for a time series the peak and the change from first to latest.
 // Deliberately absent: "share of total", which is wrong for non-additive metrics such as distinct counts.
-import type { AnswerOutcome, AppliedFilter, MetricUnit } from './types';
+import type { AnswerOutcome, AppliedFilter, MetricUnit, UnitShape } from './types';
 
 export interface StoryPoint {
   x: string;
@@ -42,7 +42,7 @@ export function formatNumber(value: number): string {
 const SYMBOLS: Record<string, string> = { GBP: '£', USD: '$', EUR: '€' };
 
 /** A money amount gets its currency sign ('£1,234.5', '-£5'); anything else is left as the plain number. */
-export function withCurrency(text: string, unit: MetricUnit | undefined): string {
+export function withCurrency(text: string, unit: UnitShape | undefined): string {
   if (unit?.kind !== 'currency' || !unit.code) return text;
   const sign = SYMBOLS[unit.code] ?? `${unit.code} `;
   return text.startsWith('-') ? `-${sign}${text.slice(1)}` : `${sign}${text}`;

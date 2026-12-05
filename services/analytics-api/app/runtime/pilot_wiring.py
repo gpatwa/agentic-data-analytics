@@ -258,6 +258,11 @@ class GovernedRuntime:
             refusal_recorder=self.refusal_recorder,
         )
 
+    def recipe_service(self):
+        from app.runtime.recipes import RecipeService
+
+        return RecipeService(self.service(), lambda tenant_id: self._tenant(tenant_id).contracts)
+
     def feedback_service(self) -> FeedbackService:
         return FeedbackService(self.control, self.evidence, FeedbackStore(self.control.engine), self.contracts)
 
@@ -396,6 +401,7 @@ def build_pilot_runtime(
         verifier=verifier,
         feedback=runtime.feedback_service(),
         briefs=ReviewBriefService(runtime.control, runtime.plans),
+        recipes=runtime.recipe_service(),
     )
     v2.governed = runtime  # type: ignore[attr-defined]  # kept for the purge job and diagnostics
     v2.started_seconds = time.monotonic() - started  # type: ignore[attr-defined]

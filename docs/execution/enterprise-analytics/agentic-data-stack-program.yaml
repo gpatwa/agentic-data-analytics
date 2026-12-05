@@ -483,6 +483,12 @@ milestones:
       approved_at: 2026-12-02
       scope: "The owner approves a new version of the certified online-retail-ii contract, 2026-12-02 (file semantic_registry_online_retail/contracts/online-retail-ii-v2.json), that differs from 2026-11-28 only by a unit on each of its nine metrics: GBP on sales_amount, cancellation_amount, goods_sales and average_invoice_value, and a counted thing (units, invoice lines, invoices, customers) on the rest, as in services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md. Version 2026-11-28 stays in the registry unchanged. Certified FOR DUCKDB ONLY. It does NOT approve serving the contract in any environment, any other contract change or synonym, 'revenue' being defined, any Databricks or Snowflake step, or S6 for real users. The agent applied the approved change; the owner did not read the file line by line."
       record: "Asked \"Approve a new contract version carrying the units?\" with options \"Yes, approve it\" and \"Not yet\"; the user answered \"Yes, approve it\" on 2026-12-02."
+    compare_periods_recipe:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-05
+      scope: "The owner approves BUILDING the 'compare two periods' recipe proposed in docs/design/WHY_DID_IT_MOVE_RECIPE.md: DuckDB and Online Retail II only, additive metrics only, wording limited to where the change is concentrated (no causes). The proposal's open choices were taken at its stated defaults and not separately answered by the owner: country and product as the breakdown dimensions, and the recipe's steps are ordinary governed runs (validated intent, certified contract, policy and cost checks, evidence). It does NOT change any certified contract, certify anything, approve a recipe for another dataset or metric kind (ratios, distinct counts), approve any Databricks or Snowflake step, serving it in any environment, or S6 for real users."
+      record: "After the proposal was committed and its pull request opened, the owner wrote \"go ahead and build it\" on 2026-12-05."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user

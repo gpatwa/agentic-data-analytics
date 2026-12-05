@@ -216,3 +216,39 @@ test('a refusal after a no to the reading says nothing was run and keeps the ser
   assert.match(plain, /Not answered/);
   assert.doesNotMatch(plain, /Nothing was run/);
 });
+
+test('a total over a period offers the comparison, and the comparison view shows the change, where it sits and how it was made', async () => {
+  const { CompareBox, ComparisonView, offersComparison } = await import('./views');
+  const { buildStory } = await import('./story');
+  const stat = answer({
+    result: { columns: ['metric_0'], rows: [['1262598.79']], row_count: 1 },
+    visualization: { kind: 'stat', x_column: null, y_columns: [0], semantic_ids: ['sales_amount'], row_limit: 1 },
+    evidence: { ...base.evidence, filters: [{ field_id: 'invoice_date', operator: 'greater_than_or_equal', value: '2010-12-01' }, { field_id: 'invoice_date', operator: 'less_than', value: '2011-01-01' }] },
+  });
+  assert.equal(offersComparison(buildStory(stat), stat), true);
+  assert.equal(offersComparison(buildStory(answer()), answer()), false); // a grouped answer is not a single total
+  const noPeriod = { ...stat, evidence: { ...stat.evidence, filters: [] } };
+  assert.equal(offersComparison(buildStory(noPeriod), noPeriod), false);
+
+  const html = render({ run_id: 'r', state: 'terminal', outcome: stat }, { onComparePlan: async () => { throw new Error('x'); }, onCompare: async () => { throw new Error('x'); } });
+  assert.match(html, /Compare with the period before/);
+  assert.doesNotMatch(render({ run_id: 'r', state: 'terminal', outcome: stat }), /Compare with the period before/); // not offered without the actions (the demo)
+
+  const result = {
+    recipe: 'compare_periods' as const, metric_id: 'sales_amount', metric_label: 'Sales amount', unit: { kind: 'currency', code: 'GBP' },
+    current: { start: '2010-12-01T00:00:00+00:00', end: '2011-01-01T00:00:00+00:00', value: '1262598.79', run_id: 'a' },
+    previous: { start: '2010-11-01T00:00:00+00:00', end: '2010-12-01T00:00:00+00:00', value: '1470272.48', run_id: 'b' },
+    change: '-207673.69', change_percent: '-14.1',
+    breakdowns: [{ dimension_id: 'country', label: 'Country', rows_compared: 3, movers: [{ value: 'United Kingdom', previous: '10', current: '5', change: '-5', share_of_change: '60.0' }], other: { rows: 2, change: '-3', share_of_change: '40.0' } }],
+    skipped: [{ dimension_id: 'product', label: 'Product', reason: 'too_many_values' }],
+    limits: ['This says where the change is concentrated, not why it happened.'], steps: [{ run_id: 'b', what: 'Sales amount for the earlier period', fingerprint: 'f' }],
+  };
+  const view = renderToStaticMarkup(<ComparisonView comparison={result} />);
+  assert.match(view, /Sales amount fell 14.1%/);
+  assert.match(view, /Country: mostly United Kingdom/);
+  assert.match(view, /All 2 other rows together/);
+  assert.match(view, /By product: this has too many values to compare completely/);
+  assert.match(view, /not why it happened/);
+  assert.match(view, /How this was made/);
+  assert.ok(CompareBox);
+});
