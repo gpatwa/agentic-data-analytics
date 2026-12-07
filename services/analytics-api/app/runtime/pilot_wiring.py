@@ -260,6 +260,42 @@ class GovernedRuntime:
             standard=self.standard,
         )
 
+    def current_contract(self, tenant_id: str):
+        """The tenant's newest certified version (by version string: a date, then a counter for versions certified from answers)."""
+        from app.runtime.certify_answer import _version_key
+
+        documents = [d for d in self.contracts.documents() if d.contract.tenant_id == tenant_id]
+        if not documents:
+            raise LookupError("no certified contract for this tenant")
+        return max(documents, key=lambda d: _version_key(d.contract.version))
+
+    def install_certified(self, document) -> None:
+        """Make a version certified from an answer live: write it to the registry the compiler reads, then switch the tenant's contracts, context and
+        vocabulary to it. The previous version stays in the registry and in `contracts`, unchanged."""
+        from app.runtime.certify_answer import CertifyError
+
+        tenant = document.contract.tenant_id
+        if self.assets_for_tenant and self.assets_for_tenant(tenant) is not None:
+            raise CertifyError(409, "not_supported_for_connected_tenants", "certifying from an answer is built for the local DuckDB workspace only")
+        root = Path(self.compiler.registry.root) / "contracts"
+        target = root / f"{document.contract.id}-{document.contract.version}.json"
+        if target.exists():
+            raise CertifyError(409, "version_exists", "this contract version already exists")
+        root.mkdir(parents=True, exist_ok=True)
+        target.write_text(document.model_dump_json(indent=2) + "\n")
+        self.contracts.add(document)
+        self.contexts = {**self.contexts, tenant: context_from_contract(document)}
+        self.vocabularies = {**self.vocabularies, tenant: certified_vocabulary(document)}
+
+    def certify_service(self, *, single_person_tenants: frozenset[str] = frozenset()):
+        """Verify and certify (S3) over this runtime's standard answers; None when standard answers are off (the deployed default)."""
+        if self.standard is None:
+            return None
+        from app.runtime.certify_answer import CertifyService
+
+        return CertifyService(self.standard, current=self.current_contract, certified_gateway=lambda tenant: self._tenant(tenant).gateway,
+                              adapter=self.compiler.adapter, install=self.install_certified, single_person_tenants=single_person_tenants)
+
     def recipe_service(self):
         from app.runtime.recipes import RecipeService
 

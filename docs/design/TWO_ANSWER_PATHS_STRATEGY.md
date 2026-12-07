@@ -1,7 +1,7 @@
 # Proposal: two answer paths, chosen per customer, standard by default
 
 Status: **design approved by the owner on 2026-12-05, all ten decisions at their recommended answers ("Yes, approve all";
-`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 and S4 not built.**
+`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 built on 2026-12-07 after "Yes, build S3"; S4 not built.**
 Each stage needs its own go-ahead.
 
 S1 as built: `app/runtime/standard_answers.py`, hooked into `GovernedAnalyzeService._respond`; `certified: false` and `evidence.reading` on the
@@ -20,6 +20,18 @@ attack queries ended safely on a canary copy of the data. S2 found and fixed a h
 spellings that name no column (a whole-row struct, `#8`, an alias list, `USING`); the standard path now queries views without the
 restricted columns and runs nothing if a wiring does not hide them. Still open: no live-model figure, so no threshold (decision 10); the
 security review (decision 5).
+
+S3 as built: `app/runtime/certify_answer.py`, three endpoints (`GET /standard-answers/worth-certifying`, `POST /runs/{id}/certify/preview`,
+`POST /runs/{id}/certify`), the "Verify and certify" panel on the Governed screen (shown only to a member of `analytics-certifiers`),
+`--certifier` on the local click-through, report `docs/evaluation/standard-answers-s3-report.md`, tests `tests/test_certify_answer.py`.
+The query is read into the contract's own terms (one table, one aggregate, AND-ed simple conditions, a time range, groups) or refused
+with reasons; the draft reuses existing fields and filters, passes the contract validator, and becomes a new version only if the same
+query gives the same rows again, the certified compiler returns exactly those rows, and (for sums and counts by group) the groups add
+up. Only a person in the certifier group may certify, never an agent, and never the asker unless the workspace is one person. The
+certifier approves the exact draft they previewed (a fingerprint); the previous version stays unchanged. On Online Retail II with the S2
+recorded replies: 19 of 28 standard answers can be certified with every check passing; 9 are refused (7 rounded, 1 hour of day, 1
+absolute value of a sum). Not done: the deployed wiring still has no standard answers and so no certifying; certified-from-answer
+versions are files in the registry folder, not reviewed in Git; no live model.
 
 ## Why
 

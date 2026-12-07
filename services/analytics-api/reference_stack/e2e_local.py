@@ -40,7 +40,7 @@ STANDARD_REPLIES = Path(__file__).resolve().parent / "e2e_recorded" / "standard_
 
 
 def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None,
-              standard: bool = True, certified_only: bool = False) -> tuple[e.Env, e.Dataset]:
+              standard: bool = True, certified_only: bool = False, certifier: bool = False) -> tuple[e.Env, e.Dataset]:
     if dataset_name in ("retail_certified", "retail_certified_units"):
         from reference_stack import e2e_online_retail as m
 
@@ -71,7 +71,7 @@ def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | No
     standard_replies = None
     if standard:  # the product default: standard answers on, unless the customer turns "Certified answers only" on
         standard_replies = {} if live is not None else (e.load_json(STANDARD_REPLIES) if dataset_name.startswith("retail") else {})
-    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live, standard=standard_replies, certified_only=certified_only)
+    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live, standard=standard_replies, certified_only=certified_only, single_person=certifier)
     return env, dataset
 
 
@@ -89,13 +89,20 @@ def dataset_info(env: e.Env) -> dict[str, Any]:
     }
 
 
-def add_routes(env: e.Env) -> None:
+def requester_token(env: e.Env, *, certifier: bool = False) -> str:
+    """The throwaway sign-in token. With `certifier` the person is also in the certifier group (and the workspace is one person, so they may certify their own standard answers)."""
+    from app.runtime.certify_answer import CERTIFIER_GROUP
+
+    return env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60, groups=("analyst", CERTIFIER_GROUP) if certifier else None)
+
+
+def add_routes(env: e.Env, *, certifier: bool = False) -> None:
     from fastapi import FastAPI
 
     from reference_stack.local_stack.__main__ import dev_sign_in_router
 
     app: FastAPI = env.app
-    app.include_router(dev_sign_in_router(lambda: env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60)))
+    app.include_router(dev_sign_in_router(lambda: requester_token(env, certifier=certifier)))
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -149,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--web", action="store_true", help="also start the web dev server on 127.0.0.1:5174")
     p.add_argument("--selftest", action="store_true")
     p.add_argument("--certified-only", action="store_true", help='the customer setting "Certified answers only": no standard answers (off by default)')
+    p.add_argument("--certifier", action="store_true", help='sign in as a certifier in a one-person workspace: standard answers show "Verify and certify" (S3); certifying writes only under --work')
     args = p.parse_args(argv)
     if not args.live_model and not args.replies:
         print("refused: give --replies, or --live-model with a provider configured in the environment", file=sys.stderr)
@@ -163,8 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             work = args.work or Path(tmp)
             work.mkdir(parents=True, exist_ok=True)
-            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live, certified_only=args.certified_only)
-            add_routes(env)
+            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live, certified_only=args.certified_only, certifier=args.certifier)
+            add_routes(env, certifier=args.certifier)
             if args.selftest:
                 return selftest(env, dataset)
             import uvicorn
@@ -175,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             token_file = REPO / ".local-stack" / "e2e-token.txt"  # .local-stack/ is git-ignored
             token_file.parent.mkdir(parents=True, exist_ok=True)
-            token_file.write_text(env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60))
+            token_file.write_text(requester_token(env, certifier=args.certifier))
             token_file.chmod(0o600)
             print(banner(dataset, env, web=args.web, port=args.port, token_file=token_file), flush=True)
             try:

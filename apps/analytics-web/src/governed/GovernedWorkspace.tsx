@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { type AuthOptions, devLogin, getAuthOptions } from '../connect/authApi';
+import { canCertify, certify, type CertifyNames, previewCertify } from './certify';
 import { buildStory } from './story';
 import type { AnswerOutcome, GovernedConfig, RunResponse, TraceEntry } from './types';
 import { EarlierAnswers, type EarlierAnswer } from './views';
@@ -51,6 +52,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
   const [asked, setAsked] = useState(''); // the question as it was submitted (the box may be edited afterwards)
   const [reading, setReading] = useState('');
   const [declined, setDeclined] = useState(false);
+  const [certifier, setCertifier] = useState(false); // the server answers its certifier-only list: show "Verify and certify"
   const [earlier, setEarlier] = useState<(EarlierAnswer & { response: RunResponse; reading: string })[]>([]); // answers from this visit, so a new question does not lose the last one // the reading the person confirmed, if they were asked
 
   useEffect(() => {
@@ -82,6 +84,12 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
     const onVisible = () => document.visibilityState === 'visible' && ask();
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [demo, token, purpose]);
+
+  useEffect(() => {
+    setCertifier(false);
+    if (demo || !token) return;
+    void canCertify({ baseUrl: BASE_URL, token, purpose, apiKey: API_KEY || undefined }).then(setCertifier);
   }, [demo, token, purpose]);
 
   const config = (): GovernedConfig => ({
@@ -163,6 +171,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
     onFeedback: demo || !current ? undefined : (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => sendFeedback(config(), current, verdict, reasonCode, note, newIdempotencyKey()).then(() => undefined),
     onComparePlan: demo || !current ? undefined : () => planComparison(config(), current).catch(comparisonFailure),
     onCompare: demo || !current ? undefined : () => runComparison(config(), current, newIdempotencyKey()).catch(comparisonFailure),
+    onCertifyPreview: demo || !current || !certifier ? undefined : (names?: CertifyNames) => previewCertify(config(), current, names),
+    onCertify: demo || !current || !certifier ? undefined : (names: CertifyNames, fingerprint: string) => certify(config(), current, names, fingerprint),
     onRetry: submit,
     onReplay: async () => {
       if (!response) return;

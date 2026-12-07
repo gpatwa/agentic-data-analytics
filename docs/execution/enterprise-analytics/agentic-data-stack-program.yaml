@@ -501,6 +501,12 @@ milestones:
       approved_at: 2026-12-07
       scope: "The owner approves BUILDING stage S2 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: accuracy and safety checks for standard answers on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers on in build_pilot_runtime or any deployment, any change to the validator's function allowlist or the standard-answer prompt, certifying anything, S3 or S4, or any Databricks or Snowflake step."
       record: "Told that recorded replies can show the checks work but not a real model's accuracy, the owner wrote \"Yes, build S2\" on 2026-12-07."
+    standard_answers_s3_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S3 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: the worth-certifying list and \"Verify and certify\" from a standard answer (the per-answer checks, the draft from the answer, the compiler reproducing the verified rows, the certifier role), on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: certifying any real definition (each certification is a certifier's own act), a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers or certifying on in build_pilot_runtime or any deployment, S4, or any Databricks or Snowflake step."
+      record: "After being told what S3 would build, the owner wrote \"Yes, build S3\" on 2026-12-07."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
