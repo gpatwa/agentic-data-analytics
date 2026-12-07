@@ -9,7 +9,9 @@ starts only once the certified path has said no.
 
 What holds: the query goes through the same read-only gateway as certified queries (one statement, allowlisted tables and functions,
 external access off, cost, row and time limits). Columns that a certified contract classifies as restricted or confidential are never
-shown to the model and a query naming one is rejected, as is `SELECT *`. The answer is labelled not certified everywhere (`certified:
+shown to the model and a query naming one is rejected, as is `SELECT *`. Since S2 (`reference_stack/e2e_standard_eval.py`) the gateway
+must also not have them at all (`DuckDBGateway(hidden_columns=...)`): the name check alone missed spellings that name no column, so a
+wiring whose gateway still has a restricted column runs nothing. The answer is labelled not certified everywhere (`certified:
 false` on the outcome) and carries the SQL, the model's reading, and the model and prompt versions. A rejected or failed query is not
 retried and nothing from it is shown except the reason.
 
@@ -180,6 +182,10 @@ class StandardAnswerService:
     def _make(self, state: Any, data: TenantData) -> StandardRecord:
         question = (state.request_text or "").strip()
         versions = {"model_version": self.model_version}
+        if not data.restricted_columns <= getattr(data.gateway, "hidden_columns", frozenset()):
+            # Fail closed: the name check below is a courtesy, the gateway must not have the restricted columns at all (S2 found DuckDB
+            # spellings that name no column: a whole-row struct, `#8`, a column alias list, `USING`). A wiring that forgets this runs nothing.
+            return StandardRecord("failed", "restricted columns are not hidden at the gateway", **versions)
         try:
             reply = self.client_for(state.request_id).complete_json(prompt=build_prompt(question, data), schema=REPLY_SCHEMA, max_tokens=1_200)
         except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer

@@ -6,7 +6,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +47,11 @@ class DuckDBGateway:
         allowed_root: Path | str,
         memory_limit: str = "512MB",
         threads: int = 2,
+        hidden_columns: Iterable[str] = (),
     ) -> None:
+        """`hidden_columns`: column names (any case) that do not exist for a query at all. The registered views are built without them, so no
+        spelling of a query (a whole-row struct, a positional reference, a column alias list, `USING`, `NATURAL`) can reach their values."""
+        self.hidden_columns = frozenset(name.lower() for name in hidden_columns)
         root = Path(allowed_root).resolve()
         resolved: dict[str, Path] = {}
         for table, raw in sources.items():
@@ -158,9 +162,14 @@ class DuckDBGateway:
         try:
             for table, path in self._sources.items():
                 literal = str(path).replace("'", "''")
-                connection.execute(
-                    f"CREATE VIEW \"{table}\" AS SELECT * FROM {_READERS[path.suffix.lower()]}('{literal}')"
-                )
+                source = f"{_READERS[path.suffix.lower()]}('{literal}')"
+                projection = "*"
+                if self.hidden_columns:
+                    names = [row[0] for row in connection.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()]
+                    hidden = [name for name in names if name.lower() in self.hidden_columns]
+                    if hidden:
+                        projection = "* EXCLUDE (" + ", ".join('"' + name.replace('"', '""') + '"' for name in hidden) + ")"
+                connection.execute(f"CREATE VIEW \"{table}\" AS SELECT {projection} FROM {source}")
             allowed = ", ".join("'" + str(path).replace("'", "''") + "'" for path in self._sources.values())
             connection.execute(f"SET allowed_paths=[{allowed}]")
             connection.execute("SET enable_external_access=false")

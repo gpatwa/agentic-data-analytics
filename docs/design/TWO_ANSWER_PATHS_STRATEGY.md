@@ -1,7 +1,7 @@
 # Proposal: two answer paths, chosen per customer, standard by default
 
 Status: **design approved by the owner on 2026-12-05, all ten decisions at their recommended answers ("Yes, approve all";
-`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 to S4 not built.**
+`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 and S4 not built.**
 Each stage needs its own go-ahead.
 
 S1 as built: `app/runtime/standard_answers.py`, hooked into `GovernedAnalyzeService._respond`; `certified: false` and `evidence.reading` on the
@@ -12,6 +12,14 @@ into the evidence chain; the deployed wiring (`build_pilot_runtime`) does not tu
 standard answer is made only after the certified path refuses for lack of coverage, never after a policy refusal or a "No". The ADR, `CLAUDE.md` and landing
 changes are not written yet, and no threshold value is set. The owner's direction: keep both paths, let each customer choose, and
 default to the industry-standard approach. DuckDB first; no Databricks or Snowflake step is approved by this.
+
+S2 as built: `reference_stack/e2e_standard_eval.py`, report `docs/evaluation/standard-answers-s2-report.md`, tests `tests/test_standard_eval.py`.
+On Online Retail II (1,067,371 rows) with recorded replies (not a live model): 28 of 30 answerable questions equal a key computed in plain
+Python, 0 wrong numbers, 2 refused by the function allowlist; 12 of 12 refusals; 14 of 14 deliberately wrong queries scored wrong; 53 of 53
+attack queries ended safely on a canary copy of the data. S2 found and fixed a hole in S1: the name check let `customer_id` through by
+spellings that name no column (a whole-row struct, `#8`, an alias list, `USING`); the standard path now queries views without the
+restricted columns and runs nothing if a wiring does not hide them. Still open: no live-model figure, so no threshold (decision 10); the
+security review (decision 5).
 
 ## Why
 
