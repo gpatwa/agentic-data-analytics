@@ -130,6 +130,7 @@ class GovernedRuntime:
     coverage_tenants: frozenset[str] = frozenset()
     confirm_tenants: frozenset[str] = frozenset()  # S6: ask the requester to confirm instead of refusing on a wording mismatch; off unless listed
     refusal_recorder: Any = None  # optional E3 hook: counts coverage refusals by salted word hash; set by a deployment that opts in
+    standard: Any = None  # a StandardAnswerService (app.runtime.standard_answers); None (the deployed default until the security review) means no standard answers
     _tenant_breakers: dict[str, CircuitBreaker] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -256,6 +257,7 @@ class GovernedRuntime:
             run_id_key=self.run_id_key,
             require_run_id_key=self.require_run_id_key,
             refusal_recorder=self.refusal_recorder,
+            standard=self.standard,
         )
 
     def recipe_service(self):

@@ -36,4 +36,8 @@ export interface LocalDataset {
   dimensions: { id: string; name: string }[];
   questions: string[];
   live_model: boolean;
+  /** The customer setting "Certified answers only"; false (the default) lets an uncovered question get a standard answer. */
+  certified_only?: boolean;
+  /** Questions no certified definition covers that have a recorded standard-answer reply. */
+  standard_questions?: string[];
 }

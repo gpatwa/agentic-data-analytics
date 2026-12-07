@@ -136,8 +136,21 @@ class _Model:
         return reply
 
 
+class _RecordedSql:
+    """The stand-in model for standard answers: a recorded reply per question, or "cannot answer" for any other."""
+
+    def __init__(self, recorded: dict[str, Any]) -> None:
+        self.recorded = recorded
+
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:  # noqa: ARG002
+        return self.recorded.get(_norm(_request_text(prompt))) or {"cannot_answer": True, "reason": "no recorded reply for this question"}
+
+
 class Env:
-    def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None) -> None:
+    def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None,
+                 standard: dict[str, Any] | None = None, certified_only: bool = False) -> None:
+        """`standard`: recorded standard-answer replies by question (or `{}` with `live`); None leaves standard answers off. `certified_only` is the
+        customer setting "Certified answers only"."""
         self.dataset, self.replies, self.prompts, self.current, self.n = dataset, replies or {}, {}, "", 0
         self.live = live  # a structured-output client for a live model; when set it answers every prompt instead of the recorded replies
         self.confirm = confirm  # None: S6 off. "careful": confirms a reading only when the question should be answered. "habitual": always says yes.
@@ -149,8 +162,27 @@ class Env:
         stack = build_stack("duckdb", workdir / "control")
         # The pilot's default bounds (a run budget of 10,000 cost units, an execution limit of 1,000,000) are sized for small tables. `cost_cap` raises both,
         # for a real table of a million rows; without it the product's own defaults apply and the report shows what they refuse.
+        gateway = DuckDBGateway(dataset.sources, allowed_root=allowed)
+        self.standard = None
+        if standard is not None:
+            from app.execution.gateway import ExecutionLimits
+            from app.runtime.standard_answers import (
+                StandardAnswerService,
+                TenantData,
+                describe_parquet,
+                restricted_columns,
+            )
+
+            recorded = {_norm(q): r for q, r in standard.items() if q != "notes"}
+            data = TenantData(gateway=gateway, tables=describe_parquet(dataset.sources), vocabulary=certified_vocabulary(document), restricted_columns=restricted_columns([document]))
+            self.standard = StandardAnswerService(
+                lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
+                certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),
+                limits=ExecutionLimits(max_rows=1_000, max_cost_units=cost_cap or 1_000_000.0),
+                model_version="live" if live is not None else "recorded replies",
+            )
         runtime = GovernedRuntime(
-            control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=DuckDBGateway(dataset.sources, allowed_root=allowed),
+            control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=gateway, standard=self.standard,
             compiler=CertifiedIntentCompiler(registry, DuckDBCompilerAdapter()), contracts=CertifiedContracts([document]),
             contexts={TENANT: context_from_contract(document)}, vocabularies={TENANT: certified_vocabulary(document)},
             model_factory=_Model(self), coverage_tenants=frozenset({TENANT}) if coverage else frozenset(), review_threshold=1e12,

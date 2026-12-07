@@ -96,6 +96,7 @@ class GovernedAnalyzeService:
         run_id_key: bytes | None = None,
         require_run_id_key: bool = False,
         refusal_recorder: Callable[..., Any] | None = None,
+        standard: Any = None,
     ) -> None:
         if require_run_id_key and (run_id_key is None or len(run_id_key) < 32):
             # F-02: without a server-side key, anyone who knows a colleague's user ID and idempotency key can compute the run ID.
@@ -110,6 +111,7 @@ class GovernedAnalyzeService:
         self.sealer = sealer
         self._run_id_key = run_id_key
         self.refusal_recorder = refusal_recorder  # optional hook: counts coverage refusals by salted word hash (E3); never stores words
+        self.standard = standard  # a StandardAnswerService (app.runtime.standard_answers), or None: no standard answers at all
 
     # ---- operations ----
 
@@ -154,7 +156,7 @@ class GovernedAnalyzeService:
                 raise ServiceError(409, "idempotency_key_reused")
             if existing.status == "active":  # recover a run whose worker died; a live lease means "running"
                 self._resume(identity, existing)
-        return self._respond(identity, self._load(run_id, identity.tenant_id, purpose))
+        return self._respond(identity, self._load(run_id, identity.tenant_id, purpose), make_standard=_prepared is None)
 
     def run_id_for(self, identity: AnalyticsIdentity, purpose: str, idempotency_key: str) -> str:
         """The run ID for a caller, purpose, and idempotency key.
@@ -183,8 +185,9 @@ class GovernedAnalyzeService:
         return self._respond(identity, state)
 
     def clarify(
-        self, identity: AnalyticsIdentity, *, purpose: str, run_id: str, ambiguity_code: str, selected_id: str
+        self, identity: AnalyticsIdentity, *, purpose: str, run_id: str, ambiguity_code: str, selected_id: str, _standard: bool = True
     ) -> AnalyzeRunResponse:
+        """`_standard` is False for a recipe step's confirmation: a step never gets a standard answer."""
         self._authorize(identity, purpose)
         if ambiguity_code == "interpretation" and caller_kind(identity) != "human":
             raise ServiceError(403, "human_required")  # an agent must never approve its own interpretation
@@ -207,7 +210,7 @@ class GovernedAnalyzeService:
         except (ClarificationError, ValueError) as exc:
             raise ServiceError(422, "invalid_clarification") from exc
         self._resume(identity, state, {"clarification_state": updated.model_dump(mode="json")})
-        return self._respond(identity, self._load(run_id, identity.tenant_id, purpose))
+        return self._respond(identity, self._load(run_id, identity.tenant_id, purpose), make_standard=_standard)
 
     def decide_review(
         self,
@@ -279,7 +282,9 @@ class GovernedAnalyzeService:
         except GraphRunError as exc:
             raise ServiceError(409, "run_not_resumable") from exc
 
-    def _respond(self, identity: AnalyticsIdentity, state: AgentRunState) -> AnalyzeRunResponse:
+    def _respond(self, identity: AnalyticsIdentity, state: AgentRunState, *, make_standard: bool = False) -> AnalyzeRunResponse:
+        """The public outcome for a run. `make_standard` is True only where a person's own question reaches its end (analyze and clarify, never a recipe
+        step): a refusal for lack of certified coverage may then get a standard answer. Status reads only return one already made."""
         base = {
             "query_id": state.request_id,
             "tenant_id": state.tenant_id,
@@ -323,6 +328,9 @@ class GovernedAnalyzeService:
             self.sealer.seal(state)  # idempotent; feedback binds to this sealed evidence
         outcome = self._terminal(state, base)
         self._count_coverage_refusal(identity, state)
+        if isinstance(outcome, AnalyticsRefuseOutcome) and self.standard is not None:
+            record = self.standard.answer(state) if make_standard and _is_requester(identity, state) else self.standard.lookup(state.tenant_id, state.run_id)
+            outcome = _standard(base, outcome, record) if record is not None else outcome
         if isinstance(outcome, AnalyticsAnswerOutcome) and not _is_requester(identity, state):
             # The rows were computed under the requester's identity and policy values; nobody else receives them (F-05).
             outcome = AnalyticsRefuseOutcome(
@@ -564,6 +572,34 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "units": list(material.units),
             "result_fingerprint": explanation.result_fingerprint,
         },
+    )
+
+
+_STANDARD_NOTE = "Standard answer: the model wrote this query and no certified definition covers the question. Check the query before relying on the number."
+
+
+def _standard(base: dict[str, Any], refusal: AnalyticsRefuseOutcome, record: Any):
+    """A standard answer in place of a coverage refusal, labelled not certified; or the refusal with a note saying a standard answer was tried and why it is not shown."""
+    if record.status != "answered" or record.result is None:
+        tried = f"A standard answer was tried and is not shown: {record.reason}." if record.reason else "A standard answer was tried and is not shown."
+        return refusal.model_copy(update={"assumptions": [*refusal.assumptions, tried]})
+    result = record.result
+    rows = [[_canonical(v) for v in row] for row in result.rows[:1_000]]
+    single = len(rows) == 1 and len(result.columns) == 1
+    if single:
+        from app.runtime.template_explainer import _grouped
+
+        answer = f"The result is {_grouped(str(rows[0][0]))}." if rows[0][0] is not None else "The result is empty."
+    else:
+        answer = f"The query returned {len(rows)} row{'s' if len(rows) != 1 else ''}." + (" Only the first rows are shown." if result.truncated else "")
+    return AnalyticsAnswerOutcome(
+        **{**base, "assumptions": [_STANDARD_NOTE]},
+        certified=False,
+        answer=answer,
+        explanation_status="evidence_only",
+        result=AnalyticsResultTable(columns=list(result.columns), rows=rows, row_count=len(rows)),
+        visualization=AnalyticsVisualization(kind="stat" if single else "table", row_limit=max(1, len(rows))),
+        evidence={"generated_sql": record.sql, "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
     )
 
 

@@ -36,6 +36,13 @@ export function DataSourcesPanel({ dataset }: { dataset: LocalDataset | null }) 
             ? <p className="sources-note">A live model answers what you type on the Governed screen.</p>
             : <><p className="sources-note">The model here replays recorded replies, so only these are answered; anything else is refused.</p>
               <ul className="q-list">{dataset.questions.map((q) => <li key={q}>{q}</li>)}</ul></>}
+          <h3>Answer paths</h3>
+          <p className="sources-note">{dataset.certified_only
+            ? 'Certified answers only: a question no certified definition covers is refused.'
+            : 'Standard answers are on (the default): a question no certified definition covers gets a standard answer, where the model writes the query. It is labelled not certified and shows its query.'}</p>
+          {!dataset.certified_only && !dataset.live_model && (dataset.standard_questions ?? []).length > 0 && (
+            <ul className="q-list">{dataset.standard_questions!.map((q) => <li key={q}>{q}</li>)}</ul>
+          )}
         </div>
       </div>
     </section>

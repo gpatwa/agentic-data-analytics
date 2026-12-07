@@ -252,3 +252,41 @@ test('a total over a period offers the comparison, and the comparison view shows
   assert.match(view, /How this was made/);
   assert.ok(CompareBox);
 });
+
+const standard = answer({
+  certified: false, answer: 'The result is 3.91.', explanation_status: 'evidence_only', claims: [],
+  result: { columns: ['average_unit_price'], rows: [['3.91']], row_count: 1 },
+  visualization: { kind: 'stat', x_column: null, y_columns: [], semantic_ids: [], row_limit: 1 },
+  evidence: { semantic_contract_version: null, metric_ids: [], dimension_ids: [], result_fingerprint: null,
+    generated_sql: 'SELECT ROUND(AVG(unit_price), 2) AS average_unit_price FROM online_retail_ii', reading: 'The average unit price over sold lines.',
+    model_version: 'recorded replies', prompt_version: 'standard-sql-v1' },
+  assumptions: ['Standard answer: the model wrote this query and no certified definition covers the question.'],
+});
+
+test('a standard answer is labelled not certified on the number and shows the reading and the query', () => {
+  const html = render({ run_id: 'r', state: 'terminal', outcome: standard }, { onFeedback: async () => {}, onComparePlan: async () => ({}) as never, onCompare: async () => ({}) as never });
+  assert.match(html, /data-certified="false"/);
+  assert.match(html, /Standard answer: not certified/);
+  assert.match(html, /<strong class="gv-hero-value">3.91<\/strong><span class="gv-badge warn">Not certified<\/span>/);
+  assert.match(html, /The model read this as:.*The average unit price over sold lines\./);
+  assert.match(html, /data-testid="standard-sql"><code>SELECT ROUND\(AVG\(unit_price\), 2\)/);
+  assert.doesNotMatch(html, /Certified definitions, contract/);
+  assert.doesNotMatch(html, /Compare with the period before|Was this answer right|Replay and verify/);
+});
+
+test('a standard answer with several rows shows the table', () => {
+  const html = render({ run_id: 'r', state: 'terminal', outcome: { ...standard, answer: 'The query returned 2 rows.', result: { columns: ['stock_code', 'units_sold'], rows: [['23843', 80995], ['23166', 78033]], row_count: 2 } } });
+  assert.match(html, /The query returned 2 rows\./);
+  assert.match(html, /<td>23843<\/td><td>80995<\/td>/);
+});
+
+test('a refusal says when a standard answer was tried and why it is not shown', () => {
+  const html = render({ run_id: 'r', state: 'terminal', outcome: { ...shell, outcome: 'refuse', reason_code: 'unsupported_request', explanation: 'This question is not one the certified analytics can answer.', remediation: null,
+    assumptions: ['A standard answer was tried and is not shown: the safety check rejected the query: column is restricted: customer_id.'] } });
+  assert.match(html, /data-testid="standard-tried">A standard answer was tried and is not shown: the safety check rejected the query: column is restricted: customer_id\./);
+});
+
+test('a certified answer is unchanged', () => {
+  const html = render({ run_id: 'r', state: 'terminal', outcome: base });
+  assert.doesNotMatch(html, /Standard answer|data-certified="false"/);
+});
