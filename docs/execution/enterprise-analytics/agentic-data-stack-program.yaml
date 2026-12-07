@@ -495,6 +495,12 @@ milestones:
       approved_at: 2026-12-05
       scope: "The owner approves the DESIGN in docs/design/TWO_ANSWER_PATHS_STRATEGY.md, all ten decisions at their recommended answers: (1) two answer paths, with a new ADR to amend ADR-ADS-001 for the standard path only; (2) standard answers (model-written SQL) on by default, per-customer setting 'Certified answers only' off by default; (3) a certified contract that covers the question always wins; (4) agents may receive standard answers marked certified: false, and recipes and actions use certified answers only; (5) a separate security review of model-written SQL is a human gate before any non-demo data; (6) names shown are 'Standard answer' and 'Certified answer'; (7) start with stages S1 and S2 on DuckDB and Online Retail II only; (8) certify from an answer only by the certifier role, never agents, and only when the deterministic compiler reproduces the verified rows; (9) the asker may not certify their own answer, except in a single-person workspace; (10) the accuracy threshold that blocks a release is set after S2's first measured figure, not now. It does NOT approve: building any stage (each needs a go-ahead), the ADR or CLAUDE.md or landing text themselves, the security review's outcome, a threshold value, certifying any contract, any live model run, any Databricks or Snowflake step, serving anything in any environment, or S6 for real users."
       record: "After reading the proposal and its additions on evals and certify-from-answer, the owner wrote \"Yes, approve all\" on 2026-12-05."
+    standard_answers_s2_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S2 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: accuracy and safety checks for standard answers on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers on in build_pilot_runtime or any deployment, any change to the validator's function allowlist or the standard-answer prompt, certifying anything, S3 or S4, or any Databricks or Snowflake step."
+      record: "Told that recorded replies can show the checks work but not a real model's accuracy, the owner wrote \"Yes, build S2\" on 2026-12-07."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user

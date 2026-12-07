@@ -148,9 +148,9 @@ class _RecordedSql:
 
 class Env:
     def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None,
-                 standard: dict[str, Any] | None = None, certified_only: bool = False) -> None:
+                 standard: dict[str, Any] | None = None, certified_only: bool = False, standard_timeout: float | None = None) -> None:
         """`standard`: recorded standard-answer replies by question (or `{}` with `live`); None leaves standard answers off. `certified_only` is the
-        customer setting "Certified answers only"."""
+        customer setting "Certified answers only". `standard_timeout` shortens the standard path's query time limit (seconds), for tests of runaway queries."""
         self.dataset, self.replies, self.prompts, self.current, self.n = dataset, replies or {}, {}, "", 0
         self.live = live  # a structured-output client for a live model; when set it answers every prompt instead of the recorded replies
         self.confirm = confirm  # None: S6 off. "careful": confirms a reading only when the question should be answered. "habitual": always says yes.
@@ -174,11 +174,14 @@ class Env:
             )
 
             recorded = {_norm(q): r for q, r in standard.items() if q != "notes"}
-            data = TenantData(gateway=gateway, tables=describe_parquet(dataset.sources), vocabulary=certified_vocabulary(document), restricted_columns=restricted_columns([document]))
+            restricted = restricted_columns([document])
+            # The standard path gets its own gateway: the restricted columns do not exist in the views it can query. The certified path keeps the first one.
+            data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted), tables=describe_parquet(dataset.sources),
+                              vocabulary=certified_vocabulary(document), restricted_columns=restricted)
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),
-                limits=ExecutionLimits(max_rows=1_000, max_cost_units=cost_cap or 1_000_000.0),
+                limits=ExecutionLimits(max_rows=1_000, max_cost_units=cost_cap or 1_000_000.0, **({} if standard_timeout is None else {"timeout_seconds": standard_timeout})),
                 model_version="live" if live is not None else "recorded replies",
             )
         runtime = GovernedRuntime(
