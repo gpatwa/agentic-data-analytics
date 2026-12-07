@@ -161,7 +161,50 @@ export function answerRepeatsClaims(answer: string, claims: { text: string }[]):
   return target === squash(claims.map((c) => c.text).join(' ')) || claims.some((c) => squash(c.text) === target);
 }
 
+/** True when the answer is a standard answer (model-written query, not certified). */
+export function isStandard(outcome: AnswerOutcome): boolean {
+  return outcome.certified === false;
+}
+
+/** A standard answer: labelled not certified on the number itself, with the model's reading and its SQL in plain view. No comparison,
+ * follow-ups, feedback or replay: those are for certified answers. */
+export function StandardAnswerView({ outcome, runId, question }: { outcome: AnswerOutcome; runId: string; question?: string }) {
+  const result = outcome.result;
+  const single = result && result.rows.length === 1 && result.columns.length === 1 ? result.rows[0][0] : undefined;
+  return (
+    <section className="gv-card gv-standard" data-view="answer" data-certified="false" aria-live="polite">
+      {question && <p className="gv-question-asked"><span>You asked</span> {question}</p>}
+      <p className="gv-standard-label" data-testid="standard-label">
+        <span className="gv-badge warn">Standard answer: not certified</span>
+        No certified definition covers this question, so the model wrote the query below. Check it before you rely on the number.
+      </p>
+      {outcome.evidence.reading && <p className="gv-standard-reading"><strong>The model read this as:</strong> {outcome.evidence.reading}</p>}
+      {single !== undefined && single !== null
+        ? <div className="gv-hero"><span className="gv-hero-caption">{result!.columns[0].replace(/_/g, ' ')}</span><strong className="gv-hero-value">{String(single)}</strong><span className="gv-badge warn">Not certified</span></div>
+        : <p className="gv-answer">{outcome.answer}</p>}
+      {result && single === undefined && <ResultTableView result={result} />}
+      {outcome.evidence.generated_sql && (
+        <div className="gv-standard-sql">
+          <strong>The query the model wrote</strong>
+          <pre data-testid="standard-sql"><code>{outcome.evidence.generated_sql}</code></pre>
+        </div>
+      )}
+      <details className="gv-evidence-details">
+        <summary>Evidence</summary>
+        <dl className="gv-evidence" aria-label="Evidence">
+          <dt>Run</dt><dd><code>{runId}</code></dd>
+          <dt>Answer path</dt><dd>Standard (model-written query), not certified</dd>
+          <dt>Model</dt><dd>{outcome.evidence.model_version ?? 'unknown'}</dd>
+          <dt>Prompt</dt><dd>{outcome.evidence.prompt_version ?? 'unknown'}</dd>
+          <dt>Rows</dt><dd>{result ? result.row_count.toLocaleString('en-US') : 'none'}</dd>
+        </dl>
+      </details>
+    </section>
+  );
+}
+
 function AnswerView({ outcome, runId, actions, question, reading, dimensions, onFollowUp }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
+  if (isStandard(outcome)) return <StandardAnswerView outcome={outcome} runId={runId} question={question} />;
   const story = buildStory(outcome);
   const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
   const allVerified = outcome.explanation_status === 'grounded';
@@ -337,6 +380,7 @@ function RefuseView({ outcome, declined }: { outcome: RefuseOutcome; declined?: 
       <p>{outcome.explanation}</p>
       <small>Reason: {outcome.reason_code}</small>
       {outcome.remediation && <p>{outcome.remediation}</p>}
+      {(outcome.assumptions ?? []).filter((a) => a.startsWith('A standard answer was tried')).map((a) => <p key={a} className="gv-note" data-testid="standard-tried">{a}</p>)}
     </section>
   );
 }

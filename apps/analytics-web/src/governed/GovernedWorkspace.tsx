@@ -118,7 +118,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
   function keepCurrentAnswer() {
     const outcome = response?.outcome;
     if (!response || !outcome || outcome.outcome !== 'answer') return;
-    const summary = buildStory(outcome as AnswerOutcome)?.takeaway ?? (outcome as AnswerOutcome).answer;
+    const summary = (outcome as AnswerOutcome).certified === false ? `Standard answer (not certified): ${(outcome as AnswerOutcome).answer}` : buildStory(outcome as AnswerOutcome)?.takeaway ?? (outcome as AnswerOutcome).answer;
     setEarlier((list) => [{ runId: response.run_id, question: asked || 'Question', summary, response, reading }, ...list.filter((item) => item.runId !== response.run_id)].slice(0, 10));
   }
 
@@ -217,7 +217,7 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       {error && <div className="error-banner" role="alert">{error}</div>}
       {response && <OutcomeView response={response} actions={actions} question={asked || undefined} reading={reading || undefined} declined={declined} dimensions={followUpDimensions} onFollowUp={suggestFollowUps ? setQuestion : undefined} />}
       <EarlierAnswers items={earlier.filter((item) => item.runId !== response?.run_id)} onOpen={openEarlier} />
-      <TracePanel trace={trace} answer={response?.outcome?.outcome === 'answer' ? (response.outcome as AnswerOutcome) : undefined} question={asked || undefined} reading={reading || undefined} />
+      <TracePanel trace={trace} answer={response?.outcome?.outcome === 'answer' && (response.outcome as AnswerOutcome).certified !== false ? (response.outcome as AnswerOutcome) : undefined} question={asked || undefined} reading={reading || undefined} />
     </div>
   );
 }

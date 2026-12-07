@@ -128,7 +128,7 @@ class RecipeService:
         for number, step in enumerate(steps, 1):
             response = self._run(identity, purpose, f"{idempotency_key}-s{number}", step, base)
             answer = response.outcome
-            if getattr(answer, "outcome", None) != "answer" or answer.result is None:
+            if getattr(answer, "outcome", None) != "answer" or answer.result is None or getattr(answer, "certified", True) is False:
                 raise RecipeError(422, "step_not_answered", getattr(answer, "reason_code", None) or getattr(response, "state", "unknown"))
             answers[(step.period, step.dimension_id)] = answer
             runs.append({"run_id": response.run_id, "what": _what(step, base), "fingerprint": answer.evidence.result_fingerprint})
@@ -182,6 +182,8 @@ class RecipeService:
         answer = response.outcome
         if response.state != "terminal" or getattr(answer, "outcome", None) != "answer" or answer.result is None or not state.intent:
             raise RecipeError(409, "run_not_answered")
+        if getattr(answer, "certified", True) is False:  # recipes use certified answers only (two_answer_paths_design, decision 4)
+            raise RecipeError(409, "not_certified", "Comparisons use certified answers only; this is a standard answer.")
         intent = AnalyticalIntent.model_validate(state.intent)
         if len(intent.metrics) != 1:
             raise RecipeError(422, "one_metric_only")
@@ -226,7 +228,7 @@ class RecipeService:
             (question,) = response.outcome.questions
             if question.id != "interpretation" or not question.choices:
                 raise RecipeError(422, "step_not_answered", "a step needed an answer the recipe cannot give")
-            response = self.service.clarify(identity, purpose=purpose, run_id=response.run_id, ambiguity_code="interpretation", selected_id=question.choices[0].id)
+            response = self.service.clarify(identity, purpose=purpose, run_id=response.run_id, ambiguity_code="interpretation", selected_id=question.choices[0].id, _standard=False)
         return response
 
 

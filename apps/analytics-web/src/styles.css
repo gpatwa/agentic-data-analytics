@@ -268,3 +268,12 @@ tbody tr:hover { background: #f8faf7; }
 .gv-made li { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
 .gv-made strong { color: #4a524b; }
 @media (max-width: 560px) { .gv-made li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Standard answers (model-written query, not certified) */
+.gv-standard { border-left: 4px solid #e0b34a; }
+.gv-standard-label { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 6px 0 10px; color: #4a3a10; }
+.gv-standard-label .gv-badge { font-weight: 600; }
+.gv-standard-reading { margin: 0 0 10px; }
+.gv-standard .gv-hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.gv-standard-sql { margin: 12px 0; }
+.gv-standard-sql pre { background: #f6f7f5; border: 1px solid #e2e5df; border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; margin: 6px 0 0; }

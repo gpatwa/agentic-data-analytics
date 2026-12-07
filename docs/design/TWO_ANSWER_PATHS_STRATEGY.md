@@ -1,7 +1,15 @@
 # Proposal: two answer paths, chosen per customer, standard by default
 
 Status: **design approved by the owner on 2026-12-05, all ten decisions at their recommended answers ("Yes, approve all";
-`two_answer_paths_design` in the program file). Not built.** Each stage needs its own go-ahead. The ADR, `CLAUDE.md` and landing
+`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 to S4 not built.**
+Each stage needs its own go-ahead.
+
+S1 as built: `app/runtime/standard_answers.py`, hooked into `GovernedAnalyzeService._respond`; `certified: false` and `evidence.reading` on the
+answer; the Governed screen's standard-answer view; the local click-through has standard answers on by default (`--certified-only` turns
+them off), with recorded replies in `reference_stack/e2e_recorded/standard_sql_online_retail.json` (written by Claude Code as the stand-in
+model, not a live run). Limits of S1: standard answers live in the API process (lost on restart, like certified rows) and are not sealed
+into the evidence chain; the deployed wiring (`build_pilot_runtime`) does not turn them on until the security review (decision 5); a
+standard answer is made only after the certified path refuses for lack of coverage, never after a policy refusal or a "No". The ADR, `CLAUDE.md` and landing
 changes are not written yet, and no threshold value is set. The owner's direction: keep both paths, let each customer choose, and
 default to the industry-standard approach. DuckDB first; no Databricks or Snowflake step is approved by this.
 

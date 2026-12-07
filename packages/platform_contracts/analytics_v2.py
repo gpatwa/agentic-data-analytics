@@ -73,6 +73,7 @@ class AnalyticsAnswerEvidence(BaseModel):
     limits: list[AnalyticsFilterEvidence] = Field(default_factory=list)  # the metric's own built-in limits from its certified contract; `filters` are what the question asked for
     units: list[AnalyticsMetricUnit] = Field(default_factory=list)  # a metric's stated unit (currency code or counted thing); absent when its contract states none
     generated_sql: str | None = None
+    reading: str | None = Field(default=None, max_length=500)  # a standard answer: the model's one-sentence reading of what its query computes
     result_fingerprint: str | None = Field(default=None, max_length=255)
     data_freshness_at: datetime | None = None
     model_version: str | None = Field(default=None, max_length=255)
@@ -105,6 +106,7 @@ class AnalyticsVisualization(BaseModel):
 
 class AnalyticsAnswerOutcome(AnalyticsOutcomeBase):
     outcome: Literal["answer"] = "answer"
+    certified: bool = True  # False for a standard answer: the model wrote the query and no certified contract covers it (TWO_ANSWER_PATHS_STRATEGY.md)
     answer: str = Field(min_length=1)
     explanation_status: Literal["grounded", "evidence_only"] | None = None
     claims: list[AnalyticsClaim] = Field(default_factory=list, max_length=8)

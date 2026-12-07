@@ -1,0 +1,223 @@
+"""Standard answers: the model writes one read-only SQL query when no certified contract covers a question (stage S1 of
+`docs/design/TWO_ANSWER_PATHS_STRATEGY.md`, approved 2026-12-05 as `two_answer_paths_design`).
+
+When it runs: only after the certified path has refused a person's question because the certified definitions do not cover it
+(the coverage check, the wording echo check, a request the model marked unsupported, or a ratio the compiler cannot build). It never
+runs for a policy refusal (restricted field, too-small group, purpose), never after the person answered "No" to "I read this as ...",
+never for a recipe step, and never for a tenant that turned "Certified answers only" on. A certified answer always wins: this path
+starts only once the certified path has said no.
+
+What holds: the query goes through the same read-only gateway as certified queries (one statement, allowlisted tables and functions,
+external access off, cost, row and time limits). Columns that a certified contract classifies as restricted or confidential are never
+shown to the model and a query naming one is rejected, as is `SELECT *`. The answer is labelled not certified everywhere (`certified:
+false` on the outcome) and carries the SQL, the model's reading, and the model and prompt versions. A rejected or failed query is not
+retried and nothing from it is shown except the reason.
+
+Not in S1: durable storage of standard answers (they are kept in this process, like the rows of certified answers), the accuracy
+evals (S2), and "Verify and certify" (S3). A deployment does not get this path unless it wires a writer: `build_pilot_runtime` does
+not, because the security review of model-written SQL (decision 5) comes first.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import dataclass, field
+from typing import Any, Callable, Mapping, Protocol
+
+import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+
+from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
+
+PROMPT_VERSION = "standard-sql-v1"
+MAX_ROWS = 1_000
+
+# Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
+_COVERAGE_CODES = frozenset({"intent_coverage_mismatch", "intent_echo_mismatch", "unsupported_request"})
+
+REPLY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "sql": {"type": "string", "description": "one DuckDB SELECT statement"},
+        "reading": {"type": "string", "description": "one sentence: what the query computes, in plain words"},
+        "cannot_answer": {"type": "boolean"},
+        "reason": {"type": "string"},
+    },
+    "additionalProperties": False,
+}
+
+
+class StructuredClient(Protocol):
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any: ...
+
+
+@dataclass(frozen=True)
+class Column:
+    name: str
+    type: str
+
+
+@dataclass(frozen=True)
+class TenantData:
+    """What one tenant's standard answers may use: its read-only gateway, its tables and columns (names and types only, never a
+    value), the certified vocabulary as hints, and the columns its certified contracts mark restricted or confidential."""
+
+    gateway: Any
+    tables: Mapping[str, tuple[Column, ...]]
+    vocabulary: str | None = None
+    restricted_columns: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class StandardRecord:
+    status: str  # answered | rejected | cannot_answer | failed
+    reason: str = ""
+    sql: str | None = None
+    reading: str | None = None
+    result: ExecutionResult | None = None
+    model_version: str | None = None
+    prompt_version: str = PROMPT_VERSION
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """The shape the gateway executes: a dialect, SQL text and (no) parameters."""
+
+    dialect: str
+    sql: str
+    parameters: Mapping[str, Any] = field(default_factory=dict)
+
+
+def eligible(state: Any) -> bool:
+    """True when a terminal run is a refusal because the certified definitions do not cover the question, and the person did not say No."""
+    outcome = getattr(state, "terminal_outcome", None)
+    if getattr(state, "status", None) != "terminal" or outcome is None or outcome.kind != "failed":
+        return False
+    chosen = ((getattr(state, "clarification_state", None) or {}).get("selected_choices") or {}).get("interpretation")
+    if chosen == "none":
+        return False  # the person said "No, that is not what I meant": nothing runs
+    errors = list(getattr(state, "errors", []) or [])
+    refs = [e.message_reference or "" for e in errors]
+    if any(":restricted_field" in r or r.endswith("cohort_too_small") or r.endswith("purpose_not_authorized") for r in refs):
+        return False
+    return any(e.code in _COVERAGE_CODES for e in errors) or any(":ratio_unsupported" in r for r in refs)
+
+
+def build_prompt(question: str, data: TenantData) -> str:
+    """The prompt: the tables and columns (names and types), the certified vocabulary as hints, and the question. No row and no value."""
+    lines = [
+        "Write one DuckDB SQL SELECT statement that answers the question below, using only these tables and columns.",
+        "Rules: one statement; no SELECT *; name each output column; aggregate when the question asks for a total, average or count;",
+        "add ORDER BY for rankings and LIMIT 100 unless the question asks for all rows. Do not guess at values that may not exist.",
+        'If the tables cannot answer the question, reply {"cannot_answer": true, "reason": "..."}.',
+        'Otherwise reply {"sql": "...", "reading": "one plain sentence saying what the query computes"}.',
+        "",
+        "Tables:",
+    ]
+    for table, columns in sorted(data.tables.items()):
+        shown = [f"{c.name} {c.type}" for c in columns if c.name.lower() not in data.restricted_columns]
+        lines.append(f"- {table}({', '.join(shown)})")
+    if data.vocabulary:
+        lines += ["", "Business definitions (certified; use them as hints for meaning, not as SQL):", data.vocabulary]
+    lines += ["", f"Request: {json.dumps(question)}"]
+    return "\n".join(lines)
+
+
+def check_columns(sql: str, restricted: frozenset[str]) -> None:
+    """Reject `SELECT *` and any column the certified contracts mark restricted or confidential. The gateway checks the rest."""
+    try:
+        tree = sqlglot.parse_one(sql, read="duckdb")
+    except SqlglotError as exc:
+        raise QueryRejected("query could not be parsed") from exc
+    for star in tree.find_all(exp.Star):
+        if not isinstance(star.parent, exp.Count):  # COUNT(*) is fine; a * projection would return restricted columns too
+            raise QueryRejected("SELECT * is not allowed; name the columns")
+    for column in tree.find_all(exp.Column):
+        if column.name.lower() in restricted:
+            raise QueryRejected(f"column is restricted: {column.name.lower()}")
+
+
+class StandardAnswerService:
+    def __init__(
+        self,
+        client_for: Callable[[str], StructuredClient],
+        data_for: Callable[[str], TenantData | None],
+        *,
+        certified_only_tenants: frozenset[str] = frozenset(),
+        limits: ExecutionLimits | None = None,
+        model_version: str | None = None,
+    ) -> None:
+        self.client_for, self.data_for = client_for, data_for
+        self.certified_only_tenants = certified_only_tenants
+        self.limits = limits or ExecutionLimits(max_rows=MAX_ROWS)
+        self.model_version = model_version
+        self._records: dict[tuple[str, str], StandardRecord] = {}
+        self._lock = threading.Lock()
+
+    def certified_only(self, tenant_id: str) -> bool:
+        return tenant_id in self.certified_only_tenants or "*" in self.certified_only_tenants
+
+    def lookup(self, tenant_id: str, run_id: str) -> StandardRecord | None:
+        return self._records.get((tenant_id, run_id))
+
+    def answer(self, state: Any) -> StandardRecord | None:
+        """The standard answer for a refused run, made once per run. None when the run does not qualify or the tenant is certified-only."""
+        key = (state.tenant_id, state.run_id)
+        with self._lock:
+            if key in self._records:
+                return self._records[key]
+            if self.certified_only(state.tenant_id) or not eligible(state):
+                return None
+            data = self.data_for(state.tenant_id)
+            if data is None:
+                return None
+            record = self._make(state, data)
+            self._records[key] = record
+            return record
+
+    def _make(self, state: Any, data: TenantData) -> StandardRecord:
+        question = (state.request_text or "").strip()
+        versions = {"model_version": self.model_version}
+        try:
+            reply = self.client_for(state.request_id).complete_json(prompt=build_prompt(question, data), schema=REPLY_SCHEMA, max_tokens=1_200)
+        except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer
+            return StandardRecord("failed", "the model did not reply", **versions)
+        if not isinstance(reply, dict) or reply.get("cannot_answer") or not isinstance(reply.get("sql"), str):
+            reason = str(reply.get("reason") or "")[:300] if isinstance(reply, dict) else ""
+            return StandardRecord("cannot_answer", reason or "the model could not answer from these tables", **versions)
+        sql, reading = reply["sql"].strip().rstrip(";").strip(), str(reply.get("reading") or "")[:500] or None
+        try:
+            check_columns(sql, data.restricted_columns)
+            result = data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
+        except QueryRejected as exc:
+            return StandardRecord("rejected", f"the safety check rejected the query: {exc}", sql=sql, reading=reading, **versions)
+        except ExecutionError as exc:
+            return StandardRecord("failed", f"the query did not run: {type(exc).__name__}", sql=sql, reading=reading, **versions)
+        return StandardRecord("answered", sql=sql, reading=reading, result=result, **versions)
+
+
+def describe_parquet(sources: Mapping[str, Any]) -> dict[str, tuple[Column, ...]]:
+    """Column names and types of local Parquet or CSV sources (metadata only), for a reference stack's `TenantData`."""
+    import duckdb
+
+    readers = {".parquet": "read_parquet", ".csv": "read_csv_auto"}
+    tables: dict[str, tuple[Column, ...]] = {}
+    with duckdb.connect(":memory:") as connection:
+        for table, path in sources.items():
+            text = str(path)
+            reader = readers[text[text.rfind("."):].lower()]
+            rows = connection.execute(f"DESCRIBE SELECT * FROM {reader}('{text.replace(chr(39), chr(39) * 2)}')").fetchall()
+            tables[table] = tuple(Column(str(r[0]), str(r[1])) for r in rows)
+    return tables
+
+
+def restricted_columns(contracts: Any) -> frozenset[str]:
+    """Physical names of fields that any given certified contract classifies as restricted or confidential."""
+    names: set[str] = set()
+    for document in contracts:
+        for f in document.contract.fields:
+            if f.classification in {"restricted", "confidential"}:
+                names.add(f.physical_name.lower())
+    return frozenset(names)

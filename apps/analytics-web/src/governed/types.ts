@@ -56,10 +56,17 @@ export interface AnswerEvidence {
   /** What each metric's number is measured in, when its certified contract says: a currency code or a counted thing. */
   units?: MetricUnit[];
   result_fingerprint: string | null;
+  /** A standard answer: the query the model wrote, its one-sentence reading, and the model and prompt versions. */
+  generated_sql?: string | null;
+  reading?: string | null;
+  model_version?: string | null;
+  prompt_version?: string | null;
 }
 
 export interface AnswerOutcome extends OutcomeBase {
   outcome: 'answer';
+  /** False for a standard answer: the model wrote the query and no certified definition covers the question. Absent means certified. */
+  certified?: boolean;
   answer: string;
   explanation_status: 'grounded' | 'evidence_only' | null;
   claims: Claim[];

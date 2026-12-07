@@ -36,7 +36,11 @@ PORT, WEB_PORT = 8090, 5174  # the web dev server proxies /api to 8090 (apps/ana
 TOKEN_HOURS = 8
 
 
-def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None) -> tuple[e.Env, e.Dataset]:
+STANDARD_REPLIES = Path(__file__).resolve().parent / "e2e_recorded" / "standard_sql_online_retail.json"
+
+
+def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None,
+              standard: bool = True, certified_only: bool = False) -> tuple[e.Env, e.Dataset]:
     if dataset_name in ("retail_certified", "retail_certified_units"):
         from reference_stack import e2e_online_retail as m
 
@@ -64,7 +68,10 @@ def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | No
             ref = reply.get("semantic_contract") if isinstance(reply, dict) else None
             if ref and ref.get("contract_version") == orc.VERSION:
                 ref["contract_version"] = orc.UNITS_VERSION
-    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live)
+    standard_replies = None
+    if standard:  # the product default: standard answers on, unless the customer turns "Certified answers only" on
+        standard_replies = {} if live is not None else (e.load_json(STANDARD_REPLIES) if dataset_name.startswith("retail") else {})
+    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live, standard=standard_replies, certified_only=certified_only)
     return env, dataset
 
 
@@ -77,6 +84,8 @@ def dataset_info(env: e.Env) -> dict[str, Any]:
         "dimensions": [{"id": d.id, "name": d.display_name} for d in contract.dimensions],
         "questions": [c.question for c in dataset.cases if c.expect == "answer" and c.id in env.replies],
         "live_model": env.live is not None,
+        "certified_only": env.standard is None or env.standard.certified_only(e.TENANT),
+        "standard_questions": [q for q in (e.load_json(STANDARD_REPLIES) if env.standard is not None and dataset.name.lower().startswith("online retail") else {}) if q != "notes"],
     }
 
 
@@ -139,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=PORT)
     p.add_argument("--web", action="store_true", help="also start the web dev server on 127.0.0.1:5174")
     p.add_argument("--selftest", action="store_true")
+    p.add_argument("--certified-only", action="store_true", help='the customer setting "Certified answers only": no standard answers (off by default)')
     args = p.parse_args(argv)
     if not args.live_model and not args.replies:
         print("refused: give --replies, or --live-model with a provider configured in the environment", file=sys.stderr)
@@ -153,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             work = args.work or Path(tmp)
             work.mkdir(parents=True, exist_ok=True)
-            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live)
+            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live, certified_only=args.certified_only)
             add_routes(env)
             if args.selftest:
                 return selftest(env, dataset)
