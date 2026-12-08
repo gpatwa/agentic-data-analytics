@@ -15,13 +15,15 @@ wiring whose gateway still has a restricted column runs nothing. The answer is l
 false` on the outcome) and carries the SQL, the model's reading, and the model and prompt versions. A rejected or failed query is not
 retried and nothing from it is shown except the reason.
 
-Not in S1: durable storage of standard answers (they are kept in this process, like the rows of certified answers), the accuracy
-evals (S2), and "Verify and certify" (S3). A deployment does not get this path unless it wires a writer: `build_pilot_runtime` does
+Not built: durable storage of standard answers (they are kept in this process, like the rows of certified answers). The accuracy
+evals are S2 (`reference_stack/e2e_standard_eval.py`); "Verify and certify" is S3 (`app/runtime/certify_answer.py`), which reads the
+records kept here and needs a certifier who is not the asker. A deployment does not get this path unless it wires a writer: `build_pilot_runtime` does
 not, because the security review of model-written SQL (decision 5) comes first.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import threading
 from dataclasses import dataclass, field
@@ -81,6 +83,8 @@ class StandardRecord:
     result: ExecutionResult | None = None
     model_version: str | None = None
     prompt_version: str = PROMPT_VERSION
+    question: str = ""  # the person's words, for "Verify and certify" (S3)
+    asker: str = ""  # the requester's tag (as in the run's request id): the asker may not certify their own answer
 
 
 @dataclass(frozen=True)
@@ -164,6 +168,11 @@ class StandardAnswerService:
     def lookup(self, tenant_id: str, run_id: str) -> StandardRecord | None:
         return self._records.get((tenant_id, run_id))
 
+    def records(self) -> list[tuple[tuple[str, str], StandardRecord]]:
+        """Every standard answer made in this process, keyed by (tenant, run): for the "worth certifying" list (S3)."""
+        with self._lock:
+            return list(self._records.items())
+
     def answer(self, state: Any) -> StandardRecord | None:
         """The standard answer for a refused run, made once per run. None when the run does not qualify or the tenant is certified-only."""
         key = (state.tenant_id, state.run_id)
@@ -176,6 +185,7 @@ class StandardAnswerService:
             if data is None:
                 return None
             record = self._make(state, data)
+            record = dataclasses.replace(record, question=(state.request_text or "").strip(), asker=(state.request_id or "").split(":", 1)[0])
             self._records[key] = record
             return record
 

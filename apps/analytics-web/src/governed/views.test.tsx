@@ -274,6 +274,13 @@ test('a standard answer is labelled not certified on the number and shows the re
   assert.doesNotMatch(html, /Compare with the period before|Was this answer right|Replay and verify/);
 });
 
+test('"Verify and certify" shows on a standard answer only for a certifier, never on a certified answer', () => {
+  const certifier = { onCertifyPreview: async () => ({}) as never, onCertify: async () => ({}) as never };
+  assert.match(render({ run_id: 'r', state: 'terminal', outcome: standard }, certifier), /data-testid="certify-box".*Verify and certify/);
+  assert.doesNotMatch(render({ run_id: 'r', state: 'terminal', outcome: standard }), /certify-box|Verify and certify/);
+  assert.doesNotMatch(render({ run_id: 'r', state: 'terminal', outcome: base }, certifier), /certify-box|Verify and certify/);
+});
+
 test('a standard answer with several rows shows the table', () => {
   const html = render({ run_id: 'r', state: 'terminal', outcome: { ...standard, answer: 'The query returned 2 rows.', result: { columns: ['stock_code', 'units_sold'], rows: [['23843', 80995], ['23166', 78033]], row_count: 2 } } });
   assert.match(html, /The query returned 2 rows\./);

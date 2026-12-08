@@ -5,6 +5,7 @@ import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, Revie
 import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
 import { howAnswerWasMade } from './explain';
 import { amount, type Comparison, type ComparisonPlan, comparisonHeadline, concentration, moverLine, periodLabel, SKIP_REASONS } from './compare';
+import { CHECK_LABELS, type Certified, type CertifyNames, type CertifyPreview, draftLine } from './certify';
 import { chartSpec, columnLabels, failureCopy, FEEDBACK_REASONS, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
 export interface OutcomeActions {
@@ -19,6 +20,57 @@ export interface OutcomeActions {
   /** The comparison with the period before; absent where it is not offered (the public demo). Both reject with a plain-words message. */
   onComparePlan?: () => Promise<ComparisonPlan>;
   onCompare?: () => Promise<Comparison>;
+  /** "Verify and certify" a standard answer; present only for a certifier (the server answered its certifier-only list). Both reject with plain words. */
+  onCertifyPreview?: (names?: CertifyNames) => Promise<CertifyPreview>;
+  onCertify?: (names: CertifyNames, fingerprint: string) => Promise<Certified>;
+}
+
+/** A certifier checks a standard answer and, if every check passes, certifies it as a new definition. The asker never sees this unless they are a certifier. */
+export function CertifyBox({ onPreview, onCertify }: { onPreview: (names?: CertifyNames) => Promise<CertifyPreview>; onCertify: (names: CertifyNames, fingerprint: string) => Promise<Certified> }) {
+  const [preview, setPreview] = useState<CertifyPreview | null>(null);
+  const [names, setNames] = useState<CertifyNames>({ metric_id: '', display_name: '' });
+  const [checked, setChecked] = useState(false); // the preview matches the names in the boxes
+  const [done, setDone] = useState<Certified | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function check(withNames?: CertifyNames) {
+    setBusy(true); setError('');
+    try {
+      const result = await onPreview(withNames);
+      setPreview(result); setChecked(true);
+      if (!withNames) setNames({ metric_id: result.metric_id, display_name: result.display_name });
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'The check failed.'); } finally { setBusy(false); }
+  }
+  async function approve() {
+    if (!preview?.fingerprint) return;
+    setBusy(true); setError('');
+    try { setDone(await onCertify(names, preview.fingerprint)); } catch (failure) { setError(failure instanceof Error ? failure.message : 'Certifying failed.'); } finally { setBusy(false); }
+  }
+  if (done) return <p className="gv-certified" role="status" data-testid="certified"><span className="gv-badge ok">Certified</span> As <strong>{done.metric_id}</strong> in definitions version {done.version}, by {done.certified_by}. Version {done.previous_version} is unchanged.</p>;
+  return (
+    <div className="gv-certify" data-testid="certify-box">
+      {!preview && <button disabled={busy} onClick={() => void check()}>Verify and certify</button>}
+      {preview && (
+        <>
+          <ul className="gv-certify-checks" aria-label="Checks">
+            {preview.checks.map((c) => <li key={c.check} className={c.passed ? 'ok' : 'bad'}><span className={c.passed ? 'gv-badge ok' : 'gv-badge bad'}>{c.passed ? 'Passed' : 'Failed'}</span> {CHECK_LABELS[c.check] ?? c.check}: {c.detail}</li>)}
+          </ul>
+          {preview.why_not.length > 0 && <div className="gv-certify-why" role="alert"><strong>It cannot be certified as it stands:</strong><ul>{preview.why_not.map((w) => <li key={w}>{w}</li>)}</ul></div>}
+          {preview.draft && (
+            <>
+              <p className="gv-certify-draft">The definition: <strong>{draftLine(preview)}</strong>. New version {preview.draft.version} (now {preview.base_version}). The query itself is not stored.</p>
+              <label>Id<input value={names.metric_id} onChange={(e) => { setNames({ ...names, metric_id: e.target.value }); setChecked(false); }} /></label>
+              <label>Name people use<input value={names.display_name} onChange={(e) => { setNames({ ...names, display_name: e.target.value }); setChecked(false); }} /></label>
+              {checked
+                ? <button disabled={busy || !preview.certifiable || !preview.fingerprint} onClick={() => void approve()}>Certify as a new definition</button>
+                : <button disabled={busy} onClick={() => void check(names)}>Check again with these names</button>}
+            </>
+          )}
+        </>
+      )}
+      {error && <p className="gv-error" role="alert">{error}</p>}
+    </div>
+  );
 }
 
 /** A total over a period can be compared with the period before it. The server decides for real; this only decides whether to offer the button. */
@@ -168,7 +220,7 @@ export function isStandard(outcome: AnswerOutcome): boolean {
 
 /** A standard answer: labelled not certified on the number itself, with the model's reading and its SQL in plain view. No comparison,
  * follow-ups, feedback or replay: those are for certified answers. */
-export function StandardAnswerView({ outcome, runId, question }: { outcome: AnswerOutcome; runId: string; question?: string }) {
+export function StandardAnswerView({ outcome, runId, question, actions }: { outcome: AnswerOutcome; runId: string; question?: string; actions?: OutcomeActions }) {
   const result = outcome.result;
   const single = result && result.rows.length === 1 && result.columns.length === 1 ? result.rows[0][0] : undefined;
   return (
@@ -189,6 +241,7 @@ export function StandardAnswerView({ outcome, runId, question }: { outcome: Answ
           <pre data-testid="standard-sql"><code>{outcome.evidence.generated_sql}</code></pre>
         </div>
       )}
+      {actions?.onCertifyPreview && actions.onCertify && <CertifyBox key={runId} onPreview={actions.onCertifyPreview} onCertify={actions.onCertify} />}
       <details className="gv-evidence-details">
         <summary>Evidence</summary>
         <dl className="gv-evidence" aria-label="Evidence">
@@ -204,7 +257,7 @@ export function StandardAnswerView({ outcome, runId, question }: { outcome: Answ
 }
 
 function AnswerView({ outcome, runId, actions, question, reading, dimensions, onFollowUp }: { outcome: AnswerOutcome; runId: string; actions: OutcomeActions; question?: string; reading?: string; dimensions?: string[]; onFollowUp?: (question: string) => void }) {
-  if (isStandard(outcome)) return <StandardAnswerView outcome={outcome} runId={runId} question={question} />;
+  if (isStandard(outcome)) return <StandardAnswerView outcome={outcome} runId={runId} question={question} actions={actions} />;
   const story = buildStory(outcome);
   const spec = story ? null : chartSpec(outcome); // the story carries its own picture; the plain chart is only the fallback
   const allVerified = outcome.explanation_status === 'grounded';

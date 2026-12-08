@@ -148,9 +148,11 @@ class _RecordedSql:
 
 class Env:
     def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None,
-                 standard: dict[str, Any] | None = None, certified_only: bool = False, standard_timeout: float | None = None) -> None:
+                 standard: dict[str, Any] | None = None, certified_only: bool = False, standard_timeout: float | None = None,
+                 single_person: bool = False) -> None:
         """`standard`: recorded standard-answer replies by question (or `{}` with `live`); None leaves standard answers off. `certified_only` is the
-        customer setting "Certified answers only". `standard_timeout` shortens the standard path's query time limit (seconds), for tests of runaway queries."""
+        customer setting "Certified answers only". `standard_timeout` shortens the standard path's query time limit (seconds), for tests of runaway queries.
+        `single_person`: the workspace has one person, who may then certify their own standard answers (S3)."""
         self.dataset, self.replies, self.prompts, self.current, self.n = dataset, replies or {}, {}, "", 0
         self.live = live  # a structured-output client for a live model; when set it answers every prompt instead of the recorded replies
         self.confirm = confirm  # None: S6 off. "careful": confirms a reading only when the question should be answered. "habitual": always says yes.
@@ -199,7 +201,9 @@ class Env:
         async def no_key() -> None:
             return None
 
-        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback, recipes=runtime.recipe_service()), no_key))
+        self.runtime = runtime
+        self.certify = runtime.certify_service(single_person_tenants=frozenset({TENANT}) if single_person else frozenset())
+        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback, recipes=runtime.recipe_service(), certify=self.certify), no_key))
         self.app, self.client, self.stack = app, TestClient(app), stack
         self.by_question = {_norm(c.question): self.replies[c.id] for c in dataset.cases if c.id in self.replies}  # for a live server, where no case id is known
 

@@ -277,3 +277,11 @@ tbody tr:hover { background: #f8faf7; }
 .gv-standard .gv-hero { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .gv-standard-sql { margin: 12px 0; }
 .gv-standard-sql pre { background: #f6f7f5; border: 1px solid #e2e5df; border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; margin: 6px 0 0; }
+.gv-certify { margin: 12px 0; padding: 10px 12px; border: 1px solid #e2e5df; border-radius: 6px; background: #fbfbf9; }
+.gv-certify label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; }
+.gv-certify input { padding: 6px 8px; border: 1px solid #cfd4cb; border-radius: 4px; font: inherit; }
+.gv-certify-checks { list-style: none; padding: 0; margin: 0 0 8px; }
+.gv-certify-checks li { margin: 4px 0; }
+.gv-certify-why { margin: 8px 0; color: #7a2b1d; }
+.gv-certify-why ul { margin: 4px 0 0 18px; padding: 0; }
+.gv-certified { margin: 12px 0; }

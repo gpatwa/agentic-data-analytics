@@ -216,6 +216,13 @@ class CertifiedContracts:
         """The certified documents, in a stable order (read-only; used to choose warm-up statements)."""
         return [self._documents[k] for k in sorted(self._documents)]
 
+    def add(self, document: SemanticRegistryDocument) -> None:
+        """A version certified while running (S3, certify from an answer). An existing version is never replaced."""
+        key = (document.contract.id, document.contract.version)
+        if document.lifecycle != "certified" or key in self._documents:
+            raise ValueError("only a new certified version can be added")
+        self._documents[key] = document
+
     def get_certified(self, contract_id: str, version: str) -> SemanticRegistryDocument:
         try:
             return self._documents[(contract_id, version)]
