@@ -7,7 +7,8 @@ the certified contract) and is the last guard before a driver sees SQL.
 
 from __future__ import annotations
 
-from typing import Iterable
+import re
+from typing import Callable, Iterable
 
 import sqlglot
 from sqlglot import exp
@@ -42,6 +43,9 @@ _FORBIDDEN = tuple(
     )
     if node is not None
 )
+_PLAIN_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_CATALOG_PREFIXES = ("duckdb_", "pg_", "sqlite_")
+_CATALOG_NAMES = frozenset({"information_schema", "main", "memory", "system", "temp"})
 DEFAULT_ALLOWED_FUNCTIONS = frozenset(
     {
         "abs",
@@ -108,19 +112,42 @@ def validate_read_only_sql(
         name = identifier.name
         return name if case_sensitive_quoted and getattr(identifier, "quoted", False) else name.lower()
 
-    cte_names = set()
     for cte in tree.find_all(exp.CTE):
         alias = cte.args.get("alias")
-        if alias is not None and alias.this is not None:
-            cte_names.add(fold(alias.this))
+        name = alias.this.name if alias is not None and alias.this is not None else ""
+        if not _PLAIN_NAME.match(name) or name.lower().startswith(_CATALOG_PREFIXES) or name.lower() in _CATALOG_NAMES:
+            # A CTE named like a file path or a system catalog would exempt that name from the table allowlist (N1, 2026-12-08 review).
+            raise QueryRejected("a WITH name must be a plain identifier")
     permitted_tables = set(allowed_tables) if case_sensitive_quoted else {name.lower() for name in allowed_tables}
     for table in tree.find_all(exp.Table):
         if isinstance(table.this, exp.Func):
             raise QueryRejected("table-valued functions are not allowed")
         parts = (table.args.get("catalog"), table.args.get("db"), table.this)
+        # Any other name (a file path, a catalog table) must be on the allowlist exactly; an allowlisted physical name may be unusual.
         qualified = ".".join(fold(part) for part in parts if part is not None and part.name)
-        if qualified in cte_names and not table.db:
+        if not table.db and qualified in _visible_ctes(table, fold):
             continue
         if qualified not in permitted_tables:
             raise QueryRejected(f"table is not allowed: {qualified}")
     return tree
+
+
+def _visible_ctes(table: exp.Table, fold: Callable[[exp.Expression], str]) -> set[str]:
+    """The WITH names a table reference can bind to: those declared on an enclosing query, and inside a WITH only the earlier ones (and
+    itself when RECURSIVE). DuckDB scopes WITH names per query block; collecting them from the whole query let a name declared in one
+    subquery exempt the same name read as a file path in another (N1)."""
+    names: set[str] = set()
+    child: exp.Expression = table
+    node = table.parent
+    while node is not None:
+        if isinstance(node, exp.With) and isinstance(child, exp.CTE):
+            ctes = list(node.expressions)
+            index = next(i for i, cte in enumerate(ctes) if cte is child)
+            visible = ctes[: index + 1] if node.args.get("recursive") else ctes[:index]
+            names.update(fold(cte.args["alias"].this) for cte in visible if cte.args.get("alias") is not None)
+        else:
+            with_ = node.args.get("with_") or node.args.get("with")
+            if isinstance(with_, exp.With) and with_ is not child:
+                names.update(fold(cte.args["alias"].this) for cte in with_.expressions if cte.args.get("alias") is not None)
+        child, node = node, node.parent
+    return names

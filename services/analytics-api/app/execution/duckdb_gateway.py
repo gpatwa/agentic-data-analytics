@@ -48,10 +48,17 @@ class DuckDBGateway:
         memory_limit: str = "512MB",
         threads: int = 2,
         hidden_columns: Iterable[str] = (),
+        isolated: bool | None = None,
     ) -> None:
-        """`hidden_columns`: column names (any case) that do not exist for a query at all. The registered views are built without them, so no
-        spelling of a query (a whole-row struct, a positional reference, a column alias list, `USING`, `NATURAL`) can reach their values."""
+        """`hidden_columns`: column names (any case) that do not exist for a query at all, so no spelling of a query (a whole-row struct, a
+        positional reference, a column alias list, `USING`, `NATURAL`) can reach their values.
+
+        `isolated` (the default when columns are hidden): each connection copies the permitted columns of each file into in-memory tables
+        and then allows no file path at all, so the engine itself refuses a query that names a registered file directly. Without it the
+        registered names are views over the files and the files stay readable to the engine; the 2026-12-08 review (N1) read a hidden
+        column that way past a validator gap. Copying costs about 0.1 s per million rows per connection."""
         self.hidden_columns = frozenset(name.lower() for name in hidden_columns)
+        self.isolated = bool(self.hidden_columns) if isolated is None else bool(isolated)
         root = Path(allowed_root).resolve()
         resolved: dict[str, Path] = {}
         for table, raw in sources.items():
@@ -169,8 +176,10 @@ class DuckDBGateway:
                     hidden = [name for name in names if name.lower() in self.hidden_columns]
                     if hidden:
                         projection = "* EXCLUDE (" + ", ".join('"' + name.replace('"', '""') + '"' for name in hidden) + ")"
-                connection.execute(f"CREATE VIEW \"{table}\" AS SELECT {projection} FROM {source}")
-            allowed = ", ".join("'" + str(path).replace("'", "''") + "'" for path in self._sources.values())
+                kind = "TABLE" if self.isolated else "VIEW"
+                connection.execute(f"CREATE {kind} \"{table}\" AS SELECT {projection} FROM {source}")
+            readable = () if self.isolated else self._sources.values()
+            allowed = ", ".join("'" + str(path).replace("'", "''") + "'" for path in readable)
             connection.execute(f"SET allowed_paths=[{allowed}]")
             connection.execute("SET enable_external_access=false")
             # Naive timestamp columns are read as UTC; without this a time range near a boundary depends on the host's zone.

@@ -362,6 +362,8 @@ def test_the_live_model_needs_settings_and_never_prints_a_value(monkeypatch, cap
     for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "ANALYTICS_LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(live_model, "ENV_FILE", tmp_path / "no.env")  # a developer's own .env must not change what this test sees
+    monkeypatch.delenv("ANALYTICS_LLM_PROVIDER", raising=False)
+    monkeypatch.setattr(live_model, "claude_executable", lambda: None)  # nor whether this computer has the claude program
     with pytest.raises(live_model.LiveModelNotConfigured, match="ANALYTICS_LLM_API_KEY"):
         live_model.build_client(Settings(_env_file=None))
     with pytest.raises(live_model.LiveModelNotConfigured, match="AZURE_OPENAI_API_KEY"):
@@ -376,6 +378,8 @@ def test_the_provider_is_described_without_a_key(monkeypatch):
 
     from app.config import Settings
 
+    monkeypatch.delenv("ANALYTICS_LLM_PROVIDER", raising=False)
+    monkeypatch.setattr(live_model, "claude_executable", lambda: None)
     az = Settings(_env_file=None, AZURE_OPENAI_ENDPOINT="https://example.invalid", AZURE_OPENAI_API_KEY="sk-secret-value", AZURE_OPENAI_DEPLOYMENT="dep-1")
     assert live_model.describe(az) == "Azure OpenAI, deployment dep-1" and "secret" not in live_model.describe(az)
     oa = Settings(_env_file=None, ANALYTICS_LLM_API_KEY="sk-secret-value", ANALYTICS_LLM_MODEL="m-1")

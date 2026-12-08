@@ -524,7 +524,13 @@ milestones:
       approved_by: null
       approved_at: null
       scope: "Decision 5 of the two-answer-paths design. The owner asked for the security review to be completed; the implementing agent carried it out (docs/security/STANDARD-ANSWERS-security-review.md, 10 findings, F1 and F2 high before customer data). The review is NOT a decision: the owner must accept the findings and plan, or ask for changes. Until then standard answers stay off in every deployment."
-      record: "The owner wrote \"complete security review\" on 2026-12-07; the review was written the same day and awaits the owner's decision."
+      record: "The owner wrote \"complete security review\" on 2026-12-07; the review was written the same day and awaits the owner's decision. On 2026-12-08 the owner wrote \"create a security agent to review it\"; an independent review agent found N1 (critical: a hidden column read in full through a WITH-scope gap and a direct file read) and N2 to N6, recorded in the same document. Still NOT a decision."
+    standard_answers_n1_fix_and_cli_model:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-08
+      scope: "Build only: fix N1 (WITH names checked per query block, file-path and catalog names refused, model-written SQL only on an isolated gateway that copies the permitted columns into memory and lets the engine read no file), and add the Claude Code CLI provider for the owner's own evaluation runs, the default when the claude program is installed, with the Anthropic API kept for real customers, CI and large runs. Context from the owner: there is no real customer; the pilot uses public and simulated data for prospects, and a real customer would use the API. Does NOT approve decision 5, enabling standard answers in any deployment, using the subscription for the product or for anyone but the owner, or a commit, push or merge."
+      record: "The owner wrote \"Yes, both\" on 2026-12-08 to \"fix N1 and then build the Claude Code provider\"."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user

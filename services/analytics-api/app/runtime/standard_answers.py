@@ -196,6 +196,10 @@ class StandardAnswerService:
             # Fail closed: the name check below is a courtesy, the gateway must not have the restricted columns at all (S2 found DuckDB
             # spellings that name no column: a whole-row struct, `#8`, a column alias list, `USING`). A wiring that forgets this runs nothing.
             return StandardRecord("failed", "restricted columns are not hidden at the gateway", **versions)
+        if not getattr(data.gateway, "isolated", False):
+            # Fail closed: model-written SQL runs only where the engine can read no file directly (N1, 2026-12-08 review), not over views of the
+            # files, where one validator gap read a hidden column straight from the file.
+            return StandardRecord("failed", "the gateway is not isolated from the data files", **versions)
         try:
             reply = self.client_for(state.request_id).complete_json(prompt=build_prompt(question, data), schema=REPLY_SCHEMA, max_tokens=1_200)
         except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer
