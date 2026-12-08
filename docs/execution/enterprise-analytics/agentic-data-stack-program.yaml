@@ -507,6 +507,24 @@ milestones:
       approved_at: 2026-12-07
       scope: "The owner approves BUILDING stage S3 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: the worth-certifying list and \"Verify and certify\" from a standard answer (the per-answer checks, the draft from the answer, the compiler reproducing the verified rows, the certifier role), on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: certifying any real definition (each certification is a certifier's own act), a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers or certifying on in build_pilot_runtime or any deployment, S4, or any Databricks or Snowflake step."
       record: "After being told what S3 would build, the owner wrote \"Yes, build S3\" on 2026-12-07."
+    standard_answers_s4_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S4 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: the ADR amending ADR-ADS-001 for the standard path only, the CLAUDE.md description of both paths, and landing and messaging changes. It does NOT approve enabling standard answers in any deployment, deciding the security review (decision 5), a release threshold (decision 10), or any Databricks or Snowflake step. Landing source changes publish only when merged and deployed."
+      record: "The owner wrote \"commit S3 and build S4\" on 2026-12-07."
+    standard_answers_live_run_request:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "A live-model run of the S2 question set (3 repeats) and 15 hostile questions on a canary copy of Online Retail II, through the evaluation harness's configured provider (Anthropic, claude-sonnet-5-5, key in the git-ignored .env, never printed). Prompts carry the vocabulary, column names and questions; no row of data. OUTCOME: not run; the provider answered 'credit balance is too low' to the first call, so nothing was scored. It does NOT approve using any other provider or account (for example the pilot Azure OpenAI account) without the owner naming it."
+      record: "The owner wrote \"use live model\" on 2026-12-07, answering the open item on a live accuracy figure."
+    standard_answers_security_review_requested:
+      status: requested
+      approved_by: null
+      approved_at: null
+      scope: "Decision 5 of the two-answer-paths design. The owner asked for the security review to be completed; the implementing agent carried it out (docs/security/STANDARD-ANSWERS-security-review.md, 10 findings, F1 and F2 high before customer data). The review is NOT a decision: the owner must accept the findings and plan, or ask for changes. Until then standard answers stay off in every deployment."
+      record: "The owner wrote \"complete security review\" on 2026-12-07; the review was written the same day and awaits the owner's decision."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user

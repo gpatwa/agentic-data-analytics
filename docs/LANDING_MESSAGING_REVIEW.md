@@ -115,3 +115,15 @@ Changes, each limited to evidence and each non-shipped item labelled with a stat
 Not claimed, and why: Snowflake or Databricks "support" (only our own sandboxes), any accuracy percentage on real data, "minutes to value", certifications, customers, MCP or agent integrations (not mounted), that synonyms or the coverage check are live, and anything about competitors.
 
 **Open items for the owner:** (1) the FAQ "Does Compass build the ontology automatically?" and the older sentence that Compass "can read dbt and OpenMetadata metadata" in pilot predate this update; the 2026-11-13 note above records those paths as implemented locally on fakes, so confirm that wording is still true. (2) The FAQ points to a "current security and evidence summary" on request: make sure one exists before publishing, because the new sections invite the question. (3) Publishing is a separate manual deploy (`deploy-landing-azure.yml`); merging this change does not publish it.
+
+## Update 2026-12-07: two answer paths (S4 of `docs/design/TWO_ANSWER_PATHS_STRATEGY.md`, ADR-ADS-010)
+
+The owner's direction is "answers from day one, certified answers when they matter". The landing page does not say that yet, because the
+standard path is off in every deployment until the security review's findings are fixed and decision 5 is decided. Changes:
+- **FAQ "How is Compass different..."**: "Compass never runs model-written SQL" becomes "Compass as available today never runs
+  model-written SQL" (true now; does not become false the day standard answers ship).
+- **Roadmap**: "Standard answers, labelled, with a path to certified", badges `In internal validation` and `Not available to customers`.
+
+Left unchanged on purpose: the subhead and the trust strip's "No model-written SQL" (true of the product as available). When standard
+answers ship, both must change in the same release, to: "Answers from day one, labelled. Certified answers when they matter: the model
+never writes SQL for a certified answer." Not claimed: any accuracy figure for standard answers (no live-model measurement yet).

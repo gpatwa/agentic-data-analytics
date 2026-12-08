@@ -30,7 +30,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'How is Compass different from a chat-with-your-data tool?',
-    a: 'Those tools let a model write SQL and hope. Compass never runs model-written SQL. The model only extracts intent; a deterministic compiler builds the query from certified definitions. If the question is ambiguous, unsupported, or not permitted, Compass asks or refuses instead of guessing.',
+    a: 'Those tools let a model write SQL and hope. Compass as available today never runs model-written SQL. The model only extracts intent; a deterministic compiler builds the query from certified definitions. If the question is ambiguous, unsupported, or not permitted, Compass asks or refuses instead of guessing.',
   },
   {
     q: 'What stops a wrong or unsafe answer?',
@@ -924,6 +924,11 @@ function RoadmapSection() {
       name: 'Certified business words and a stricter question check',
       states: ['validation', 'unavailable'],
       body: 'Built and measured offline. The stricter check is switched off and not enforced anywhere.',
+    },
+    {
+      name: 'Standard answers, labelled, with a path to certified',
+      states: ['validation', 'unavailable'],
+      body: 'For questions your definitions do not cover yet, a model-written query answers, labelled "not certified" on the number, with the query shown. A certifier can turn a good one into a certified definition after checks. Built and tested on local data only; off in every deployment until its security findings are fixed.',
     },
     {
       name: 'More warehouses',

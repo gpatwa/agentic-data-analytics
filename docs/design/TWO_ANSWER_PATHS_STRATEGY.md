@@ -1,7 +1,7 @@
 # Proposal: two answer paths, chosen per customer, standard by default
 
 Status: **design approved by the owner on 2026-12-05, all ten decisions at their recommended answers ("Yes, approve all";
-`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 built on 2026-12-07 after "Yes, build S3"; S4 not built.**
+`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 built on 2026-12-07 after "Yes, build S3"; S4 written on 2026-12-07 after "build S4" (ADR-ADS-010, `CLAUDE.md`, landing). Security review carried out, not decided; live-model run blocked (provider credit).**
 Each stage needs its own go-ahead.
 
 S1 as built: `app/runtime/standard_answers.py`, hooked into `GovernedAnalyzeService._respond`; `certified: false` and `evidence.reading` on the
@@ -32,6 +32,12 @@ certifier approves the exact draft they previewed (a fingerprint); the previous 
 recorded replies: 19 of 28 standard answers can be certified with every check passing; 9 are refused (7 rounded, 1 hour of day, 1
 absolute value of a sum). Not done: the deployed wiring still has no standard answers and so no certifying; certified-from-answer
 versions are files in the registry folder, not reviewed in Git; no live model.
+
+S4 as written: ADR-ADS-010 (amends ADR-ADS-001 for the standard path only), the two-path line in `CLAUDE.md`, and landing changes
+recorded in `docs/LANDING_MESSAGING_REVIEW.md` (the FAQ narrowed to "as available today"; a roadmap item in validation). The security
+review the owner asked for is `docs/security/STANDARD-ANSWERS-security-review.md`: 10 findings, two high before customer data (no
+minimum group size, no purpose or group entitlements on the standard path); decision 5 waits for the owner. The live run the owner asked
+for could not run: the evaluation account answered "credit balance is too low"; the runner is `reference_stack/e2e_standard_live.py`.
 
 ## Why
 
