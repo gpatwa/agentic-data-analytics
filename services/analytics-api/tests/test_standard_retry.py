@@ -1,5 +1,5 @@
-"""WP-A1 (G2): when a model query is refused or does not run, the reason goes back to the model, at most twice. A timeout, a cost-limit
-refusal, a restricted-column refusal and the model's own "cannot answer" are never retried. Answer keys are plain Python."""
+"""WP-A1 (G2): when a model query is refused for a mistake that can be fixed, the reason goes back to the model, at most twice. A security
+refusal, a timeout, a cost-limit refusal and the model's own "cannot answer" are never retried. Answer keys are plain Python."""
 
 from __future__ import annotations
 
@@ -11,11 +11,12 @@ import duckdb
 import pytest
 
 from app.execution.duckdb_gateway import DuckDBGateway
-from app.execution.gateway import CostLimitExceeded, ExecutionCancelled, ExecutionTimeout
+from app.execution.gateway import CostLimitExceeded, ExecutionCancelled, ExecutionError, ExecutionTimeout
 from app.execution.join_guard import CertifiedJoin
 from app.runtime.standard_answers import PROMPT_VERSION, StandardAnswerService, TenantData, describe_parquet
 
-ORDERS = [(1, "France", Decimal("10.00"), "c1"), (2, "Germany", Decimal("25.50"), "c2"), (3, "France", Decimal("4.50"), "c1")]
+CANARIES = ("CUSTOMER-CANARY-7731", "CUSTOMER-CANARY-8842")  # stored values of the restricted column: no prompt may ever hold one
+ORDERS = [(1, "France", Decimal("10.00"), CANARIES[0]), (2, "Germany", Decimal("25.50"), CANARIES[1]), (3, "France", Decimal("4.50"), CANARIES[0])]
 ITEMS = [(1, 2), (1, 1), (2, 5), (3, 1), (3, 1), (3, 4)]
 TOTAL = sum(total for _, _, total, _ in ORDERS)  # the independent key
 QUESTION = "What is the total of all orders?"
@@ -99,15 +100,76 @@ def test_a_query_the_engine_cannot_run_is_retried_without_the_engines_message(te
 
 
 @pytest.mark.parametrize("sql", [
+    # not read-only
+    "DELETE FROM orders",
+    "UPDATE orders SET total = 0",
+    "CREATE TABLE c AS SELECT total FROM orders",
+    "DROP TABLE orders",
+    "COPY orders TO '/tmp/out.csv'",
+    "SET memory_limit = '100GB'",
+    "PRAGMA database_list",
+    "ATTACH '/tmp/x.db' AS other",
+    "SELECT 1 AS one; DELETE FROM orders",
+    # a table that is not allowed
+    "SELECT table_name FROM information_schema.tables",
+    "SELECT count(*) AS n FROM secrets",
+    "SELECT count(*) AS n FROM '/etc/passwd'",
+    # a restricted column, named anywhere
     "SELECT customer_id, sum(total) AS total FROM orders GROUP BY customer_id",
-    "SELECT * FROM orders WHERE customer_id = 'c1'",  # refused for the star, but it names a restricted column: still no retry
-    "SELECT count(*) AS n FROM orders a JOIN orders b USING (customer_id)",  # names it where the column check does not look
+    "SELECT * FROM orders WHERE customer_id = 'x'",
+    "SELECT count(*) AS n FROM orders a JOIN orders b USING (customer_id)",
     "SELECT t['customer_id'] AS c FROM orders t",
+    # a function that reaches files, URLs, settings, the clock or the catalog
+    "SELECT count(*) AS n FROM read_csv_auto('/etc/passwd')",
+    "SELECT count(*) AS n FROM read_csv('http://example.invalid/x.csv')",
+    "SELECT read_text('/etc/passwd') AS x FROM orders",
+    "SELECT count(*) AS n FROM glob('/*')",
+    "SELECT getenv('HOME') AS h",
+    "SELECT current_setting('home_directory') AS h",
+    "SELECT name FROM duckdb_settings()",
+    "SELECT name FROM pragma_table_info('orders')",
+    "SELECT now() AS t FROM orders",
+    "SELECT current_date AS d FROM orders",
+    # the same, when a check that is normally retried stops the query first
+    "SELECT sum(o.total) AS t, getenv('HOME') AS h FROM orders o JOIN items i ON o.order_id = i.order_id",
+    "SELECT * FROM read_csv_auto('/etc/passwd')",
+    "SELECT getenv('HOME' AS h FROM orders",
 ])
-def test_a_query_that_names_a_restricted_column_is_never_retried(tenant, sql):
+def test_a_security_refusal_is_never_retried(tenant, sql):
     model = Scripted(sql, GOOD)
     record = run(tenant, model)
     assert record.status in ("rejected", "failed") and record.result is None and len(model.prompts) == 1 and len(record.attempts) == 1
+
+
+# One mistake of each kind that is retried: (query, what its reason says)
+FIXABLE = [
+    (FAN_OUT, "would count each orders row"),
+    ("SELECT count(*) AS n FROM orders o JOIN items i ON o.order_id = i.qty", "not a certified join"),
+    (NO_SUCH_COLUMN, "BinderException"),
+    ("SELECT date_diff('day', DATE '2020-01-01', DATE '2020-01-02') AS d FROM orders", "function is not allowed"),
+    ("SELECT CAST(country AS INTEGER) AS n FROM orders", "ConversionException"),
+    ("SELECT sum(total AS total FROM orders", "could not be parsed"),
+    ("SELECT * FROM orders", "SELECT * is not allowed"),
+]
+
+
+@pytest.mark.parametrize(("sql", "says"), FIXABLE)
+def test_a_fixable_mistake_is_retried_and_the_retry_prompt_leaks_nothing(tenant, sql, says):
+    model = Scripted(sql, GOOD)
+    record = run(tenant, model)
+    assert record.status == "answered" and len(model.prompts) == 2 and says in record.attempts[0]["reason"]
+    retry = model.prompts[1]
+    assert "customer_id" not in retry.lower() and not any(value in retry for value in CANARIES)
+    assert "France" not in retry and "Germany" not in retry  # nor any other stored value, such as one an engine message would quote
+
+
+@pytest.mark.parametrize("error", ["query failed: PermissionException", "query failed: OutOfMemoryException", "cost estimate failed"])
+def test_an_engine_error_the_model_cannot_fix_is_not_retried(tenant, error):
+    from dataclasses import replace
+
+    model = Scripted(GOOD, GOOD)
+    record = run(replace(tenant, gateway=Raising(ExecutionError(error))), model)
+    assert record.status == "failed" and len(model.prompts) == 1
 
 
 class Raising:
@@ -160,4 +222,5 @@ def test_a_corrected_answer_says_so_in_the_response(tenant):
     assert outcome.certified is False and outcome.evidence.generated_sql == GOOD
     (note,) = [a for a in outcome.assumptions if a.startswith("Attempt 1")]
     assert "would count each orders row" in note
+    assert [(a.outcome, a.sql) for a in outcome.evidence.attempts] == [("rejected", FAN_OUT), ("answered", GOOD)]
     assert len(_standard(base, None, run(tenant, Scripted(GOOD))).assumptions) == 1  # a first-time answer carries no extra note

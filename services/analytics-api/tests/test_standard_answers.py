@@ -86,7 +86,7 @@ def test_a_certified_answer_always_wins(data, tmp_path):
     env = make_env(data, tmp_path)
     out = ask(env, CERTIFIED_Q)["outcome"]
     assert out["outcome"] == "answer" and out["certified"] is True and out["evidence"]["semantic_contract_version"] == "2026-11-28"
-    assert out["evidence"].get("generated_sql") is None
+    assert out["evidence"].get("generated_sql") is None and out["evidence"]["attempts"] == []
 
 
 def test_certified_answers_only_keeps_the_refusal(data, tmp_path):

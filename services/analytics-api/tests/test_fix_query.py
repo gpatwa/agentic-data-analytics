@@ -9,7 +9,14 @@ import pytest
 from reference_stack import e2e_duckdb as e
 from reference_stack.e2e_duckdb import PURPOSE, URL
 from tests.test_standard_answers import data, make_env  # noqa: F401 - `data` is a fixture
-from tests.test_standard_retry import FAN_OUT, GOOD, TOTAL, Scripted, tenant  # noqa: F401 - `tenant` is a fixture
+from tests.test_standard_retry import (  # noqa: F401 - `tenant` is a fixture
+    CANARIES,
+    FAN_OUT,
+    GOOD,
+    TOTAL,
+    Scripted,
+    tenant,
+)
 
 from app.agent_tools import AgentToolSurface
 from app.agent_tools import catalogue as catalogue_module
@@ -82,12 +89,19 @@ def test_a_broken_select_is_sent_for_correction(env):
     assert body["status"] == "answered" and body["corrected"] is True
 
 
+@pytest.mark.parametrize("sql", ["SELECT count(*) AS n FROM secrets", "SELECT count(*) AS n FROM read_csv_auto('/etc/passwd')", "SELECT getenv('HOME') AS h"])
+def test_any_other_security_refusal_is_not_sent_to_the_model_either(env, sql):
+    env.model.replies = [GOOD]
+    body = fix(env, sql).json()
+    assert body["status"] == "rejected" and body["result"] is None and env.model.prompts == [] and len(body["attempts"]) == 1
+
+
 @pytest.mark.parametrize("sql", ["SELECT customer_id FROM orders", "SELECT t['customer_id'] AS c FROM orders t"])
 def test_a_restricted_column_is_refused_and_never_sent_to_the_model(env, sql):
     env.model.replies = [GOOD]
     body = fix(env, sql).json()
     assert body["status"] in ("rejected", "failed") and body["result"] is None and env.model.prompts == []
-    assert "c1" not in str(body)  # a stored customer id
+    assert not any(value in str(body) for value in CANARIES)  # a stored customer id
 
 
 def test_a_certified_only_tenant_is_refused(data, tmp_path):  # noqa: F811

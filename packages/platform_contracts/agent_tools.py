@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from packages.platform_contracts.analytics_v2 import AnalyticsResultTable
+from packages.platform_contracts.analytics_v2 import AnalyticsQueryAttempt, AnalyticsResultTable
 from packages.platform_contracts.analytics_v2_api import AnalyzeRunResponse
 
 TOOL_CATALOG_VERSION = "agent-tools-v2"
@@ -76,12 +76,6 @@ class FixQueryArgs(_Strict):
     sql: str = Field(min_length=1, max_length=10_000)
 
 
-class FixQueryAttempt(_Strict):
-    sql: str | None = None
-    outcome: Literal["answered", "rejected", "failed", "cannot_answer"]
-    reason: str = ""
-
-
 class FixQueryResult(BaseModel):
     """A person's query, or the model's correction of it, and what happened. Never certified."""
 
@@ -95,7 +89,7 @@ class FixQueryResult(BaseModel):
     reading: str | None = None
     reason: str = ""
     result: AnalyticsResultTable | None = None
-    attempts: list[FixQueryAttempt] = Field(default_factory=list, max_length=3)
+    attempts: list[AnalyticsQueryAttempt] = Field(default_factory=list, max_length=3)
     model_version: str | None = None
     prompt_version: str
 

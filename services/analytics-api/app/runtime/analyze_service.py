@@ -29,7 +29,7 @@ from app.runtime.graph_runner import AgentGraphRunner, GraphRunError
 from app.runtime.run_start import SnapshotSelectionError
 from app.security.identity import caller_kind
 from packages.platform_contracts.agent_runtime import AgentRunState
-from packages.platform_contracts.agent_tools import FixQueryAttempt, FixQueryResult
+from packages.platform_contracts.agent_tools import FixQueryResult
 from packages.platform_contracts.analytics_planning import AnalyticsClarificationState
 from packages.platform_contracts.analytics_v2 import (
     AnalyticsAnswerOutcome,
@@ -204,7 +204,7 @@ class GovernedAnalyzeService:
             reading=record.reading,
             reason=record.reason,
             result=table,
-            attempts=[FixQueryAttempt(**a) for a in record.attempts],
+            attempts=list(record.attempts),
             model_version=record.model_version,
             prompt_version=record.prompt_version,
         )
@@ -624,7 +624,7 @@ def _standard(base: dict[str, Any], refusal: AnalyticsRefuseOutcome, record: Any
         explanation_status="evidence_only",
         result=AnalyticsResultTable(columns=list(result.columns), rows=rows, row_count=len(rows)),
         visualization=AnalyticsVisualization(kind="stat" if single else "table", row_limit=max(1, len(rows))),
-        evidence={"generated_sql": record.sql, "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
+        evidence={"generated_sql": record.sql, "attempts": list(record.attempts), "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
     )
 
 
