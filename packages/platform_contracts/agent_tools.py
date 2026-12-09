@@ -3,7 +3,9 @@
 Every tool maps to one existing `GovernedAnalyzeService` operation (or, for `evidence`, one sealed-envelope read), so a
 tool call passes through the same authorization, idempotency, and audit boundaries as a REST call. Arguments are strict
 (unknown fields are rejected, sizes are bounded); results carry stable codes and never SQL, physical names, policy
-values, or free-text reasons. Changing any schema changes `catalog_digest()`, which a test pins.
+values, or free-text reasons. The one exception is `analytics.fix_query` (v2): its whole purpose is to return a query, its rows
+and why a query was refused, and it works only where standard answers are on. Changing any schema changes `catalog_digest()`, which a
+test pins.
 """
 
 from __future__ import annotations
@@ -15,14 +17,20 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from packages.platform_contracts.analytics_v2 import AnalyticsResultTable
 from packages.platform_contracts.analytics_v2_api import AnalyzeRunResponse
 
-TOOL_CATALOG_VERSION = "agent-tools-v1"
+TOOL_CATALOG_VERSION = "agent-tools-v2"
 _HEX64 = r"^[0-9a-f]{64}$"
 _RUN_ID = r"^[A-Za-z0-9._:-]{1,128}$"
 _KEY = r"^[A-Za-z0-9._:-]{8,128}$"
 ToolName = Literal[
-    "analytics.analyze", "analytics.status", "analytics.clarify", "analytics.review", "analytics.evidence"
+    "analytics.analyze",
+    "analytics.status",
+    "analytics.clarify",
+    "analytics.review",
+    "analytics.evidence",
+    "analytics.fix_query",
 ]
 Effect = Literal["read", "write", "decision"]
 
@@ -62,6 +70,36 @@ class EvidenceArgs(_Strict):
     run_id: str = Field(pattern=_RUN_ID)
 
 
+class FixQueryArgs(_Strict):
+    purpose: str = Field(min_length=1, max_length=255)
+    question: str = Field(min_length=3, max_length=2_000)  # what the query is meant to answer
+    sql: str = Field(min_length=1, max_length=10_000)
+
+
+class FixQueryAttempt(_Strict):
+    sql: str | None = None
+    outcome: Literal["answered", "rejected", "failed", "cannot_answer"]
+    reason: str = ""
+
+
+class FixQueryResult(BaseModel):
+    """A person's query, or the model's correction of it, and what happened. Never certified."""
+
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())
+
+    status: Literal["answered", "rejected", "failed", "cannot_answer"]
+    certified: Literal[False] = False
+    label: Literal["your query, not certified", "corrected query, not certified"]
+    corrected: bool  # True when the SQL below was written by the model
+    sql: str | None = None
+    reading: str | None = None
+    reason: str = ""
+    result: AnalyticsResultTable | None = None
+    attempts: list[FixQueryAttempt] = Field(default_factory=list, max_length=3)
+    model_version: str | None = None
+    prompt_version: str
+
+
 class ToolSpec(_Strict):
     name: ToolName
     title: str
@@ -77,6 +115,7 @@ ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
     "analytics.clarify": ClarifyArgs,
     "analytics.review": ReviewArgs,
     "analytics.evidence": EvidenceArgs,
+    "analytics.fix_query": FixQueryArgs,
 }
 
 TOOLS: tuple[ToolSpec, ...] = (
@@ -133,6 +172,18 @@ TOOLS: tuple[ToolSpec, ...] = (
         requires_idempotency_key=False,
         human_only=False,
     ),
+    ToolSpec(
+        name="analytics.fix_query",
+        title="Fix a SQL query",
+        description=(
+            "Run your own read-only SQL through the standard path's checks; if it is refused or fails, a model corrects "
+            "it. Returns the query, its result and every attempt, **not certified**. Writes are refused. Available only "
+            "where standard answers are on."
+        ),
+        effect="write",
+        requires_idempotency_key=False,
+        human_only=False,
+    ),
 )
 
 
@@ -177,11 +228,12 @@ class EvidenceSummary(_Strict):
 
 
 class ToolResult(_Strict):
-    catalog_version: Literal["agent-tools-v1"] = TOOL_CATALOG_VERSION
+    catalog_version: Literal["agent-tools-v2"] = TOOL_CATALOG_VERSION
     tool: str
     ok: bool
     run: AnalyzeRunResponse | None = None
     evidence: EvidenceSummary | None = None
+    fix: FixQueryResult | None = None
     error: ToolError | None = None
 
 

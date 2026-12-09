@@ -29,6 +29,7 @@ from app.runtime.graph_runner import AgentGraphRunner, GraphRunError
 from app.runtime.run_start import SnapshotSelectionError
 from app.security.identity import caller_kind
 from packages.platform_contracts.agent_runtime import AgentRunState
+from packages.platform_contracts.agent_tools import FixQueryAttempt, FixQueryResult
 from packages.platform_contracts.analytics_planning import AnalyticsClarificationState
 from packages.platform_contracts.analytics_v2 import (
     AnalyticsAnswerOutcome,
@@ -183,6 +184,30 @@ class GovernedAnalyzeService:
         if not _is_requester(identity, state) and REVIEWER_GROUP not in identity.groups:
             raise ServiceError(403, "not_run_requester")  # F-05: a colleague cannot read another person's run
         return self._respond(identity, state)
+
+    def fix_query(self, identity: AnalyticsIdentity, *, purpose: str, question: str, sql: str) -> FixQueryResult:
+        """A person's own query through the standard path, corrected by the model if needed (WP-A3). Off wherever standard answers are off."""
+        self._authorize(identity, purpose)
+        record = self.standard.fix_query(identity.tenant_id, question, sql) if self.standard is not None else None
+        if record is None:
+            raise ServiceError(403, "standard_answers_off")
+        corrected = len(record.attempts) > 1
+        table = None
+        if record.status == "answered" and record.result is not None:
+            rows = [[_canonical(v) for v in row[:50]] for row in record.result.rows[:1_000]]
+            table = AnalyticsResultTable(columns=list(record.result.columns[:50]), rows=rows, row_count=len(rows))
+        return FixQueryResult(
+            status=record.status,
+            label="corrected query, not certified" if corrected else "your query, not certified",
+            corrected=corrected,
+            sql=record.sql,
+            reading=record.reading,
+            reason=record.reason,
+            result=table,
+            attempts=[FixQueryAttempt(**a) for a in record.attempts],
+            model_version=record.model_version,
+            prompt_version=record.prompt_version,
+        )
 
     def clarify(
         self, identity: AnalyticsIdentity, *, purpose: str, run_id: str, ambiguity_code: str, selected_id: str, _standard: bool = True

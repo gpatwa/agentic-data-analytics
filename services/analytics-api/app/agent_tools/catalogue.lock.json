@@ -1,11 +1,12 @@
 {
-  "catalog_version": "agent-tools-v1",
-  "schema_digest": "2c73bd0c6a3d0b70236b598d57594eed9719b113cd35a03fdd39b9ad3ab63095",
+  "catalog_version": "agent-tools-v2",
+  "schema_digest": "00042435cfbcc85ff71a5051e4eec4611e2d12ca6bb682ab3d78c89ebf3be04b",
   "tools": [
     "analytics.analyze",
     "analytics.status",
     "analytics.clarify",
     "analytics.review",
-    "analytics.evidence"
+    "analytics.evidence",
+    "analytics.fix_query"
   ]
 }

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.runtime.analyze_service import GovernedAnalyzeService, ServiceError
 from app.runtime.feedback_service import FeedbackService
@@ -28,6 +28,14 @@ from packages.platform_contracts.security import AnalyticsIdentity
 class RecipeRequest(BaseModel):
     purpose: str = Field(min_length=1, max_length=255)
     run_id: str = Field(min_length=1, max_length=255)  # the answered question the comparison starts from
+
+
+class FixQueryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: str = Field(min_length=1, max_length=255)
+    question: str = Field(min_length=3, max_length=2_000)  # what the query is meant to answer
+    sql: str = Field(min_length=1, max_length=10_000)
 
 
 class CertifyNames(BaseModel):
@@ -138,6 +146,14 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         if body.metric_id is None or body.display_name is None:
             return None
         return Names(metric_id=body.metric_id, display_name=body.display_name, description=body.description, unit=body.unit, synonyms=tuple(body.synonyms))
+
+    @router.post("/standard-answers/fix-query")
+    def fix_query(body: FixQueryRequest, who: AnalyticsIdentity = Depends(identity)):
+        """Run the caller's own read-only SQL, or a model's correction of it. Not certified; 403 where standard answers are off."""
+        try:
+            return runtime.service.fix_query(who, purpose=body.purpose, question=body.question, sql=body.sql)
+        except ServiceError as exc:
+            raise HTTPException(exc.status, exc.code) from exc
 
     @router.get("/standard-answers/worth-certifying")
     def worth_certifying(who: AnalyticsIdentity = Depends(identity)):

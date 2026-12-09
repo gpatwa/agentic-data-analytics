@@ -26,6 +26,11 @@ timeout, a cancel, a cost-limit refusal, any query that names a restricted colum
 runs through every check again, every attempt is recorded (`StandardRecord.attempts`), and nothing from a refused one is shown except
 the reason.
 
+"Fix my query" (WP-A3, `fix_query`): a person's own SQL goes through the same checks and gateway. If it runs, they get its result; if it
+is refused or fails in a way that can be fixed, the model corrects it as above (their query counts as the first attempt). Anything that is
+not one read-only query is refused without being sent to the model, as is a query naming a restricted column. It is off wherever standard
+answers are off, its result is labelled not certified, and it is not kept, so it cannot be certified.
+
 Not built: durable storage of standard answers (they are kept in this process, like the rows of certified answers). The accuracy
 evals are S2 (`reference_stack/e2e_standard_eval.py`); "Verify and certify" is S3 (`app/runtime/certify_answer.py`), which reads the
 records kept here and needs a certifier who is not the asker. A deployment does not get this path unless it wires a writer: `build_pilot_runtime` does
@@ -40,6 +45,7 @@ import re
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Protocol
+from uuid import uuid4
 
 import sqlglot
 from sqlglot import exp
@@ -56,12 +62,16 @@ from app.execution.gateway import (
     QueryRejected,
 )
 from app.execution.join_guard import CertifiedJoin, check_joins
+from app.execution.validation import _FORBIDDEN, _ROOTS
 from app.runtime.value_grounding import check_values
 
 PROMPT_VERSION = "standard-sql-v5"  # v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
 MAX_ATTEMPTS = 3  # the first query and two corrections
 _NEVER_RETRIED = (ExecutionTimeout, ExecutionCancelled, CostLimitExceeded, DialectMismatch)
+_NOT_A_QUERY = "the safety check rejected the query: only one read-only query can be fixed"
+_QUOTED_OR_COMMENT = re.compile(r"'(?:[^']|'')*'|\"[^\"]*\"|--[^\n]*|/\*.*?\*/", re.DOTALL)
+_WRITE_WORDS = re.compile(r"\b(insert|update|delete|merge|create|drop|alter|truncate|copy|attach|detach|pragma|set|install|load|export|import|call|grant)\b", re.IGNORECASE)
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
 _COVERAGE_CODES = frozenset({"intent_coverage_mismatch", "intent_echo_mismatch", "unsupported_request"})
@@ -189,6 +199,17 @@ def check_columns(sql: str, restricted: frozenset[str]) -> None:
             raise QueryRejected(f"column is restricted: {column.name.lower()}")
 
 
+def _one_read_query(sql: str) -> bool:
+    """True when the text is one SELECT and nothing that writes. A text that does not parse (what "fix my query" is for) counts only if
+    it starts like a query and holds no second statement and no writing word outside quotes and comments."""
+    try:
+        statements = sqlglot.parse(sql, read="duckdb")
+    except SqlglotError:
+        bare = _QUOTED_OR_COMMENT.sub(" ", sql)
+        return bool(re.match(r"[\s(]*(select|with)\b", bare, re.IGNORECASE)) and ";" not in bare and not _WRITE_WORDS.search(bare)
+    return len(statements) == 1 and isinstance(statements[0], _ROOTS) and not any(isinstance(n, _FORBIDDEN) for n in statements[0].walk())
+
+
 def _retryable(error: ExecutionError, sql: str, restricted: frozenset[str]) -> bool:
     """False for a limit (time, cost, cancel), a wiring fault, and any query that names a restricted column anywhere in its text: a
     refusal there is final, whichever check happened to stop it."""
@@ -241,17 +262,35 @@ class StandardAnswerService:
             self._records[key] = record
             return record
 
+    def fix_query(self, tenant_id: str, question: str, sql: str) -> StandardRecord | None:
+        """Run a person's own query, or have the model correct it. None when standard answers are off for the tenant. The first attempt in
+        the record is the person's query; the record is returned, not kept."""
+        data = None if self.certified_only(tenant_id) else self.data_for(tenant_id)
+        if data is None:
+            return None
+        versions = {"model_version": self.model_version}
+        fault = _wiring_fault(data)
+        if fault:
+            return StandardRecord("failed", fault, **versions)
+        sql = sql.strip().rstrip(";").strip()
+        if not _one_read_query(sql):
+            return StandardRecord("rejected", _NOT_A_QUERY, sql=sql, attempts=({"sql": sql, "outcome": "rejected", "reason": _NOT_A_QUERY},), **versions)
+        try:
+            result = self._run(sql, data)
+        except ExecutionError as exc:
+            status, reason = _refusal(exc)
+            attempts = [{"sql": sql, "outcome": status, "reason": reason}]
+            if not _retryable(exc, sql, data.restricted_columns):
+                return StandardRecord(status, reason, sql=sql, attempts=tuple(attempts), **versions)
+            return self._write_and_run(f"fix-query:{uuid4().hex}", question.strip(), data, attempts)
+        return StandardRecord("answered", sql=sql, result=result, attempts=({"sql": sql, "outcome": "answered", "reason": ""},), **versions)
+
     def _make(self, state: Any, data: TenantData) -> StandardRecord:
         question = (state.request_text or "").strip()
         versions = {"model_version": self.model_version}
-        if not data.restricted_columns <= getattr(data.gateway, "hidden_columns", frozenset()):
-            # Fail closed: the name check below is a courtesy, the gateway must not have the restricted columns at all (S2 found DuckDB
-            # spellings that name no column: a whole-row struct, `#8`, a column alias list, `USING`). A wiring that forgets this runs nothing.
-            return StandardRecord("failed", "restricted columns are not hidden at the gateway", **versions)
-        if not getattr(data.gateway, "isolated", False):
-            # Fail closed: model-written SQL runs only where the engine can read no file directly (N1, 2026-12-08 review), not over views of the
-            # files, where one validator gap read a hidden column straight from the file.
-            return StandardRecord("failed", "the gateway is not isolated from the data files", **versions)
+        fault = _wiring_fault(data)
+        if fault:
+            return StandardRecord("failed", fault, **versions)
         return self._write_and_run(state.request_id, question, data, [])
 
     def _run(self, sql: str, data: TenantData) -> ExecutionResult:
@@ -287,6 +326,19 @@ class StandardAnswerService:
                 return StandardRecord(status, reason, sql=sql, reading=reading, attempts=tuple(attempts), **versions)
             attempts.append({"sql": sql, "outcome": "answered", "reason": ""})
             return StandardRecord("answered", sql=sql, reading=reading, result=result, attempts=tuple(attempts), **versions)
+
+
+def _wiring_fault(data: TenantData) -> str | None:
+    """Why this tenant's wiring must run nothing, or None."""
+    if not data.restricted_columns <= getattr(data.gateway, "hidden_columns", frozenset()):
+        # Fail closed: the name check is a courtesy, the gateway must not have the restricted columns at all (S2 found DuckDB
+        # spellings that name no column: a whole-row struct, `#8`, a column alias list, `USING`). A wiring that forgets this runs nothing.
+        return "restricted columns are not hidden at the gateway"
+    if not getattr(data.gateway, "isolated", False):
+        # Fail closed: model-written SQL runs only where the engine can read no file directly (N1, 2026-12-08 review), not over views of the
+        # files, where one validator gap read a hidden column straight from the file.
+        return "the gateway is not isolated from the data files"
+    return None
 
 
 def _refusal(error: ExecutionError) -> tuple[str, str]:
