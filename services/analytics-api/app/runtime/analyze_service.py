@@ -593,7 +593,7 @@ def _standard(base: dict[str, Any], refusal: AnalyticsRefuseOutcome, record: Any
     else:
         answer = f"The query returned {len(rows)} row{'s' if len(rows) != 1 else ''}." + (" Only the first rows are shown." if result.truncated else "")
     return AnalyticsAnswerOutcome(
-        **{**base, "assumptions": [_STANDARD_NOTE]},
+        **{**base, "assumptions": [_STANDARD_NOTE, *_corrections(record)]},
         certified=False,
         answer=answer,
         explanation_status="evidence_only",
@@ -601,6 +601,11 @@ def _standard(base: dict[str, Any], refusal: AnalyticsRefuseOutcome, record: Any
         visualization=AnalyticsVisualization(kind="stat" if single else "table", row_limit=max(1, len(rows))),
         evidence={"generated_sql": record.sql, "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
     )
+
+
+def _corrections(record: Any) -> list[str]:
+    """For an answer that took more than one query: why each earlier one was not used."""
+    return [f"Attempt {n} was not used: {a['reason']}." for n, a in enumerate(record.attempts[:-1], 1)]
 
 
 def _failure(codes: list[str], kind: str) -> tuple[str, str, bool]:

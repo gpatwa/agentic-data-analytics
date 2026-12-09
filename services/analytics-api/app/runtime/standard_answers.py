@@ -12,8 +12,18 @@ external access off, cost, row and time limits). Columns that a certified contra
 shown to the model and a query naming one is rejected, as is `SELECT *`. Since S2 (`reference_stack/e2e_standard_eval.py`) the gateway
 must also not have them at all (`DuckDBGateway(hidden_columns=...)`): the name check alone missed spellings that name no column, so a
 wiring whose gateway still has a restricted column runs nothing. The answer is labelled not certified everywhere (`certified:
-false` on the outcome) and carries the SQL, the model's reading, and the model and prompt versions. A rejected or failed query is not
-retried and nothing from it is shown except the reason.
+false` on the outcome) and carries the SQL, the model's reading, and the model and prompt versions.
+
+A refused or failed query is retried (prompt v5, 2026-12-09, WP-A1): the model gets the same prompt with these lines added before the
+request, at most twice, so three attempts in all:
+
+    Your previous query was refused: <reason>. Write a corrected query.
+    Previous query: "<the SQL, as a JSON string>"
+
+The reason is the check's own message, or for an engine error only its type (an engine message can quote stored values). Never retried: a
+timeout, a cancel, a cost-limit refusal, any query that names a restricted column, and the model's own `cannot_answer`. Every attempt
+runs through every check again, every attempt is recorded (`StandardRecord.attempts`), and nothing from a refused one is shown except
+the reason.
 
 Not built: durable storage of standard answers (they are kept in this process, like the rows of certified answers). The accuracy
 evals are S2 (`reference_stack/e2e_standard_eval.py`); "Verify and certify" is S3 (`app/runtime/certify_answer.py`), which reads the
@@ -25,6 +35,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Protocol
@@ -33,11 +44,22 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
+from app.execution.gateway import (
+    CostLimitExceeded,
+    DialectMismatch,
+    ExecutionCancelled,
+    ExecutionError,
+    ExecutionLimits,
+    ExecutionResult,
+    ExecutionTimeout,
+    QueryRejected,
+)
 from app.execution.join_guard import CertifiedJoin, check_joins
 
-PROMPT_VERSION = "standard-sql-v4"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
+PROMPT_VERSION = "standard-sql-v5"  # v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
+MAX_ATTEMPTS = 3  # the first query and two corrections
+_NEVER_RETRIED = (ExecutionTimeout, ExecutionCancelled, CostLimitExceeded, DialectMismatch)
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
 _COVERAGE_CODES = frozenset({"intent_coverage_mismatch", "intent_echo_mismatch", "unsupported_request"})
@@ -89,6 +111,7 @@ class StandardRecord:
     prompt_version: str = PROMPT_VERSION
     question: str = ""  # the person's words, for "Verify and certify" (S3)
     asker: str = ""  # the requester's tag (as in the run's request id): the asker may not certify their own answer
+    attempts: tuple[dict, ...] = ()  # every query tried, in order: {"sql", "outcome": answered | rejected | failed | cannot_answer, "reason"}
 
 
 @dataclass(frozen=True)
@@ -115,9 +138,10 @@ def eligible(state: Any) -> bool:
     return any(e.code in _COVERAGE_CODES for e in errors) or any(":ratio_unsupported" in r for r in refs)
 
 
-def build_prompt(question: str, data: TenantData) -> str:
+def build_prompt(question: str, data: TenantData, *, previous: Mapping[str, Any] | None = None) -> str:
     """The prompt: the tables and columns (names and types), the certified definitions and vocabulary, and the question. No row and no
-    profiled value; a certified filter's own literal values (part of the contract) are included."""
+    profiled value; a certified filter's own literal values (part of the contract) are included. `previous` is the refused attempt a
+    correction starts from."""
     lines = [
         "Write one DuckDB SQL SELECT statement that answers the question below, using only these tables and columns.",
         "Rules: one statement; no SELECT *; name each output column; aggregate when the question asks for a total, average or count;",
@@ -140,6 +164,10 @@ def build_prompt(question: str, data: TenantData) -> str:
                   data.definitions]
     if data.vocabulary:
         lines += ["", "Business definitions (certified; use them as hints for meaning, not as SQL):", data.vocabulary]
+    if previous is not None:
+        # Before the request, so the request stays the last line; the SQL is a JSON string, so it cannot add lines of its own.
+        lines += ["", f"Your previous query was refused: {str(previous['reason'])[:1_000]}. Write a corrected query.",
+                  f"Previous query: {json.dumps(previous['sql'])}"]
     lines += ["", f"Request: {json.dumps(question)}"]
     return "\n".join(lines)
 
@@ -156,6 +184,14 @@ def check_columns(sql: str, restricted: frozenset[str]) -> None:
     for column in tree.find_all(exp.Column):
         if column.name.lower() in restricted:
             raise QueryRejected(f"column is restricted: {column.name.lower()}")
+
+
+def _retryable(error: ExecutionError, sql: str, restricted: frozenset[str]) -> bool:
+    """False for a limit (time, cost, cancel), a wiring fault, and any query that names a restricted column anywhere in its text: a
+    refusal there is final, whichever check happened to stop it."""
+    if isinstance(error, _NEVER_RETRIED):
+        return False
+    return not any(re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", sql, re.IGNORECASE) for name in restricted)
 
 
 class StandardAnswerService:
@@ -213,23 +249,47 @@ class StandardAnswerService:
             # Fail closed: model-written SQL runs only where the engine can read no file directly (N1, 2026-12-08 review), not over views of the
             # files, where one validator gap read a hidden column straight from the file.
             return StandardRecord("failed", "the gateway is not isolated from the data files", **versions)
-        try:
-            reply = self.client_for(state.request_id).complete_json(prompt=build_prompt(question, data), schema=REPLY_SCHEMA, max_tokens=1_200)
-        except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer
-            return StandardRecord("failed", "the model did not reply", **versions)
-        if not isinstance(reply, dict) or reply.get("cannot_answer") or not isinstance(reply.get("sql"), str):
-            reason = str(reply.get("reason") or "")[:300] if isinstance(reply, dict) else ""
-            return StandardRecord("cannot_answer", reason or "the model could not answer from these tables", **versions)
-        sql, reading = reply["sql"].strip().rstrip(";").strip(), str(reply.get("reading") or "")[:500] or None
-        try:
-            check_columns(sql, data.restricted_columns)
-            check_joins(sql, data.tables, data.joins, dialect=getattr(data.gateway, "dialect", "duckdb"))
-            result = data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
-        except QueryRejected as exc:
-            return StandardRecord("rejected", f"the safety check rejected the query: {exc}", sql=sql, reading=reading, **versions)
-        except ExecutionError as exc:
-            return StandardRecord("failed", f"the query did not run: {type(exc).__name__}", sql=sql, reading=reading, **versions)
-        return StandardRecord("answered", sql=sql, reading=reading, result=result, **versions)
+        return self._write_and_run(state.request_id, question, data, [])
+
+    def _run(self, sql: str, data: TenantData) -> ExecutionResult:
+        """Every check a query passes before and while it runs. The model's queries and a person's own query go through this one place."""
+        check_columns(sql, data.restricted_columns)
+        check_joins(sql, data.tables, data.joins, dialect=getattr(data.gateway, "dialect", "duckdb"))
+        return data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
+
+    def _write_and_run(self, request_id: str, question: str, data: TenantData, attempts: list[dict]) -> StandardRecord:
+        """Ask the model for a query and run it; after a refusal that can be fixed, ask again with the reason. `attempts` holds what was
+        tried before (a person's own refused query), and a correction starts from its last entry."""
+        versions = {"model_version": self.model_version}
+        while True:
+            previous = attempts[-1] if attempts else None
+            try:
+                reply = self.client_for(request_id).complete_json(prompt=build_prompt(question, data, previous=previous), schema=REPLY_SCHEMA, max_tokens=1_200)
+            except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer
+                return StandardRecord("failed", "the model did not reply", attempts=tuple(attempts), **versions)
+            if not isinstance(reply, dict) or reply.get("cannot_answer") or not isinstance(reply.get("sql"), str):
+                reason = (str(reply.get("reason") or "")[:300] if isinstance(reply, dict) else "") or "the model could not answer from these tables"
+                attempts.append({"sql": None, "outcome": "cannot_answer", "reason": reason})
+                return StandardRecord("cannot_answer", reason, attempts=tuple(attempts), **versions)
+            sql, reading = reply["sql"].strip().rstrip(";").strip(), str(reply.get("reading") or "")[:500] or None
+            try:
+                result = self._run(sql, data)
+            except ExecutionError as exc:
+                status, reason = _refusal(exc)
+                attempts.append({"sql": sql, "outcome": status, "reason": reason})
+                if len(attempts) < MAX_ATTEMPTS and _retryable(exc, sql, data.restricted_columns):
+                    continue
+                return StandardRecord(status, reason, sql=sql, reading=reading, attempts=tuple(attempts), **versions)
+            attempts.append({"sql": sql, "outcome": "answered", "reason": ""})
+            return StandardRecord("answered", sql=sql, reading=reading, result=result, attempts=tuple(attempts), **versions)
+
+
+def _refusal(error: ExecutionError) -> tuple[str, str]:
+    """(status, reason) for a query that was refused or did not run. An engine error is named by its type only: its text can quote data."""
+    if isinstance(error, QueryRejected):
+        return "rejected", f"the safety check rejected the query: {error}"
+    detail = re.fullmatch(r"query failed: (\w+)", str(error))
+    return "failed", f"the query did not run: {type(error).__name__}" + (f" ({detail.group(1)})" if detail else "")
 
 
 def describe_parquet(sources: Mapping[str, Any]) -> dict[str, tuple[Column, ...]]:
