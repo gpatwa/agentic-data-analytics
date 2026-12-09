@@ -13,6 +13,7 @@ import pytest
 
 from app.execution.duckdb_gateway import DuckDBGateway
 from app.execution.gateway import ExecutionLimits, QueryRejected
+from app.execution.join_guard import check_joins
 from app.runtime.standard_answers import _Plan, check_columns
 
 T = "sales"
@@ -199,3 +200,63 @@ STILL_REFUSED = [
 def test_functions_outside_the_approval_stay_refused(gateway, expression):
     with pytest.raises(QueryRejected):
         run(gateway, f"SELECT {expression} AS x FROM {T}")
+
+
+# WP-B2: WITH RECURSIVE only with a literal depth bound of 100 or less (owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09).
+def chain(*, anchor="1 AS n, 0 AS depth", step="r.n + 1, r.depth + 1", source="r", where="WHERE r.depth < 5", union="UNION ALL"):
+    return f"WITH RECURSIVE r AS (SELECT {anchor} {union} SELECT {step} FROM {source} {where}) SELECT count(*) AS c FROM r"
+
+
+RECURSION_ALLOWED = {
+    "depth below a bound": (chain(), 6),
+    "at most": (chain(where="WHERE r.depth <= 5"), 7),
+    "the bound written first": (chain(where="WHERE 5 > r.depth"), 6),
+    "an unqualified column": (chain(where="WHERE depth < 5 AND n < 100"), 6),
+    "exactly 100": (chain(where="WHERE r.depth < 100"), 101),
+    "a column list on the WITH name": ("WITH RECURSIVE r(n, depth) AS (SELECT 1, 0 UNION ALL SELECT n + 1, depth + 1 FROM r WHERE depth < 3) SELECT count(*) AS c FROM r", 4),
+    "a join to a table": (f"WITH RECURSIVE r AS (SELECT row_id, 0 AS depth FROM {T} WHERE row_id = 1 UNION ALL "
+                          f"SELECT s.row_id, r.depth + 1 FROM {T} s JOIN r ON s.row_id = r.row_id + 1 WHERE r.depth < 9) SELECT count(*) AS c FROM r", 10),
+    "RECURSIVE written but not used": (f"WITH RECURSIVE a AS (SELECT count(*) AS c FROM {T}) SELECT c FROM a", 199),
+}
+
+
+@pytest.mark.parametrize(("sql", "rows"), RECURSION_ALLOWED.values(), ids=RECURSION_ALLOWED.keys())
+def test_recursion_with_a_literal_depth_bound_runs(gateway, sql, rows):
+    check_joins(sql, {T: ()}, ())
+    assert run(gateway, sql).rows == ((rows,),)
+
+
+RECURSION_REFUSED = {
+    "no bound": chain(where=""),
+    "a bound over 100": chain(where="WHERE r.depth < 101"),
+    "a bound that is not a literal": chain(where=f"WHERE r.depth < (SELECT count(*) FROM {T})"),
+    "a bound that is computed": chain(where="WHERE r.depth < 10 * 10"),
+    "a bound inside an OR": chain(where="WHERE r.depth < 5 OR r.n > 0"),
+    "a bound inside a NOT": chain(where="WHERE NOT r.depth < 5"),
+    "a lower bound only": chain(where="WHERE r.depth > 5"),
+    "a depth that never grows": chain(step="r.n + 1, r.depth"),
+    "a depth that shrinks": chain(step="r.n + 1, r.depth - 1"),
+    "a depth that grows by nothing": chain(step="r.n + 1, r.depth + 0"),
+    "a depth that starts far below": chain(anchor="1 AS n, -1000000000 AS depth"),
+    "a depth that starts from a column": f"WITH RECURSIVE r AS (SELECT row_id AS depth FROM {T} UNION ALL SELECT depth + 1 FROM r WHERE depth < 5) SELECT count(*) AS c FROM r",
+    "a bound on a column that is not carried": chain(source=f"r JOIN {T} s ON s.row_id = r.n", where="WHERE s.quantity < 5"),
+    "a second recursive member": ("WITH RECURSIVE r AS (SELECT 0 AS depth UNION ALL SELECT depth + 1 FROM r UNION ALL "
+                                  "SELECT depth + 1 FROM r WHERE depth < 5) SELECT count(*) AS c FROM r"),
+    "the name read twice": chain(source="r JOIN r q ON q.n = r.n"),
+    "the name read in a subquery": chain(where="WHERE r.depth < 5 AND r.n IN (SELECT n FROM r)"),
+    "renamed columns on the reference": chain(source="r AS q(depth, n)", step="q.n + 1, q.depth + 1", where="WHERE q.depth < 5"),
+    "an aggregate in the recursive member": chain(step="max(r.n), r.depth + 1", where="WHERE r.depth < 5 GROUP BY ROLLUP (r.depth)"),
+    "UNION BY NAME": chain(union="UNION ALL BY NAME", step="r.depth + 1 AS depth, r.n + 1 AS n"),
+    "a star that moves the columns": chain(step="r.*", where="WHERE r.depth < 5"),
+    # Found while building this: the engine never stops on this one, because USING takes depth from the other side of the join.
+    "a right join that replaces the depth": ("WITH RECURSIVE r AS (SELECT 0 AS depth UNION ALL SELECT depth + 1 FROM r "
+                                             "RIGHT JOIN (SELECT 0 AS depth) q USING (depth) WHERE depth < 5) SELECT count(*) AS c FROM r"),
+    "a full join": chain(source=f"r FULL JOIN {T} s ON s.row_id = r.n"),
+    "a natural join": chain(source="r NATURAL JOIN (SELECT 1 AS n) q"),
+}
+
+
+@pytest.mark.parametrize("sql", RECURSION_REFUSED.values(), ids=RECURSION_REFUSED.keys())
+def test_recursion_without_a_sound_depth_bound_is_refused(sql):
+    with pytest.raises(QueryRejected, match="depth bound"):
+        check_joins(sql, {T: ()}, ())

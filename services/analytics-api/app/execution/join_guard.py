@@ -2,8 +2,13 @@
 
 Two tables may be joined only on a join the certified contract states, and a sum or average must not be inflated by the join:
 
-- A cross join or a comma-separated FROM list between two tables is refused, and so is a join on anything other than a certified key
-  (this also refuses a self-join, since a certified join always connects two different tables). A many-to-many join is refused.
+- A cross join or a comma-separated FROM list between two tables is refused, and so is a join on anything other than a certified key. A
+  many-to-many join is refused.
+- A table joins itself only on a self-join key the certified contract states (for example lines that share an invoice number): the ON
+  equalities must be exactly that key, joined with AND. Each row then repeats, so a sum, an average or a non-distinct count is refused in
+  that step and in any later step that reads its rows. COUNT(*), a distinct count, MIN and MAX are allowed.
+- WITH RECURSIVE needs a literal depth bound of at most 100: a column that starts at a literal, grows on every round and is filtered with
+  `depth < N`.
 - Fan-out: when a query joins a table to another that has many rows for each of its rows, every row of the first is repeated. A sum, an
   average, a median or a non-distinct count over that table's columns, in the same query step, would count each row several times, so it is
   refused with the fix (aggregate the "many" table first in a WITH step and join the result). A distinct count, MIN and MAX are unaffected.
@@ -25,6 +30,9 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from app.execution.gateway import QueryRejected
+from app.execution.validation import integer_literal
+
+MAX_RECURSION_DEPTH = 100  # owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09
 
 _ONE_SIDE = {"many_to_one": "right", "one_to_many": "left"}  # one_to_one: neither side repeats the other
 _INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Mode, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,
@@ -49,20 +57,108 @@ class CertifiedJoin:
         return f"{keys} ({words.get(self.cardinality, self.cardinality)})"
 
 
-def check_joins(sql: str, tables: Mapping[str, Iterable[Any]], joins: Sequence[CertifiedJoin], *, dialect: str = "duckdb") -> None:
-    """Raise `QueryRejected` when the query joins tables other than on a certified join, or sums over a table a join repeats.
+@dataclass(frozen=True)
+class SelfJoinKey:
+    """Columns the certified contract allows a table to be joined to itself on, in physical names: rows that share all of them."""
+
+    table: str
+    columns: tuple[str, ...]
+
+    def describe(self) -> str:
+        keys = " AND ".join(f"a.{c} = b.{c}" for c in self.columns)
+        return f"{self.table} a JOIN {self.table} b ON {keys} (count rows or distinct values; never sum or average)"
+
+
+def check_joins(sql: str, tables: Mapping[str, Iterable[Any]], joins: Sequence[CertifiedJoin], *, self_join_keys: Sequence[SelfJoinKey] = (),
+                dialect: str = "duckdb") -> None:
+    """Raise `QueryRejected` when the query joins tables other than on a certified join or self-join key, sums over rows a join repeats, or
+    recurses without a depth bound.
     `tables` maps each physical table name to its columns (objects with a `name`, or plain names)."""
     try:
         tree = sqlglot.parse_one(sql, read=dialect)
     except SqlglotError as exc:
         raise QueryRejected("query could not be parsed") from exc
+    for with_ in tree.find_all(exp.With):
+        if with_.args.get("recursive"):
+            for cte in with_.expressions:
+                _check_recursion(cte)
     columns = {t.lower(): {str(getattr(c, "name", c)).lower() for c in cols} for t, cols in tables.items()}
     steps = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
-    for select in tree.find_all(exp.Select):
-        _check_step(select, columns, steps, joins)
+    selects = list(tree.find_all(exp.Select))
+    self_joined = {id(select) for select in selects if _check_step(select, columns, steps, joins, self_join_keys)}
+    _check_self_joined_rows(tree, selects, self_joined)
 
 
-def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str], joins: Sequence[CertifiedJoin]) -> None:
+def _check_recursion(cte: exp.CTE) -> None:
+    """A WITH step that reads itself must carry a depth column that starts at a literal, grows on every round and is bounded by a literal:
+
+        SELECT ..., 0 AS depth ... UNION ALL SELECT ..., r.depth + 1 FROM ... r ... WHERE r.depth < N   (N at most `MAX_RECURSION_DEPTH`)
+    """
+    name = cte.alias_or_name.lower()
+
+    def reads(node: exp.Expression) -> list[exp.Table]:
+        return [t for t in node.find_all(exp.Table) if not t.args.get("db") and t.name.lower() == name]
+
+    if not reads(cte.this):
+        return
+    refused = QueryRejected(
+        f"WITH RECURSIVE needs a literal depth bound: start a column at 0, add 1 to it in the recursive part, and filter that part with "
+        f"WHERE depth < N, N at most {MAX_RECURSION_DEPTH}")
+    body = cte.this
+    if not isinstance(body, exp.Union) or body.args.get("by_name"):
+        raise refused
+    anchor, member = body.this, body.expression
+    if not (isinstance(anchor, exp.Select) and isinstance(member, exp.Select)) or reads(anchor) or len(reads(member)) != 1:
+        raise refused
+    reference = reads(member)[0]
+    alias = reference.args.get("alias")
+    if not isinstance(reference.parent, (exp.From, exp.Join)) or reference.parent.parent is not member or (alias is not None and alias.args.get("columns")):
+        raise refused
+    # An aggregate can return a row from no rows (and so never stop); a nested WITH could rebind the name.
+    if member.args.get("group") or member.args.get("with_") or member.args.get("with") or member.find(exp.AggFunc):
+        raise refused
+    # A RIGHT, FULL, USING or NATURAL join can fill the depth column from the other table, so the bound would never be reached.
+    if any(j.side.upper() in ("RIGHT", "FULL") or j.args.get("using") or j.method.upper() == "NATURAL" for j in member.args.get("joins") or []):
+        raise refused
+    projections = [*anchor.expressions, *member.expressions]
+    if len(anchor.expressions) != len(member.expressions) or any(
+            isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)) for p in projections):
+        raise refused
+    names = [p.alias_or_name.lower() for p in anchor.expressions]
+    listed = [c.name.lower() for c in (cte.args["alias"].args.get("columns") or [])]
+    names[: len(listed)] = listed
+
+    def is_column(node: exp.Expression, column: str) -> bool:
+        return isinstance(node, exp.Column) and node.name.lower() == column and node.table.lower() in ("", reference.alias_or_name.lower())
+
+    where = member.args.get("where")
+    for part in _conjuncts(where.this if where is not None else None):
+        if isinstance(part, (exp.LT, exp.LTE)):
+            column, bound = part.this, integer_literal(part.expression)
+        elif isinstance(part, (exp.GT, exp.GTE)):
+            column, bound = part.expression, integer_literal(part.this)
+        else:
+            continue
+        if bound is None or bound > MAX_RECURSION_DEPTH or not isinstance(column, exp.Column):
+            continue
+        depth = column.name.lower()
+        if names.count(depth) != 1 or not is_column(column, depth):
+            continue
+        position = names.index(depth)
+        start = integer_literal(anchor.expressions[position].unalias())
+        grown = member.expressions[position].unalias()
+        if start is None or start < 0 or not isinstance(grown, exp.Add):
+            continue
+        for side, other in ((grown.this, grown.expression), (grown.expression, grown.this)):
+            step = integer_literal(other)
+            if is_column(side, depth) and step is not None and step > 0:
+                return
+    raise refused
+
+
+def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str], joins: Sequence[CertifiedJoin],
+                self_join_keys: Sequence[SelfJoinKey]) -> bool:
+    """Check one query step's joins; True when the step joins a table to itself."""
     base: dict[str, str] = {}  # alias -> physical table, for the base tables of this step only
 
     def add(source: exp.Expression | None) -> str | None:
@@ -79,12 +175,15 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
     if from_ is not None:
         add(from_.this)
     edges: list[tuple[str, str, str | None]] = []  # (alias, alias, the alias on the "one" side, or None)
+    self_joined = False
     for join in select.args.get("joins") or []:
         earlier = dict(base)
         right = add(join.this)
         on, using = join.args.get("on"), join.args.get("using")
         if right is None:
             continue  # a WITH step or subquery: no certified keys to check against
+        if right in earlier:
+            raise QueryRejected(f"give each use of {base[right]} its own alias")
         if on is None and not using:
             if earlier:
                 raise QueryRejected("a cross join or a comma-separated list of tables is not allowed; join tables on a certified key with JOIN ... ON")
@@ -95,19 +194,80 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
                 raise QueryRejected(f"the join to {base[right]} is not on a certified key; certified joins: {_listing(joins)}")
             continue
         for other, keys in pairs.items():
-            edges.append(_certified_edge(other, right, keys, base, joins))
+            if base[other] != base[right]:
+                edges.append(_certified_edge(other, right, keys, base, joins))
+                continue
+            # A self-join: the key must hold for every row pair, so only equalities joined to the rest with AND count.
+            required = keys if using else {k for part in _conjuncts(on) if isinstance(part, exp.EQ)
+                                           for k in _pairs(part, None, right, earlier, base, columns).get(other, ())}
+            _check_self_join(base[right], keys, required, self_join_keys)
+            edges.append((other, right, None))
+            self_joined = True
     if series:
         for alias, column, function in _aggregated_columns(select, base, columns):
             raise QueryRejected(
                 f"{function} over {base[alias]}.{column} in a query step that also reads a generate_series or range series could count a row several times; "
                 f"aggregate {base[alias]} first in a WITH step and join the result to the series")
     if not edges:
-        return
+        return self_joined
     for alias, column, function in _aggregated_columns(select, base, columns):
         if _repeated(alias, edges):
             raise QueryRejected(
                 f"{function} over {base[alias]}.{column} would count each {base[alias]} row once per matching row of the table it is joined to; "
                 f"aggregate that table first in a WITH step and join the result")
+    return self_joined
+
+
+def _conjuncts(condition: exp.Expression | None):
+    """The parts of a condition that are all required: split on AND, looking through brackets."""
+    while isinstance(condition, exp.Paren):
+        condition = condition.this
+    if isinstance(condition, exp.And):
+        yield from _conjuncts(condition.this)
+        yield from _conjuncts(condition.expression)
+    elif condition is not None:
+        yield condition
+
+
+def _check_self_join(table: str, keys: set[tuple[str, str]], required: set[tuple[str, str]], self_join_keys: Sequence[SelfJoinKey]) -> None:
+    for key in self_join_keys:
+        wanted = {(c.lower(), c.lower()) for c in key.columns}
+        if key.table.lower() == table and keys == wanted and required == wanted:
+            return
+    shown = ", ".join(f"{table}.{a} = {table}.{b}" for a, b in sorted(keys))
+    listing = "; ".join(k.describe() for k in self_join_keys) or "none"
+    raise QueryRejected(f"{shown} is not a certified join of {table} to itself; certified self-join keys: {listing}")
+
+
+def _check_self_joined_rows(tree: exp.Expression, selects: list[exp.Select], self_joined: set[int]) -> None:
+    """Refuse a sum, average or non-distinct count over rows a self-join made, in the step that joins and in every step that reads them."""
+    if not self_joined:
+        return
+    reading = set(self_joined)
+    ctes = list(tree.find_all(exp.CTE))
+    while True:
+        names = {c.alias_or_name.lower() for c in ctes if any(id(s) in reading for s in c.this.find_all(exp.Select))}
+        added = set()
+        for select in selects:
+            if id(select) in reading:
+                continue
+            from_ = select.args.get("from_") or select.args.get("from")
+            sources = ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]
+            for source in sources:
+                if isinstance(source, exp.Table):
+                    repeated = not source.args.get("db") and source.name.lower() in names
+                else:
+                    repeated = any(id(s) in reading for s in source.find_all(exp.Select))
+                if repeated:
+                    added.add(id(select))
+        if not added:
+            break
+        reading |= added
+    for select in selects:
+        if id(select) in reading:
+            for node in _inflatable(select):
+                raise QueryRejected(f"{_function_name(node)} over a self-join would count each row several times; "
+                                    f"count rows (COUNT(*)) or distinct values instead")
 
 
 def _pairs(on: exp.Expression | None, using: list | None, right: str, earlier: dict[str, str], base: dict[str, str],
@@ -181,16 +341,26 @@ def _repeated(alias: str, edges: list[tuple[str, str, str | None]]) -> bool:
 
 def _aggregated_columns(select: exp.Select, base: dict[str, str], columns: dict[str, set[str]]):
     """(alias, column, function) for each aggregate in this step (not in a nested query) whose value a repeated row would change."""
+    for node in _inflatable(select):
+        for column in node.find_all(exp.Column):
+            alias = _owner(column, base, columns)
+            if alias is not None:
+                yield alias, column.name.lower(), _function_name(node)
+
+
+def _function_name(node: exp.Expression) -> str:
+    return (node.this if isinstance(node, exp.WithinGroup) else node).sql_name().lower()
+
+
+def _inflatable(select: exp.Select):
+    """The aggregates in this step (not in a nested query) whose value a repeated row would change."""
     stack: list[exp.Expression] = [e for e in select.iter_expressions() if not isinstance(e, (exp.From, exp.Join))]
     while stack:
         node = stack.pop()
         if isinstance(node, (exp.Select, exp.Subquery)):
             continue
-        inflated = isinstance(node, _INFLATED) or (isinstance(node, exp.Count) and not isinstance(node.this, (exp.Distinct, exp.Star)) and node.this is not None)
-        if inflated:
-            for column in node.find_all(exp.Column):
-                alias = _owner(column, base, columns)
-                if alias is not None:
-                    yield alias, column.name.lower(), node.sql_name().lower() if hasattr(node, "sql_name") else type(node).__name__.lower()
+        # `percentile_cont(0.5) WITHIN GROUP (ORDER BY x)`: the column is beside the function, not inside it.
+        if (isinstance(node, exp.WithinGroup) and isinstance(node.this, _INFLATED)) or isinstance(node, _INFLATED) or (isinstance(node, exp.Count) and not isinstance(node.this, (exp.Distinct, exp.Star)) and node.this is not None):
+            yield node
             continue
         stack.extend(node.iter_expressions())

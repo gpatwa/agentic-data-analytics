@@ -225,3 +225,35 @@ def test_the_expanding_median_is_still_refused_row_generators_are_not_allowed(se
     finally:
         QUESTIONS[svc_question] = kept
     assert record.status == "rejected" and re.search("generate_series|table-valued|cross join", record.reason)
+
+
+STAFF = [(1, None, "ava"), (2, 1, "ben"), (3, 1, "cat"), (4, 2, "dev"), (5, 4, "eli")]  # (id, manager id, name)
+
+
+def test_a_recursive_org_chart_needs_a_depth_bound(tmp_path):
+    from app.execution.duckdb_gateway import DuckDBGateway
+
+    path = tmp_path / "staff.parquet"
+    con = duckdb.connect()
+    con.execute("CREATE TABLE staff (staff_id INTEGER, manager_id INTEGER, name VARCHAR)")
+    con.executemany("INSERT INTO staff VALUES (?, ?, ?)", STAFF)
+    con.execute(f"COPY staff TO '{path.as_posix()}' (FORMAT PARQUET)")
+    data = TenantData(gateway=DuckDBGateway({"staff": path}, allowed_root=tmp_path, isolated=True), tables=describe_parquet({"staff": path}))
+    chart = """WITH RECURSIVE chart AS (SELECT staff_id, name, 0 AS depth FROM staff WHERE manager_id IS NULL
+UNION ALL SELECT s.staff_id, s.name, c.depth + 1 FROM staff s JOIN chart c ON s.manager_id = c.staff_id {bound})
+SELECT name, depth FROM chart ORDER BY depth, name"""
+
+    def ask(sql):
+        class Recorded:
+            def complete_json(self, *, prompt, schema, max_tokens):
+                return {"sql": sql, "reading": "recorded"}
+
+        return StandardAnswerService(lambda _rid: Recorded(), lambda _tenant: data)._make(SimpleNamespace(request_text="Org chart?", request_id="t:1"), data)
+
+    def depth(staff_id):
+        manager = next(m for i, m, _ in STAFF if i == staff_id)
+        return 0 if manager is None else depth(manager) + 1
+
+    assert _rows(ask(chart.format(bound="WHERE c.depth < 10"))) == sorted(((name, depth(i)) for i, _, name in STAFF), key=lambda r: (r[1], r[0]))
+    refused = ask(chart.format(bound=""))
+    assert refused.status == "rejected" and "depth bound" in refused.reason

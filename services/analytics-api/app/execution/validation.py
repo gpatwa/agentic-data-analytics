@@ -185,9 +185,9 @@ def _check_series(tree: exp.Expression, dialect: str) -> None:
 def _series_rows(series: exp.GenerateSeries) -> int | None:
     """The number of rows a series with literal bounds makes, or None when any bound or the step is not a literal."""
     start, end, step = series.args.get("start"), series.args.get("end"), series.args.get("step")
-    first, last = _integer(start), _integer(end)
+    first, last = integer_literal(start), integer_literal(end)
     if first is not None and last is not None:
-        size = 1 if step is None else _integer(step)
+        size = 1 if step is None else integer_literal(step)
         span = last - first
     else:
         begin, stop, size = _moment(start), _moment(end), _interval_seconds(step)
@@ -203,9 +203,10 @@ def _series_rows(series: exp.GenerateSeries) -> int | None:
     return 0 if span < 0 else span // size + 1  # generate_series
 
 
-def _integer(node: exp.Expression | None) -> int | None:
+def integer_literal(node: exp.Expression | None) -> int | None:
+    """The value of a whole-number literal (with an optional minus sign), or None."""
     if isinstance(node, exp.Neg):
-        value = _integer(node.this)
+        value = integer_literal(node.this)
         return None if value is None else -value
     if isinstance(node, exp.Literal) and not node.is_string and node.this.isdigit():
         return int(node.this)

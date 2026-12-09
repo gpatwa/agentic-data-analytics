@@ -34,7 +34,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
-from app.execution.join_guard import CertifiedJoin, check_joins
+from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
 
 PROMPT_VERSION = "standard-sql-v4"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
@@ -76,6 +76,7 @@ class TenantData:
     definitions: str | None = None
     restricted_columns: frozenset[str] = frozenset()
     joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
+    self_join_keys: tuple[SelfJoinKey, ...] = ()  # the columns the contract lets a table join itself on (stage J1b)
 
 
 @dataclass(frozen=True)
@@ -223,7 +224,7 @@ class StandardAnswerService:
         sql, reading = reply["sql"].strip().rstrip(";").strip(), str(reply.get("reading") or "")[:500] or None
         try:
             check_columns(sql, data.restricted_columns)
-            check_joins(sql, data.tables, data.joins, dialect=getattr(data.gateway, "dialect", "duckdb"))
+            check_joins(sql, data.tables, data.joins, self_join_keys=data.self_join_keys, dialect=getattr(data.gateway, "dialect", "duckdb"))
             result = data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
         except QueryRejected as exc:
             return StandardRecord("rejected", f"the safety check rejected the query: {exc}", sql=sql, reading=reading, **versions)
