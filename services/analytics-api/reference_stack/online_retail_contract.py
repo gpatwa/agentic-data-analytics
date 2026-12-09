@@ -5,7 +5,8 @@ The owner asked for the domain-expert recommendations to be done and said "compl
 Decisions taken, each a recommendation of the domain-expert review: total sales stays inclusive (it reconciles to invoices); a separate `goods_sales` leaves out the reviewed list of
 non-goods stock codes in `NON_MERCHANDISE`; "revenue" is NOT certified (no synonym, no definition) because its meaning is undecided; `average_invoice_value` is certified and says that
 postage lines are included; `customer_id` is restricted and the compiler refuses it as a filter or a grouping. Source: Chen, D. (2012). Online Retail II, UCI Machine Learning Repository,
-https://doi.org/10.24432/C5CG6D (CC BY 4.0). Version 2026-11-28 states no currency; version 2026-12-02 states GBP on the owner's acceptance of the source's own sentence."""
+https://doi.org/10.24432/C5CG6D (CC BY 4.0). Version 2026-11-28 states no currency; version 2026-12-02 states GBP on the owner's acceptance of the source's own sentence;
+version 2026-12-08 certifies the word "sold" (not a cancellation, quantity and price above zero)."""
 
 from __future__ import annotations
 
@@ -31,6 +32,19 @@ UNITS = {
     "distinct_invoices": {"kind": "count", "label": "invoices"}, "sales_invoices": {"kind": "count", "label": "invoices"},
     "customers": {"kind": "count", "label": "customers"},
 }
+# Version 2026-12-08 adds the certified word "sold": a sales line (not a cancellation) with a quantity above zero and a price above zero. The
+# owner certified it on 2026-12-08 (program file `retail_sold_definition`), adding "price above zero" after a business-analyst agent's review
+# (docs/evaluation/sold-definition-review-retail.md). The contract has no unit-price field: with quantity above zero, a price above zero is the
+# same as a line amount above zero, so that is the condition. It adds two filters and one term; no metric changes, so units_sold keeps its
+# 2026-11-28 definition (sales lines, no quantity rule). Versions 2026-11-28 and 2026-12-02 stay in the registry unchanged.
+SOLD_CERTIFIED = SERVICE / "semantic_registry_online_retail/contracts/online-retail-ii-v3.json"
+SOLD_VERSION = "2026-12-08"
+POSITIVE_QUANTITY = {"id": "positive_quantity", "dataset_id": "lines", "field_id": "lines.quantity", "operator": "greater_than", "value_source": "literal", "literal_value": 0}
+POSITIVE_AMOUNT = {"id": "positive_amount", "dataset_id": "lines", "field_id": "lines.line_amount", "operator": "greater_than", "value_source": "literal", "literal_value": 0}
+TERMS = {"sold": {"filter_ids": ["sales_lines", "positive_quantity", "positive_amount"],
+                  "meaning": "A line was sold when it is a charged sale: not a cancellation, quantity above zero and price above zero (stated as a line amount "
+                             "above zero, which is the same once the quantity is above zero). Write-offs, stock corrections at price zero and bad-debt "
+                             "adjustments are not sold. Cancellations are counted separately and not subtracted."}}
 TENANT = "retail"
 
 
@@ -68,6 +82,19 @@ def build_units() -> SemanticRegistryDocument:
     return SemanticRegistryDocument.model_validate(raw)
 
 
+def build_sold() -> SemanticRegistryDocument:
+    """Version 2026-12-08: the certified 2026-12-02 file plus the certified word "sold" (two filters and one term), nothing else changed."""
+    raw = json.loads(UNITS_CERTIFIED.read_text())
+    c = raw["contract"]
+    c["version"] = SOLD_VERSION
+    c["filters"] += [dict(POSITIVE_QUANTITY), dict(POSITIVE_AMOUNT)]
+    cert = c["metadata"]["certification"]
+    cert["terms"] = json.loads(json.dumps(TERMS))
+    cert["status"] += "; the word 'sold' certified in version 2026-12-08 on the owner's instruction (program file: retail_sold_definition)"
+    cert["scope"] += "; one certified term, 'sold' (not a cancellation and quantity above zero); the units_sold metric keeps its own definition (sales lines)"
+    return SemanticRegistryDocument.model_validate(raw)
+
+
 def render(parquet: Path) -> str:
     return json.dumps(build(parquet).model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
 
@@ -78,3 +105,4 @@ if __name__ == "__main__":
     CERTIFIED.parent.mkdir(parents=True, exist_ok=True)
     CERTIFIED.write_text(render(Path(sys.argv[1])))
     UNITS_CERTIFIED.write_text(json.dumps(build_units().model_dump(mode="json"), indent=2, sort_keys=True) + "\n")
+    SOLD_CERTIFIED.write_text(json.dumps(build_sold().model_dump(mode="json"), indent=2, sort_keys=True) + "\n")

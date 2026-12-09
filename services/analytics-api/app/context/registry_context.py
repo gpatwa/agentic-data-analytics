@@ -78,7 +78,8 @@ def _sql_literal(value: object) -> str:
 
 def certified_definitions(document: SemanticRegistryDocument) -> str:
     """The certified meaning of the business words, for a model that writes SQL (the standard path): each fixed filter as a condition on
-    the physical columns, and each certified metric as its aggregation, column and the filters it always carries.
+    the physical columns, each certified metric as its aggregation, column and the filters it always carries, and each certified term
+    (a business word such as "sold", recorded in the contract's certification metadata) as the conditions of the filters it names.
 
     Only literal filters on columns that are not restricted or confidential are written out; a filter set from the person's identity or
     request is not a fixed definition and is left out (applying those on the standard path is open finding N2). No row and no profiled
@@ -113,7 +114,15 @@ def certified_definitions(document: SemanticRegistryDocument) -> str:
         if carried:
             entry["always_where"] = " AND ".join(carried)
         metrics.append(entry)
-    return json.dumps({"named_filters": filters, "metrics": metrics}, separators=(",", ":"))
+    out: dict = {"named_filters": filters, "metrics": metrics}
+    terms = {}
+    for word, term in (contract.metadata.get("certification", {}).get("terms") or {}).items():
+        ids = term.get("filter_ids") or []
+        if ids and all(i in filters for i in ids):  # a term with a filter that cannot be written out is not offered
+            terms[word] = " AND ".join(filters[i] for i in ids)
+    if terms:
+        out["terms"] = terms
+    return json.dumps(out, separators=(",", ":"))
 
 
 def context_from_contract(

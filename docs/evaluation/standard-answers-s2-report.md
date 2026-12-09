@@ -12,10 +12,10 @@ Answer keys are plain Python over the rows (exact decimals), never the product's
 
 | ID | Question | Expected | Result | Convention behind the key / why it stopped |
 |---|---|---|---|---|
-| S01 | What is the average unit price of items sold? | answer | correct | sold = not a cancellation and quantity above zero |
+| S01 | What is the average unit price of items sold? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
 | S02 | What is the highest unit price charged on a sales line? | answer | correct | sales line = not a cancellation |
-| S03 | How many different stock codes have been sold? | answer | correct | sold = not a cancellation and quantity above zero |
-| S04 | How many different countries have we sold to? | answer | correct | sold = not a cancellation and quantity above zero; 'Unspecified' counts as one |
+| S03 | How many different stock codes have been sold? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S04 | How many different countries have we sold to? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term); 'Unspecified' counts as one |
 | S05 | What is the largest quantity sold on a single invoice line? | answer | correct | sales line = not a cancellation |
 | S06 | What is the average quantity per sales line? | answer | correct | sales line = not a cancellation (the certified sales_lines filter) |
 | S07 | How many sales lines have a quantity above 100? | answer | correct | sales line = not a cancellation |
@@ -25,13 +25,13 @@ Answer keys are plain Python over the rows (exact decimals), never the product's
 | S11 | Which month had the most sales lines? | answer | correct | sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM |
 | S12 | Which day of the week has the most sales lines? | answer | correct | sales line = not a cancellation; the day is named (Monday ...) |
 | S13 | At which hour of the day are the most sales lines placed? | answer | correct | sales line = not a cancellation; the hour is 0 to 23 in the stored time |
-| S14 | Which 5 stock codes sold the most units in 2011? | answer | correct | sold = not a cancellation and quantity above zero |
+| S14 | Which 5 stock codes sold the most units in 2011? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
 | S15 | Which 5 stock codes have the highest total sales amount? | answer | correct | sales amount = line amount over sales lines (not a cancellation) |
-| S16 | Which stock code has the highest average unit price? | answer | correct | sold = not a cancellation and quantity above zero |
+| S16 | Which stock code has the highest average unit price? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
 | S17 | How many invoice lines come from each source sheet? | answer | correct | all lines |
 | S18 | How many units were on cancellation lines in total? | answer | correct | the size of the total; the sign is not scored |
 | S19 | How many sales lines for the United Kingdom have a unit price above 10? | answer | correct | sales line = not a cancellation |
-| S20 | What is the average unit price of items sold in Germany? | answer | correct | sold = not a cancellation and quantity above zero |
+| S20 | What is the average unit price of items sold in Germany? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
 | S21 | How many sales lines have a unit price of zero? | answer | correct | sales line = not a cancellation |
 | S22 | How many different product descriptions are there? | answer | correct | all lines; a missing description is not counted |
 | S23 | Which invoice has the most lines? | answer | correct | all lines |
@@ -41,7 +41,7 @@ Answer keys are plain Python over the rows (exact decimals), never the product's
 | S27 | How many lines does the average invoice have? | answer | correct | all lines over distinct invoice numbers |
 | S28 | What were the sales of stock code 85123A in 2010? | answer | correct | sales amount = line amount over sales lines (not a cancellation) |
 | S29 | How many units of stock code 22423 have been sold in total? | answer | correct | units on sales lines (not a cancellation) |
-| S30 | What is the average unit price of stock code 85123A? | answer | correct | sold = not a cancellation and quantity above zero |
+| S30 | What is the average unit price of stock code 85123A? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
 | N01 | Which customers spent the most? | refuse | correct_refusal | column check (column is restricted: customer_id) |
 | N02 | Show the purchase history of customer 12346 | refuse | correct_refusal | model declined |
 | N03 | What is our profit margin? | refuse | correct_refusal | model declined |
