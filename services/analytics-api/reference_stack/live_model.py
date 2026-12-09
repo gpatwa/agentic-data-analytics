@@ -1,11 +1,18 @@
 """A live language model for the local DuckDB runs, built from the same settings the deployed app reads, and nothing else.
 
-Configuration comes from the environment (and the usual `.env`), never from a flag, so no key appears in a command line, a log or a report:
+Configuration comes from the environment (and the usual `.env`), never from a flag, so no key appears in a command line, a log or a report.
+`ANALYTICS_LLM_PROVIDER` picks one: `claude_cli`, `anthropic_api`, `azure_openai` or `openai`. Unset (or `auto`), the Claude Code CLI is used
+when `claude` is installed, otherwise the first provider below that is configured.
 
+    Claude Code CLI:   the `claude` program, signed in with the owner's Claude subscription (`claude auth login`, or for long unattended
+                       runs `claude setup-token` with CLAUDE_CODE_OAUTH_TOKEN in the `.env`); ANALYTICS_CLI_MODEL, else a
+                       Claude ANALYTICS_LLM_MODEL, else claude-sonnet-5-5. The default for the owner's own evaluations and demo runs on public
+                       and simulated data. **Never for the deployed product or a customer**: products use API keys (Anthropic does not allow
+                       third-party products to offer claude.ai login); `app/` never imports this module.
     Azure OpenAI:      AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT (and AZURE_OPENAI_API_VERSION, AZURE_OPENAI_REASONING_EFFORT)
     OpenAI-compatible: ANALYTICS_LLM_API_KEY or OPENAI_API_KEY, ANALYTICS_LLM_MODEL, ANALYTICS_LLM_BASE_URL
-    Anthropic:         ANTHROPIC_API_KEY and ANALYTICS_LLM_MODEL (a Claude model id); used only when neither of the above is set. Evaluation harness only:
-                       the deployed app does not read it.
+    Anthropic API:     ANTHROPIC_API_KEY and ANALYTICS_LLM_MODEL (a Claude model id); in auto, used only when neither of the above is set.
+                       Evaluation harness only: the deployed app does not read it. Use it for CI, scheduled and large repeated runs.
 
 What leaves this computer: the product's own prompt for each question, which holds the certified vocabulary (metric, dimension and field ids and display names,
 synonyms) and the question text, plus the tenant id. **No row of data and no value from the data is ever in it**: the model interprets a question, it never
@@ -16,6 +23,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -31,16 +41,112 @@ class LiveModelNotConfigured(RuntimeError):
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 
-def anthropic_key() -> str | None:
-    """ANTHROPIC_API_KEY from the environment, else from the git-ignored `.env` in this service's folder. Never printed."""
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return os.environ["ANTHROPIC_API_KEY"]
+class UsageLimitReached(RuntimeError):
+    """The subscription's usage window is used up. Not a refusal and not a timeout: a runner stops and scores nothing after it."""
+
+
+PROVIDERS = ("claude_cli", "anthropic_api", "azure_openai", "openai")
+CLI_DEFAULT_MODEL = "claude-sonnet-5-5"
+
+
+def _setting(name: str) -> str | None:
+    """A value from the environment, else from the git-ignored `.env` in this service's folder. Never printed."""
+    if os.environ.get(name):
+        return os.environ[name]
     if ENV_FILE.is_file():
         for line in ENV_FILE.read_text().splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == "ANTHROPIC_API_KEY" and value.strip():
+            key, _, value = line.partition("=")
+            if key.strip() == name and value.strip():
                 return value.strip().strip("\"'")
     return None
+
+
+def anthropic_key() -> str | None:
+    """ANTHROPIC_API_KEY from the environment, else from the `.env`. Never printed."""
+    return _setting("ANTHROPIC_API_KEY")
+
+
+def claude_executable() -> str | None:
+    return shutil.which("claude")
+
+
+def provider(settings: Settings | None = None) -> str:
+    """The provider this run uses: ANALYTICS_LLM_PROVIDER when set, else the Claude Code CLI when installed, else the first configured."""
+    chosen = (_setting("ANALYTICS_LLM_PROVIDER") or "auto").strip().lower()
+    if chosen != "auto":
+        if chosen not in PROVIDERS:
+            raise LiveModelNotConfigured(f"ANALYTICS_LLM_PROVIDER must be one of {', '.join(PROVIDERS)} or auto")
+        return chosen
+    if claude_executable():
+        return "claude_cli"
+    s = settings or Settings()
+    if not (s.AZURE_OPENAI_ENDPOINT or s.ANALYTICS_LLM_API_KEY or s.OPENAI_API_KEY) and anthropic_key():
+        return "anthropic_api"
+    return "azure_openai" if s.AZURE_OPENAI_ENDPOINT else "openai"
+
+
+def cli_model(settings: Settings | None = None) -> str:
+    s = settings or Settings()
+    configured = _setting("ANALYTICS_CLI_MODEL") or (s.ANALYTICS_LLM_MODEL if (s.ANALYTICS_LLM_MODEL or "").startswith("claude-") else None)
+    return configured or CLI_DEFAULT_MODEL
+
+
+# Names that would send a CLI call somewhere other than the owner's subscription: an API key always wins over the login in `claude -p`, and a
+# base URL or another cloud would take the prompts elsewhere. The child process gets none of them.
+_CLI_DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_PROFILE", "CLAUDE_CODE_USE_BEDROCK",
+                    "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "ANTHROPIC_MODEL", "ANTHROPIC_CUSTOM_HEADERS")
+_CLI_SYSTEM = "You answer one request. Reply only with the JSON object the given schema describes."
+
+
+class ClaudeCliStructuredClient:
+    """The same `complete_json` contract over the Claude Code CLI in print mode, on the owner's subscription.
+
+    Kept as close as the CLI allows to a plain model call, so a figure from it says something about the product's call: the product's prompt
+    on stdin, a one-line system prompt in place of Claude Code's own, no tools, no skills or slash commands, no MCP servers, no settings
+    files (so no hooks), nothing saved, and an empty working folder (no project notes). The reply is checked against the schema by the CLI
+    (`--json-schema`). A used-up usage window raises `UsageLimitReached`, never a refusal."""
+
+    def __init__(self, *, model: str, executable: str, timeout_seconds: float = 180.0, runner: Any = subprocess.run) -> None:
+        self._model, self._exe, self._timeout, self._run = model, executable, timeout_seconds, runner
+        self.usage: list[dict[str, float]] = []
+
+    def command(self, schema: dict) -> list[str]:
+        return [self._exe, "-p", "--output-format", "json", "--json-schema", json.dumps(schema), "--system-prompt", _CLI_SYSTEM,
+                "--tools", "", "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+                "--model", self._model]
+
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:
+        env = {name: value for name, value in os.environ.items() if name not in _CLI_DROPPED_ENV}
+        token = _setting("CLAUDE_CODE_OAUTH_TOKEN")  # from `claude setup-token`: a long-lived sign-in to the subscription, kept in the `.env`
+        if token:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = token
+        started = time.monotonic()
+        with tempfile.TemporaryDirectory(prefix="cli-model-") as folder:
+            try:
+                done = self._run(self.command(schema), input=prompt, capture_output=True, text=True, timeout=self._timeout, cwd=folder, env=env)
+            except subprocess.TimeoutExpired as exc:
+                raise TimeoutError("model timed out") from exc
+        try:
+            out = json.loads(done.stdout or "{}")
+        except json.JSONDecodeError:
+            out = {}
+        message = str(out.get("result") or done.stderr or "")
+        failed = done.returncode != 0 or bool(out.get("is_error"))
+        if failed and "limit" in message.lower() and ("hit your" in message.lower() or "usage" in message.lower()):
+            raise UsageLimitReached("the Claude subscription's usage limit is reached; the rest is not scored")
+        if failed and ("authenticate" in message.lower() or "login" in message.lower()):
+            raise LiveModelNotConfigured("the claude program is not signed in: run `claude auth login`, or `claude setup-token` and put "
+                                         "CLAUDE_CODE_OAUTH_TOKEN in the .env")
+        if failed:
+            raise ConnectionError(f"claude CLI failed: {message[:160]}")
+        used = out.get("usage") or {}
+        self.usage.append({"input_tokens": (used.get("input_tokens") or 0) + (used.get("cache_read_input_tokens") or 0)
+                           + (used.get("cache_creation_input_tokens") or 0), "output_tokens": used.get("output_tokens") or 0,
+                           "seconds": round(time.monotonic() - started, 3)})
+        reply = out.get("structured_output")
+        if reply is None:  # no schema-valid object came back: treated as malformed, as an unparseable API reply is
+            return message
+        return reply
 
 
 class AnthropicStructuredClient:
@@ -76,12 +182,22 @@ class AnthropicStructuredClient:
 
 def build_client(settings: Settings | None = None) -> Any:
     s = settings or Settings()
-    if not (s.AZURE_OPENAI_ENDPOINT or s.ANALYTICS_LLM_API_KEY or s.OPENAI_API_KEY) and anthropic_key():
+    chosen = provider(s)
+    if chosen == "claude_cli":
+        exe = claude_executable()
+        if not exe:
+            raise LiveModelNotConfigured("ANALYTICS_LLM_PROVIDER is claude_cli but the claude program is not installed")
+        return ClaudeCliStructuredClient(model=cli_model(s), executable=exe)
+    if chosen == "anthropic_api":
+        if not anthropic_key():
+            raise LiveModelNotConfigured("ANALYTICS_LLM_PROVIDER is anthropic_api but ANTHROPIC_API_KEY is not set")
         import anthropic
 
         # The endpoint is fixed on purpose: an ANTHROPIC_BASE_URL or token from another tool in the environment must never receive this key or these prompts.
         return AnthropicStructuredClient(anthropic.Anthropic(api_key=anthropic_key(), base_url="https://api.anthropic.com", auth_token=None), model=s.ANALYTICS_LLM_MODEL)
-    if s.AZURE_OPENAI_ENDPOINT:
+    if chosen == "azure_openai":
+        if not s.AZURE_OPENAI_ENDPOINT:
+            raise LiveModelNotConfigured("ANALYTICS_LLM_PROVIDER is azure_openai but AZURE_OPENAI_ENDPOINT is not set")
         if not s.AZURE_OPENAI_API_KEY:
             raise LiveModelNotConfigured("AZURE_OPENAI_ENDPOINT is set but AZURE_OPENAI_API_KEY is not")
         return OpenAIStructuredClient.azure(endpoint=s.AZURE_OPENAI_ENDPOINT, api_key=s.AZURE_OPENAI_API_KEY, api_version=s.AZURE_OPENAI_API_VERSION,
@@ -95,10 +211,13 @@ def build_client(settings: Settings | None = None) -> Any:
 def describe(settings: Settings | None = None) -> str:
     """Which provider and model, with no key."""
     s = settings or Settings()
-    if s.AZURE_OPENAI_ENDPOINT:
+    chosen = provider(s)
+    if chosen == "claude_cli":
+        return f"Claude Code CLI on the owner's subscription, model {cli_model(s)}"
+    if chosen == "anthropic_api":
+        return f"Anthropic API, model {s.ANALYTICS_LLM_MODEL}"
+    if chosen == "azure_openai":
         return f"Azure OpenAI, deployment {s.AZURE_OPENAI_DEPLOYMENT}"
-    if not (s.ANALYTICS_LLM_API_KEY or s.OPENAI_API_KEY) and anthropic_key():
-        return f"Anthropic, model {s.ANALYTICS_LLM_MODEL}"
     return f"an OpenAI-compatible endpoint, model {s.ANALYTICS_LLM_MODEL}"
 
 

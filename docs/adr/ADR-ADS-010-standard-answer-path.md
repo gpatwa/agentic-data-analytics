@@ -21,7 +21,8 @@ the query. Design: `docs/design/TWO_ANSWER_PATHS_STRATEGY.md`.
 3. **A standard answer is never presented as certified.** The server sets `certified: false` on the outcome; the screen labels the
    number, shows the model's reading and the SQL; agents get the same field. Recipes and actions use certified answers only.
 4. **The model-written query is bounded by the engine, not by trust in the model**: one read-only statement, a function and table
-   allowlist, views with the restricted and confidential columns removed (the path refuses to run if a wiring does not remove them),
+   allowlist, the permitted columns copied into memory with the restricted and confidential ones removed and no file readable by the
+   engine (the path refuses to run if a wiring does not do both; N1 of the security review read a hidden column from the file before),
    external access off, configuration locked, cost, time, memory and row caps. The model sees column names and types, the certified
    vocabulary and the question; never a row.
 5. **Graduation to certified needs a person.** "Verify and certify" turns a standard answer into a new contract version only for a

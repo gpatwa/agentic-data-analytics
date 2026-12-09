@@ -178,7 +178,7 @@ class Env:
             recorded = {_norm(q): r for q, r in standard.items() if q != "notes"}
             restricted = restricted_columns([document])
             # The standard path gets its own gateway: the restricted columns do not exist in the views it can query. The certified path keeps the first one.
-            data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted), tables=describe_parquet(dataset.sources),
+            data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
                               vocabulary=certified_vocabulary(document), restricted_columns=restricted)
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
