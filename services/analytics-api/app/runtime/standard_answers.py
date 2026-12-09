@@ -8,7 +8,8 @@ never for a recipe step, and never for a tenant that turned "Certified answers o
 starts only once the certified path has said no.
 
 What holds: the query goes through the same read-only gateway as certified queries (one statement, allowlisted tables and functions,
-external access off, cost, row and time limits). Columns that a certified contract classifies as restricted or confidential are never
+external access off, cost, row and time limits), after the join guard and a check that filter values exist
+(`app.runtime.value_grounding`). Columns that a certified contract classifies as restricted or confidential are never
 shown to the model and a query naming one is rejected, as is `SELECT *`. Since S2 (`reference_stack/e2e_standard_eval.py`) the gateway
 must also not have them at all (`DuckDBGateway(hidden_columns=...)`): the name check alone missed spellings that name no column, so a
 wiring whose gateway still has a restricted column runs nothing. The answer is labelled not certified everywhere (`certified:
@@ -55,6 +56,7 @@ from app.execution.gateway import (
     QueryRejected,
 )
 from app.execution.join_guard import CertifiedJoin, check_joins
+from app.runtime.value_grounding import check_values
 
 PROMPT_VERSION = "standard-sql-v5"  # v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
@@ -98,6 +100,7 @@ class TenantData:
     definitions: str | None = None
     restricted_columns: frozenset[str] = frozenset()
     joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
+    known_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # column -> its certified values; a filter on any other is refused (G3)
 
 
 @dataclass(frozen=True)
@@ -254,7 +257,9 @@ class StandardAnswerService:
     def _run(self, sql: str, data: TenantData) -> ExecutionResult:
         """Every check a query passes before and while it runs. The model's queries and a person's own query go through this one place."""
         check_columns(sql, data.restricted_columns)
-        check_joins(sql, data.tables, data.joins, dialect=getattr(data.gateway, "dialect", "duckdb"))
+        dialect = getattr(data.gateway, "dialect", "duckdb")
+        check_joins(sql, data.tables, data.joins, dialect=dialect)
+        check_values(sql, data.known_values, dialect=dialect)
         return data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
 
     def _write_and_run(self, request_id: str, question: str, data: TenantData, attempts: list[dict]) -> StandardRecord:
