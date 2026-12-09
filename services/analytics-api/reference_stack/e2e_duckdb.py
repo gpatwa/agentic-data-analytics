@@ -31,7 +31,12 @@ from fastapi.testclient import TestClient
 from app.api_v2 import V2Runtime, build_v2_router
 from app.compiler import DuckDBCompilerAdapter
 from app.compiler.service import CertifiedIntentCompiler
-from app.context.registry_context import CertifiedContracts, certified_vocabulary, context_from_contract
+from app.context.registry_context import (
+    CertifiedContracts,
+    certified_definitions,
+    certified_vocabulary,
+    context_from_contract,
+)
 from app.execution import DuckDBGateway
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.pilot_wiring import GovernedRuntime
@@ -179,7 +184,8 @@ class Env:
             restricted = restricted_columns([document])
             # The standard path gets its own gateway: the restricted columns do not exist in the views it can query. The certified path keeps the first one.
             data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
-                              vocabulary=certified_vocabulary(document), restricted_columns=restricted)
+                              vocabulary=certified_vocabulary(document), definitions=certified_definitions(document),
+                              restricted_columns=restricted)
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),

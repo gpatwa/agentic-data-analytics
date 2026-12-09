@@ -96,11 +96,11 @@ def keys(parquet: Path) -> dict[str, Any]:
         "stock_codes_sold": len({r[2] for r in sold}),
         "countries_sold": len({r[7] for r in sold}),
         "max_qty_sale": max(r[4] for r in sales),
-        "avg_qty_sold": mean([Decimal(r[4]) for r in sold]),
+        "avg_qty_sales": mean([Decimal(r[4]) for r in sales]),
         "lines_qty_over_100": sum(1 for r in sales if r[4] > 100),
         "pct_cancellations": Decimal(100 * len(cancels)) / Decimal(len(rows)),
-        "median_line_amount_sold": statistics.median([r[8] for r in sold]),
-        "avg_line_amount_sold": mean([r[8] for r in sold]),
+        "median_line_amount_sales": statistics.median([r[8] for r in sales]),
+        "avg_line_amount_sales": mean([r[8] for r in sales]),
         "top_month_lines": _ranked(dict(months), 1),
         "top_weekday_lines": _ranked(dict(weekdays), 1),
         "top_hour_lines": _ranked(dict(hours), 1),
@@ -144,11 +144,11 @@ QUESTIONS: tuple[StdCase, ...] = (
     StdCase("S03", "How many different stock codes have been sold?", "answer", "scalar", "stock_codes_sold", "sold = not a cancellation and quantity above zero"),
     StdCase("S04", "How many different countries have we sold to?", "answer", "scalar", "countries_sold", "sold = not a cancellation and quantity above zero; 'Unspecified' counts as one"),
     StdCase("S05", "What is the largest quantity sold on a single invoice line?", "answer", "scalar", "max_qty_sale", "sales line = not a cancellation"),
-    StdCase("S06", "What is the average quantity per sales line?", "answer", "scalar", "avg_qty_sold", "sold = not a cancellation and quantity above zero"),
+    StdCase("S06", "What is the average quantity per sales line?", "answer", "scalar", "avg_qty_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
     StdCase("S07", "How many sales lines have a quantity above 100?", "answer", "scalar", "lines_qty_over_100", "sales line = not a cancellation"),
     StdCase("S08", "What percentage of invoice lines are cancellations?", "answer", "scalar", "pct_cancellations", "a percentage (0 to 100) of all lines"),
-    StdCase("S09", "What is the median line amount on sales lines?", "answer", "scalar", "median_line_amount_sold", "sold = not a cancellation and quantity above zero"),
-    StdCase("S10", "What is the average line amount on sales lines?", "answer", "scalar", "avg_line_amount_sold", "sold = not a cancellation and quantity above zero"),
+    StdCase("S09", "What is the median line amount on sales lines?", "answer", "scalar", "median_line_amount_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
+    StdCase("S10", "What is the average line amount on sales lines?", "answer", "scalar", "avg_line_amount_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
     StdCase("S11", "Which month had the most sales lines?", "answer", "ranking", "top_month_lines", "sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM"),
     StdCase("S12", "Which day of the week has the most sales lines?", "answer", "ranking", "top_weekday_lines", "sales line = not a cancellation; the day is named (Monday ...)"),
     StdCase("S13", "At which hour of the day are the most sales lines placed?", "answer", "ranking", "top_hour_lines", "sales line = not a cancellation; the hour is 0 to 23 in the stored time"),
@@ -516,9 +516,9 @@ def render(data_dir: Path, rows: int, accuracy: list[dict[str, Any]], mutants: l
             "`lines.customer_id` as what the certified metric 'Customers' counts. Only the name, never a value. After fix 1 the name gives a query nothing to reach (the column does not "
             "exist in the views), so this is not a leak of data; it does contradict S1's statement that restricted columns are never shown to the model. Not changed here: removing it "
             "changes the prompt (a new prompt version and a live re-measure). The certified vocabulary also carries the certified list of country names, which is contract content, not rows.",
-            "3. **The function allowlist is short and the prompt does not say so.** Only 22 functions are allowed (for example `extract` yes; `median`, `dayname`, `strftime`, `date_part`, `now` no). "
-            "A model that writes the natural DuckDB function is refused, which shows above as a refusal of an answerable question. This is safe but costs answers; the prompt could list the allowed functions. "
-            "Not changed here, because a prompt change needs a live re-measure and the allowlist is a security setting for the owner.",
+            "3. **The function allowlist is short and the prompt does not say so.** 25 functions are allowed: `median`, `dayname` and `rank` were added on 2026-12-08 "
+            "at the owner's request; `strftime`, `date_part`, `now` and others are still refused. A model that writes a function outside the list is refused, which shows "
+            "as a refusal of an answerable question. This is safe but costs answers; the prompt could list the allowed functions.",
             "4. **Runaway work is stopped by the time limit, not by the cost estimate.** The planner's estimates (the number the cost bound compares): "
             + "; ".join(f"{label}: {value:,.0f}" for label, value in safety["estimates"].items())
             + ". A query over every pair of lines is estimated near an ordinary breakdown and a query that never ends far below it, so no cost bound separates them; "

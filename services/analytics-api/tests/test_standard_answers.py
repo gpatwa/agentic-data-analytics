@@ -76,7 +76,7 @@ def test_an_uncovered_question_gets_a_standard_answer_labelled_not_certified_tha
     src = f"read_parquet('{(data / 'online_retail_ii.parquet').as_posix()}')"
     (key,) = duckdb.connect().execute(f"SELECT round(avg(unit_price), 2) FROM {src} WHERE is_cancellation = false AND quantity > 0").fetchone()
     assert Decimal(out["result"]["rows"][0][0]) == Decimal(str(key))
-    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v1"
+    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v2"
     assert any(a.startswith("Standard answer:") and "no certified definition" in a for a in out["assumptions"])
     again = env.client.get(f"{URL}/runs/{body['run_id']}", params={"purpose": PURPOSE}, headers={"Authorization": f"Bearer {env.stack.token('requester')}"}).json()
     assert again["outcome"]["certified"] is False and again["outcome"]["result"] == out["result"]  # status returns the same answer, made once
@@ -164,3 +164,79 @@ def test_count_star_is_allowed_but_a_star_projection_is_not():
     check_columns("SELECT count(*) AS n FROM t", frozenset())
     with pytest.raises(QueryRejected):
         check_columns("SELECT t.* FROM t", frozenset())
+
+
+def _retail_document(**changes):
+    from packages.platform_contracts.semantic import SemanticRegistryDocument
+
+    raw = {**retail.contract(3), "lifecycle": "certified"}  # a certified copy for the test; the shipped file is certified through its own gate
+    for key, value in changes.items():
+        raw["contract"][key] = value(raw["contract"][key])
+    return SemanticRegistryDocument.model_validate(raw)
+
+
+def test_the_certified_definitions_spell_out_sales_lines_and_each_metric_filter():
+    import json
+
+    from app.context.registry_context import certified_definitions
+
+    defs = json.loads(certified_definitions(_retail_document()))
+    assert defs["named_filters"]["sales_lines"] == "is_cancellation = false"
+    assert defs["named_filters"]["merchandise_lines"].startswith("stock_code NOT IN ('POST', ")
+    metrics = {m["metric"]: m for m in defs["metrics"]}
+    assert metrics["sales_amount"]["column"] == "line_amount" and metrics["sales_amount"]["always_where"] == "is_cancellation = false"
+    assert metrics["goods_sales"]["always_where"].startswith("is_cancellation = false AND stock_code NOT IN")
+    assert "customers" not in metrics  # its column (customer_id) is restricted: never offered to the model
+    assert "customer_id" not in certified_definitions(_retail_document())
+
+
+def test_definitions_leave_out_identity_filters_and_metrics_they_cannot_state_whole():
+    import json
+
+    from app.context.registry_context import certified_definitions
+
+    def identity_sales_filter(filters):
+        for f in filters:
+            if f["id"] == "sales_lines":
+                f.update(value_source="identity_claim", literal_value=None)
+        return filters
+
+    defs = json.loads(certified_definitions(_retail_document(filters=identity_sales_filter)))
+    assert "sales_lines" not in defs["named_filters"]
+    # A metric whose required filter cannot be written out is not offered at all, rather than offered without it.
+    assert not {m["metric"] for m in defs["metrics"]} & {"sales_amount", "units_sold", "goods_sales", "sales_invoices"}
+    assert "invoice_lines" in {m["metric"] for m in defs["metrics"]}
+    with pytest.raises(ValueError):
+        from packages.platform_contracts.semantic import SemanticRegistryDocument
+
+        certified_definitions(SemanticRegistryDocument.model_validate({**retail.contract(3), "lifecycle": "draft"}))
+
+
+def test_the_prompt_carries_the_definitions_before_the_question():
+    data = TenantData(gateway=None, tables={"t": (Column("is_cancellation", "BOOLEAN"),)}, definitions='{"named_filters":{"sales_lines":"is_cancellation = false"}}')
+    prompt = build_prompt("Average quantity per sales line?", data)
+    assert "Certified definitions" in prompt and "is_cancellation = false" in prompt
+    assert prompt.index("Certified definitions") < prompt.index("Request:")
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT median(line_amount) AS m FROM online_retail_ii",
+    "SELECT dayname(invoice_ts) AS d, count(*) AS n FROM online_retail_ii GROUP BY 1",
+    "SELECT stock_code, rank() OVER (ORDER BY sum(line_amount) DESC) AS r FROM online_retail_ii GROUP BY 1",
+])
+def test_median_dayname_and_rank_are_allowed(sql):
+    from app.execution.validation import validate_read_only_sql
+
+    validate_read_only_sql(sql, dialect="duckdb", allowed_tables={"online_retail_ii"})
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT now() AS t FROM online_retail_ii",
+    "SELECT read_text('/etc/passwd') AS x FROM online_retail_ii",
+    "SELECT dense_rank() OVER (ORDER BY quantity) AS r FROM online_retail_ii",
+])
+def test_other_functions_stay_refused(sql):
+    from app.execution.validation import validate_read_only_sql
+
+    with pytest.raises(QueryRejected, match="function is not allowed"):
+        validate_read_only_sql(sql, dialect="duckdb", allowed_tables={"online_retail_ii"})

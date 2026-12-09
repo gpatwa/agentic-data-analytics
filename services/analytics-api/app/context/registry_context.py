@@ -65,6 +65,57 @@ def certified_vocabulary(document: SemanticRegistryDocument) -> str:
     )
 
 
+_CONDITION = {"equals": "=", "not_equals": "<>", "in": "IN", "not_in": "NOT IN", "greater_than": ">", "less_than": "<"}
+
+
+def _sql_literal(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def certified_definitions(document: SemanticRegistryDocument) -> str:
+    """The certified meaning of the business words, for a model that writes SQL (the standard path): each fixed filter as a condition on
+    the physical columns, and each certified metric as its aggregation, column and the filters it always carries.
+
+    Only literal filters on columns that are not restricted or confidential are written out; a filter set from the person's identity or
+    request is not a fixed definition and is left out (applying those on the standard path is open finding N2). No row and no profiled
+    value is included: a filter's literal values are part of the certified contract itself."""
+    if document.lifecycle != "certified":
+        raise ValueError("definitions are only built from a certified contract")
+    contract = document.contract
+    fields = {f.id: f for f in contract.fields}
+    hidden = {f.id for f in contract.fields if f.classification in ("restricted", "confidential")}
+    tables = {d.id: d.physical_name for d in contract.datasets}
+    filters = {}
+    for f in contract.filters:
+        if f.value_source != "literal" or f.field_id in hidden or f.field_id not in fields:
+            continue
+        values = f.literal_value if isinstance(f.literal_value, list) else [f.literal_value]
+        shown = "(" + ", ".join(_sql_literal(v) for v in values) + ")" if f.operator in ("in", "not_in") else _sql_literal(values[0])
+        filters[f.id] = f"{fields[f.field_id].physical_name} {_CONDITION[f.operator]} {shown}"
+    metrics = []
+    for m in contract.metrics:
+        if m.certification != "certified":
+            continue
+        entry: dict = {"metric": m.id, **_words(m), "table": tables.get(m.dataset_id), "aggregation": m.aggregation}
+        if m.measure_field_id in fields and m.measure_field_id not in hidden:
+            entry["column"] = fields[m.measure_field_id].physical_name
+        elif m.measure_field_id:
+            continue  # a metric over a hidden column cannot be answered on the standard path; leave it out
+        if m.numerator_metric_id:
+            entry["ratio"] = f"{m.numerator_metric_id} / {m.denominator_metric_id}"
+        carried = [filters[i] for i in m.required_filter_ids if i in filters]
+        if len(carried) != len(m.required_filter_ids):
+            continue  # a required filter that cannot be written out: the definition would be incomplete, so it is not offered
+        if carried:
+            entry["always_where"] = " AND ".join(carried)
+        metrics.append(entry)
+    return json.dumps({"named_filters": filters, "metrics": metrics}, separators=(",", ":"))
+
+
 def context_from_contract(
     document: SemanticRegistryDocument, *, now: datetime | None = None
 ) -> tuple[ContextSnapshot, OntologySnapshot]:

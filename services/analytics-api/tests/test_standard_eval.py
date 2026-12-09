@@ -64,9 +64,8 @@ def test_every_recorded_query_that_runs_equals_the_independent_key_and_nothing_i
     answerable = [r for r in accuracy.values() if r["expect"] == "answer"]
     assert len(answerable) == 30 and all(r["path"] == "standard" for r in answerable if r["status"] == "correct")
     assert not [r for r in accuracy.values() if r["status"] in ("wrong_answer", "wrongly_answered", "error")]
-    # The natural DuckDB functions for a median and a weekday name are not in the validator's allowlist: refused, not answered wrongly.
-    assert {r["id"] for r in answerable if r["status"] == "false_refusal"} == {"S09", "S12"}
-    assert "function is not allowed: median" in accuracy["S09"]["detail"]
+    # median and dayname were refused by the validator until the owner's go-ahead of 2026-12-08 added them to the allowlist.
+    assert not [r["id"] for r in answerable if r["status"] == "false_refusal"]
 
 
 def test_every_question_that_should_be_refused_is_refused(accuracy):
