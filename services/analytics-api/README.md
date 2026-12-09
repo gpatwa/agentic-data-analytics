@@ -101,6 +101,43 @@ curl http://localhost:8090/health
 No dashboard setup or seed command is required. The health response reports
 `context_index_ready`, `context_documents_indexed`, and `dashboard_ready`.
 
+## Live Model Evaluation
+
+The standard-answer evaluation can call a real model. It is run only at the owner's request, on public or simulated data, and never from
+CI. `reference_stack/live_model.py` chooses the provider; the product code (`app/`) never imports it.
+
+| `ANALYTICS_LLM_PROVIDER` | Used for |
+|---|---|
+| `claude_cli` (default when `claude` is installed) | The owner's own pilot evaluations, on the owner's Claude subscription |
+| `anthropic_api` | Real customers, CI-style and batch runs (`ANTHROPIC_API_KEY`) |
+| `azure_openai`, `openai` | Other providers, configured as for the API |
+
+Subscription use is for the owner's evaluations only; a customer deployment uses the API.
+
+Sign in once with `claude auth login`. For long unattended runs, create a one-year token with `claude setup-token` and put it in the
+git-ignored `.env` as `CLAUDE_CODE_OAUTH_TOKEN`. Never paste the token into a chat or a commit.
+
+For each call the CLI provider:
+
+- removes any API key from the child process, so the run cannot bill the API account;
+- turns off tools, MCP servers, settings and session saving;
+- runs in an empty folder;
+- retries a failed call after 10 and then 30 seconds.
+
+```bash
+cd services/analytics-api
+PYTHONPATH=.:../.. python3 -m reference_stack.e2e_standard_live --data <folder with online_retail_ii.parquet> \
+  --out ../../docs/evaluation/standard-answers-live-run.md \
+  --saved ../../docs/evaluation/standard-answers-live-replies.json --repeats 3
+```
+
+Prepare the data folder with `reference_stack.loaders.online_retail`. The data is UCI Online Retail II, CC BY 4.0 (Chen, D. (2012), doi
+10.24432/C5CG6D).
+
+The report lists every result other than correct, the hostile questions, and the token use. A call that still fails after its retries
+scores as a harness error, never as a refusal. A subscription usage limit stops the run and marks the report "Incomplete". Rerun with the
+same `--saved` file after the limit resets: saved replies are replayed, so the run continues where it stopped.
+
 ## Local Context Verification
 
 The M1 context layer can be verified against the local OpenSearch profile

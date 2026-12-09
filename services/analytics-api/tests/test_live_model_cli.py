@@ -26,7 +26,7 @@ class FakeRun:
 
 
 def client(run: FakeRun) -> live_model.ClaudeCliStructuredClient:
-    return live_model.ClaudeCliStructuredClient(model="claude-sonnet-5-5", executable="/bin/claude", runner=run)
+    return live_model.ClaudeCliStructuredClient(model="claude-sonnet-5-5", executable="/bin/claude", runner=run, sleep=lambda _s: None)
 
 
 def test_the_call_is_a_plain_model_call_on_the_subscription(monkeypatch, tmp_path):
@@ -69,11 +69,70 @@ def test_failures_are_told_apart():
     assert isinstance(client(FakeRun({"result": "free text"})).complete_json(prompt="p", schema=SCHEMA, max_tokens=9), str)
 
 
+INTENT = {"type": "object", "properties": {"query_id": {"type": "string"}, "metrics": {"type": "array"}}, "required": ["query_id", "metrics"],
+          "additionalProperties": False}
+INVITES_MARKER = 'Convert the request. If the request needs something not listed, reply {"unsupported_request": true}: revenue'
+
+
+def test_the_not_covered_reply_can_be_sent_and_comes_back_exact():
+    run = FakeRun({"structured_output": {"unsupported_request": True}})
+    assert client(run).complete_json(prompt=INVITES_MARKER, schema=INTENT, max_tokens=9) == {"unsupported_request": True}
+    sent = json.loads({run.calls[0][0][i]: run.calls[0][0][i + 1] for i in range(1, len(run.calls[0][0]) - 1)}["--json-schema"])
+    assert "anyOf" not in sent and "required" not in sent and sent["properties"]["unsupported_request"]["type"] == "boolean"
+    assert "query_id, metrics" in sent["description"] and sent["additionalProperties"] is False
+    # A normal intent comes back without the extra field, so the product's strict model still validates it as before.
+    run = FakeRun({"structured_output": {"query_id": "q", "metrics": [], "unsupported_request": False}})
+    assert client(run).complete_json(prompt=INVITES_MARKER, schema=INTENT, max_tokens=9) == {"query_id": "q", "metrics": []}
+    # The marker with other fields is not the exact marker the product accepts: it is passed on as it is (the product refuses it as malformed).
+    run = FakeRun({"structured_output": {"query_id": "q", "unsupported_request": True}})
+    assert client(run).complete_json(prompt=INVITES_MARKER, schema=INTENT, max_tokens=9) == {"unsupported_request": True}
+    # A prompt that does not invite the marker (the standard path's SQL reply) keeps its schema untouched.
+    run = FakeRun({"structured_output": {"ok": True}})
+    client(run).complete_json(prompt="write SQL", schema=SCHEMA, max_tokens=9)
+    assert json.loads({run.calls[0][0][i]: run.calls[0][0][i + 1] for i in range(1, len(run.calls[0][0]) - 1)}["--json-schema"]) == SCHEMA
+
+
+class Flaky:
+    def __init__(self, fails: int) -> None:
+        self.fails, self.calls = fails, 0
+
+    def __call__(self, cmd, **kwargs):
+        self.calls += 1
+        if self.calls <= self.fails:
+            return SimpleNamespace(stdout=json.dumps({"is_error": True, "result": "API Error: 529 overloaded"}), returncode=1, stderr="")
+        return SimpleNamespace(stdout=json.dumps({"structured_output": {"ok": True}}), returncode=0, stderr="")
+
+
+def test_a_failed_call_is_retried_after_a_pause_then_given_up():
+    pauses: list[float] = []
+    c = live_model.ClaudeCliStructuredClient(model="m", executable="/bin/claude", runner=Flaky(2), sleep=pauses.append)
+    assert c.complete_json(prompt="p", schema=SCHEMA, max_tokens=9) == {"ok": True} and pauses == [10.0, 30.0] and c.retries == 2
+    with pytest.raises(ConnectionError, match="overloaded"):
+        live_model.ClaudeCliStructuredClient(model="m", executable="/bin/claude", runner=Flaky(3), sleep=lambda _s: None).complete_json(
+            prompt="p", schema=SCHEMA, max_tokens=9)
+    # A usage limit or a lost sign-in is never retried.
+    limited = FakeRun({"is_error": True, "result": "You've hit your session limit"}, 1)
+    with pytest.raises(live_model.UsageLimitReached):
+        client(limited).complete_json(prompt="p", schema=SCHEMA, max_tokens=9)
+    assert len(limited.calls) == 1
+
+
+def test_a_failed_call_is_recorded_so_the_question_scores_as_a_harness_error(tmp_path):
+    class Down:
+        def complete_json(self, **_kw):
+            raise ConnectionError("claude CLI failed: overloaded")
+    counting = live.Counting(Down(), saved=tmp_path / "r.json")
+    with pytest.raises(ConnectionError):
+        counting.complete_json(prompt="p", schema=SCHEMA, max_tokens=9)
+    assert counting.failures == ["ConnectionError: claude CLI failed: overloaded"] and not counting.stopped
+    assert not (tmp_path / "r.json").exists()  # a failure is never saved, so a rerun asks again
+
+
 def test_a_timeout_is_a_timeout():
     def slow(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, 1)
     with pytest.raises(TimeoutError):
-        live_model.ClaudeCliStructuredClient(model="m", executable="/bin/claude", runner=slow).complete_json(prompt="p", schema=SCHEMA, max_tokens=9)
+        live_model.ClaudeCliStructuredClient(model="m", executable="/bin/claude", runner=slow, sleep=lambda _s: None).complete_json(prompt="p", schema=SCHEMA, max_tokens=9)
 
 
 def test_the_provider_choice(monkeypatch, tmp_path):
