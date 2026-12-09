@@ -8,6 +8,9 @@ Two tables may be joined only on a join the certified contract states, and a sum
   average, a median or a non-distinct count over that table's columns, in the same query step, would count each row several times, so it is
   refused with the fix (aggregate the "many" table first in a WITH step and join the result). A distinct count, MIN and MAX are unaffected.
 
+- A series (`range`, `generate_series`) joined to a table can repeat its rows too, and has no certified key, so a sum or average over a
+  table's column is refused in a query step that also reads a series: aggregate the table in a WITH step and join that to the series.
+
 The checks apply to base tables. A side that is a WITH step or a subquery has no certified keys and is not checked: that is how a correct
 query aggregates first, and it is also a way round the checks, so an answer from the standard path is still labelled not certified."""
 
@@ -24,7 +27,7 @@ from sqlglot.errors import SqlglotError
 from app.execution.gateway import QueryRejected
 
 _ONE_SIDE = {"many_to_one": "right", "one_to_many": "left"}  # one_to_one: neither side repeats the other
-_INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,
+_INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Mode, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,
              exp.Variance, exp.VariancePop)
 
 
@@ -70,6 +73,9 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
         return None
 
     from_ = select.args.get("from_") or select.args.get("from")
+    sources = [from_.this] if from_ is not None else []
+    sources += [join.this for join in select.args.get("joins") or []]
+    series = any(isinstance(s, exp.Table) and isinstance(s.this, exp.GenerateSeries) for s in sources)
     if from_ is not None:
         add(from_.this)
     edges: list[tuple[str, str, str | None]] = []  # (alias, alias, the alias on the "one" side, or None)
@@ -90,6 +96,11 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
             continue
         for other, keys in pairs.items():
             edges.append(_certified_edge(other, right, keys, base, joins))
+    if series:
+        for alias, column, function in _aggregated_columns(select, base, columns):
+            raise QueryRejected(
+                f"{function} over {base[alias]}.{column} in a query step that also reads a generate_series or range series could count a row several times; "
+                f"aggregate {base[alias]} first in a WITH step and join the result to the series")
     if not edges:
         return
     for alias, column, function in _aggregated_columns(select, base, columns):

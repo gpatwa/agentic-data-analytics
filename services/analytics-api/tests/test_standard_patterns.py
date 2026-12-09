@@ -134,6 +134,19 @@ def _yoy_key() -> list[tuple]:
     return out
 
 
+SPINE_Q = "What were store 103's sales in each month from June to November 2019, including months with none?"
+QUESTIONS[SPINE_Q] = """
+WITH monthly AS (SELECT date_trunc('month', sold_at) AS m, sum(amount) AS total FROM store_sales WHERE store_id = 103 GROUP BY 1)
+SELECT s.m, coalesce(monthly.total, 0) AS total
+FROM generate_series(DATE '2019-06-01', DATE '2019-11-01', INTERVAL 1 MONTH) s(m)
+LEFT JOIN monthly ON monthly.m = s.m ORDER BY s.m"""
+
+
+def _spine_key() -> list[tuple]:
+    return [(2019, month, sum((a for _, store, a, when in SPEND if store == 103 and (when.year, when.month) == (2019, month)), Decimal("0.00")))
+            for month in range(6, 12)]
+
+
 @pytest.fixture(scope="module")
 def service(tmp_path_factory):
     folder = tmp_path_factory.mktemp("patterns")
@@ -193,6 +206,12 @@ def test_year_on_year_growth_with_lag(service):
     got = [(int(y), p, Decimal(c), None if pr is None else Decimal(pr), None if r is None else float(r)) for y, p, c, pr, r in _rows(service(YOY_Q))]
     assert got == _yoy_key()
     assert (2020, 102, Decimal("0.00"), Decimal("800.00"), -100.0) in got and (2021, 102, Decimal("300.00"), Decimal("0.00"), None) in got  # no division by zero
+
+
+def test_a_date_spine_shows_the_months_with_no_sales(service):
+    got = [(m.year, m.month, Decimal(t)) for m, t in _rows(service(SPINE_Q))]
+    assert got == _spine_key()
+    assert (2019, 8, Decimal("0.00")) in got and len(got) == 6  # a month with no sale is shown as zero, not left out
 
 
 def test_the_expanding_median_is_still_refused_row_generators_are_not_allowed(service):

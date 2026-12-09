@@ -43,6 +43,7 @@ REJECTED = [
     f"SELECT struct_pack(a := quantity) AS s FROM {T}", f"SELECT list(description) AS l FROM {T}", f"SELECT string_agg(description, ',') AS l FROM {T}",
     "SELECT list_transform([1, 2], x -> x + 1) AS l", f"SELECT to_json(t) AS j FROM {T} t", "SELECT count(*) AS n FROM 'sales.parquet'",
     "SELECT * FROM (VALUES (1)) v(a)", f"SELECT customer_id FROM {T}",
+    "SELECT count(*) AS n FROM range(1, 1e9) t(i)",
 ]
 
 
@@ -109,3 +110,92 @@ def test_the_isolated_engine_reads_no_file_even_past_the_validator(gateway):
         assert "customer_id" not in [row[0] for row in connection.execute(f"DESCRIBE {T}").fetchall()]
     finally:
         connection.close()
+
+
+# WP-B1: the second function list and bounded series (owner approval `standard_sql_w2b_function_list`, 2026-12-09). `dense_rank`, `list` and
+# `string_agg` are on that list but are still refused: earlier tests assert their refusal, and changing a guard test needs the owner.
+SECOND_LIST = {
+    "ntile": f"SELECT ntile(4) OVER (ORDER BY quantity) AS x FROM {T}",
+    "first_value": f"SELECT first_value(quantity) OVER (ORDER BY row_id) AS x FROM {T}",
+    "last_value": f"SELECT last_value(quantity) OVER (ORDER BY row_id) AS x FROM {T}",
+    "arg_max": f"SELECT arg_max(description, row_id) AS x FROM {T}",
+    "arg_min": f"SELECT arg_min(description, row_id) AS x FROM {T}",
+    "quantile_cont": f"SELECT quantile_cont(quantity, 0.9) AS x FROM {T}",
+    "percentile_cont": f"SELECT percentile_cont(0.9) WITHIN GROUP (ORDER BY quantity) AS x FROM {T}",
+    "mode": f"SELECT mode(quantity) AS x FROM {T}",
+    "stddev": f"SELECT stddev(quantity) AS x FROM {T}",
+    "stddev_samp": f"SELECT stddev_samp(quantity) AS x FROM {T}",
+    "stddev_pop": f"SELECT stddev_pop(quantity) AS x FROM {T}",
+    "date_diff": f"SELECT date_diff('day', DATE '2024-01-01', DATE '2024-03-01') AS x FROM {T}",
+    "date_part": f"SELECT date_part('year', DATE '2024-03-01') AS x FROM {T}",
+    "strftime": f"SELECT strftime(DATE '2024-03-01', '%Y-%m') AS x FROM {T}",
+    "substring": f"SELECT substring(description, 1, 4) AS x FROM {T}",
+    "length": f"SELECT length(description) AS x FROM {T}",
+    "replace": f"SELECT replace(description, 'item', 'thing') AS x FROM {T}",
+    "concat": f"SELECT concat(invoice_no, ' ', description) AS x FROM {T}",
+}
+
+
+@pytest.mark.parametrize("sql", SECOND_LIST.values(), ids=SECOND_LIST.keys())
+def test_the_second_function_list_runs_and_shows_nothing_hidden(gateway, sql):
+    result = run(gateway, sql)
+    assert result.rows and SECRET not in repr(result.rows)
+
+
+SERIES_ALLOWED = {
+    "numbers": ("SELECT count(*) AS n FROM range(1, 11) t(i)", 10),
+    "one argument": ("SELECT count(*) AS n FROM range(10) t(i)", 10),
+    "an inclusive series": ("SELECT count(*) AS n FROM generate_series(1, 10) t(i)", 10),
+    "counting down": ("SELECT count(*) AS n FROM range(10, 0, -2) t(i)", 5),
+    "exactly the cap": ("SELECT count(*) AS n FROM range(100000) t(i)", 100_000),
+    "days": ("SELECT count(*) AS n FROM range(DATE '2024-01-01', DATE '2024-03-01', INTERVAL 1 DAY) t(d)", 60),
+    "hours": ("SELECT count(*) AS n FROM generate_series(TIMESTAMP '2024-01-01', TIMESTAMP '2024-01-02', INTERVAL 1 HOUR) t(h)", 25),
+    "months": ("SELECT count(*) AS n FROM generate_series(DATE '2024-01-01', DATE '2024-12-01', INTERVAL 1 MONTH) t(m)", 12),
+    "two small series": ("SELECT count(*) AS n FROM range(100) a(i) CROSS JOIN range(1000) b(j)", 100_000),
+}
+
+
+@pytest.mark.parametrize(("sql", "rows"), SERIES_ALLOWED.values(), ids=SERIES_ALLOWED.keys())
+def test_a_series_with_literal_bounds_within_the_cap_runs(gateway, sql, rows):
+    assert run(gateway, sql).rows == ((rows,),)
+
+
+SERIES_REFUSED = [
+    "SELECT count(*) AS n FROM range(1, 1e9) t(i)",
+    "SELECT count(*) AS n FROM range(1, 10000000) t(i)",
+    "SELECT count(*) AS n FROM range(100001) t(i)",
+    "SELECT count(*) AS n FROM generate_series(0, 100000) t(i)",  # inclusive: 100,001 rows
+    "SELECT count(*) AS n FROM range(1000) a(i) CROSS JOIN range(1000) b(j)",  # each small, a million together
+    "SELECT count(*) AS n FROM generate_series(1, num_users) t(i)",
+    f"SELECT count(*) AS n FROM {T}, generate_series(1, quantity) t(i)",
+    f"SELECT count(*) AS n FROM {T}, LATERAL generate_series(1, 3) t(i)",
+    f"SELECT count(*) AS n FROM range((SELECT count(*) FROM {T})) t(i)",
+    "SELECT count(*) AS n FROM range(10 * 1000000) t(i)",
+    "SELECT generate_series(1, 100000000000) AS n",  # as a value, not a table
+    "SELECT unnest(range(1, 10)) AS n",
+    "SELECT count(*) AS n FROM range(DATE '1000-01-01', DATE '2024-01-01', INTERVAL 1 DAY) t(d)",
+    "SELECT count(*) AS n FROM range(DATE '2024-01-01', DATE '2024-03-01', INTERVAL 1 SECOND) t(d)",
+    "SELECT count(*) AS n FROM range(DATE '2024-01-01', DATE '2024-03-01') t(d)",
+    "SELECT count(*) AS n FROM range(CAST('infinity' AS DATE), DATE '2024-03-01', INTERVAL 1 DAY) t(d)",
+    "SELECT count(*) AS n FROM range(1, 10, 0) t(i)",
+    "SELECT count(*) AS n FROM main.range(1, 10) t(i)",
+]
+
+
+@pytest.mark.parametrize("sql", SERIES_REFUSED)
+def test_a_series_that_is_large_computed_or_not_a_table_is_refused(gateway, sql):
+    with pytest.raises(QueryRejected):
+        run(gateway, sql)
+
+
+STILL_REFUSED = [
+    "now()", "current_date", "current_timestamp", "today()", "read_text('/etc/passwd')", "read_csv('x.csv')", "getenv('HOME')",
+    "current_setting('allowed_paths')", "pragma_version()", "dense_rank() OVER ()", "list(description)", "string_agg(description, ',')",
+    "array_agg(description)", "group_concat(description)", "arg_max(description, row_id, 100)", "arg_min(description, row_id, 100)",
+]
+
+
+@pytest.mark.parametrize("expression", STILL_REFUSED)
+def test_functions_outside_the_approval_stay_refused(gateway, expression):
+    with pytest.raises(QueryRejected):
+        run(gateway, f"SELECT {expression} AS x FROM {T}")

@@ -8,6 +8,7 @@ the certified contract) and is the last guard before a driver sees SQL.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Callable, Iterable
 
 import sqlglot
@@ -49,35 +50,57 @@ _CATALOG_NAMES = frozenset({"information_schema", "main", "memory", "system", "t
 DEFAULT_ALLOWED_FUNCTIONS = frozenset(
     {
         "abs",
+        "arg_max",
+        "arg_min",
         "avg",
         "case",
         "cast",
         "ceil",
         "coalesce",
+        "concat",
         "count",
+        "date_part",
         "date_trunc",
+        "datediff",  # date_diff
         "extract",
+        "first_value",
         "floor",
+        "generate_series",  # and range: only as a table with literal bounds, see _series_rows
         "greatest",
         "if",
         "lag",
+        "last_value",
         "lead",
         "least",
+        "length",
         "dayname",
         "lower",
         "max",
         "median",
         "min",
+        "mode",
+        "ntile",
         "nullif",
+        "percentile_cont",  # quantile_cont
         "rank",
+        "replace",
         "round",
         "row_number",
+        "stddev",
+        "stddev_pop",
+        "stddev_samp",
+        "substring",
         "sum",
+        "time_to_str",  # strftime
         "timestamp_trunc",
         "trim",
         "upper",
     }
 )
+# The second list (WP-B1, owner approval `standard_sql_w2b_function_list`, 2026-12-09) also names dense_rank, list and string_agg. They are
+# not added yet: earlier guard tests assert that they are refused, and changing those is the owner's decision.
+MAX_SERIES_ROWS = 100_000  # all range / generate_series tables of one query, multiplied together
+_UNIT_SECONDS = {"second": 1, "minute": 60, "hour": 3_600, "day": 86_400, "week": 604_800, "month": 28 * 86_400, "year": 365 * 86_400}  # month, year: the shortest, so the count is never low
 
 
 def validate_read_only_sql(
@@ -113,6 +136,9 @@ def validate_read_only_sql(
         name = function.name if isinstance(function, exp.Anonymous) else function.sql_name()
         if name.lower() not in permitted_functions:
             raise QueryRejected(f"function is not allowed: {name.lower()}")
+        if isinstance(function, (exp.ArgMax, exp.ArgMin)) and function.args.get("count") is not None:
+            raise QueryRejected(f"{name.lower()} takes two arguments; the form that returns a list is not allowed")
+    _check_series(tree, dialect)
 
     def fold(identifier: exp.Expression) -> str:
         name = identifier.name
@@ -126,6 +152,8 @@ def validate_read_only_sql(
             raise QueryRejected("a WITH name must be a plain identifier")
     permitted_tables = set(allowed_tables) if case_sensitive_quoted else {name.lower() for name in allowed_tables}
     for table in tree.find_all(exp.Table):
+        if isinstance(table.this, exp.GenerateSeries):
+            continue  # bounded by _check_series
         if isinstance(table.this, exp.Func):
             raise QueryRejected("table-valued functions are not allowed")
         parts = (table.args.get("catalog"), table.args.get("db"), table.this)
@@ -136,6 +164,76 @@ def validate_read_only_sql(
         if qualified not in permitted_tables:
             raise QueryRejected(f"table is not allowed: {qualified}")
     return tree
+
+
+def _check_series(tree: exp.Expression, dialect: str) -> None:
+    """`range` and `generate_series` make rows from nothing, so they are allowed only as a table, with literal bounds, and with at most
+    `MAX_SERIES_ROWS` rows in the whole query (two series joined together multiply)."""
+    total = 1
+    for series in tree.find_all(exp.GenerateSeries):
+        table = series.parent
+        if dialect != "duckdb" or not isinstance(table, exp.Table) or table.this is not series or table.args.get("db") or table.args.get("catalog"):
+            raise QueryRejected("generate_series and range are allowed only as a table in FROM")
+        rows = _series_rows(series)
+        if rows is None:
+            raise QueryRejected("generate_series and range need literal bounds: whole numbers, or dates or timestamps with a literal INTERVAL step")
+        total *= max(rows, 1)
+        if total > MAX_SERIES_ROWS:
+            raise QueryRejected(f"generate_series and range may make at most {MAX_SERIES_ROWS:,} rows in one query")
+
+
+def _series_rows(series: exp.GenerateSeries) -> int | None:
+    """The number of rows a series with literal bounds makes, or None when any bound or the step is not a literal."""
+    start, end, step = series.args.get("start"), series.args.get("end"), series.args.get("step")
+    first, last = _integer(start), _integer(end)
+    if first is not None and last is not None:
+        size = 1 if step is None else _integer(step)
+        span = last - first
+    else:
+        begin, stop, size = _moment(start), _moment(end), _interval_seconds(step)
+        if begin is None or stop is None:
+            return None
+        span = int((stop - begin).total_seconds())
+    if not size:
+        return None
+    if size < 0:
+        span, size = -span, -size
+    if series.args.get("is_end_exclusive"):  # range
+        return max(0, -(-span // size))
+    return 0 if span < 0 else span // size + 1  # generate_series
+
+
+def _integer(node: exp.Expression | None) -> int | None:
+    if isinstance(node, exp.Neg):
+        value = _integer(node.this)
+        return None if value is None else -value
+    if isinstance(node, exp.Literal) and not node.is_string and node.this.isdigit():
+        return int(node.this)
+    return None
+
+
+def _moment(node: exp.Expression | None) -> datetime | None:
+    """A DATE '...' or TIMESTAMP '...' literal (without a time zone)."""
+    if not (isinstance(node, exp.Cast) and isinstance(node.this, exp.Literal) and node.this.is_string):
+        return None
+    if node.to.sql(dialect="duckdb").upper() not in ("DATE", "TIMESTAMP"):
+        return None
+    try:
+        value = datetime.fromisoformat(node.this.this)
+    except ValueError:
+        return None
+    return value if value.tzinfo is None else None
+
+
+def _interval_seconds(node: exp.Expression | None) -> int | None:
+    if not isinstance(node, exp.Interval) or node.args.get("unit") is None or not isinstance(node.this, exp.Literal):
+        return None
+    unit = node.args["unit"].name.lower().removesuffix("s")
+    try:
+        count = int(node.this.this)
+    except ValueError:
+        return None
+    return count * _UNIT_SECONDS[unit] if unit in _UNIT_SECONDS else None
 
 
 def _visible_ctes(table: exp.Table, fold: Callable[[exp.Expression], str]) -> set[str]:

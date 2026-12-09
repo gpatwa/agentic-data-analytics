@@ -120,3 +120,19 @@ def test_the_prompt_states_the_join_rules():
 
     prompt = build_prompt("Sales by cuisine?", TenantData(gateway=None, tables={"orders": (Column("total", "DOUBLE"),)}))
     assert "Join tables only with JOIN ... ON a certified join" in prompt and "aggregate any table that has many rows per row of it in a WITH step" in prompt
+
+
+def test_a_sum_in_a_step_that_also_reads_a_series_is_refused_and_aggregating_first_passes():
+    for sql in ("SELECT sum(o.total) AS t FROM orders o CROSS JOIN range(3) r(i)",
+                "SELECT sum(o.total) AS t FROM range(3) r(i), orders o",
+                "SELECT mode(o.total) AS m FROM orders o JOIN generate_series(1, 3) r(i) ON true"):
+        with pytest.raises(QueryRejected, match="series"):
+            check_joins(sql, TABLES, JOINS)
+    check_joins("WITH d AS (SELECT order_id, sum(total) AS t FROM orders GROUP BY 1) "
+                "SELECT r.i, sum(d.t) AS t FROM range(3) r(i) LEFT JOIN d ON d.order_id = r.i GROUP BY 1", TABLES, JOINS)
+    check_joins("SELECT count(*) AS n FROM orders o CROSS JOIN range(3) r(i)", TABLES, JOINS)
+
+
+def test_a_mode_over_the_one_side_of_a_join_is_refused():
+    with pytest.raises(QueryRejected, match="would count each orders row"):
+        check_joins("SELECT mode(o.total) AS m FROM orders o JOIN order_items i ON o.order_id = i.order_id", TABLES, JOINS)
