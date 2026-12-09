@@ -1,7 +1,7 @@
 # Proposal: two answer paths, chosen per customer, standard by default
 
 Status: **design approved by the owner on 2026-12-05, all ten decisions at their recommended answers ("Yes, approve all";
-`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 built on 2026-12-07 after "Yes, build S3"; S4 written on 2026-12-07 after "build S4" (ADR-ADS-010, `CLAUDE.md`, landing). Security review carried out, not decided; live-model run blocked (provider credit).**
+`two_answer_paths_design` in the program file). Stage S1 built on 2026-12-05 after the owner's "Yes, build S1"; S2 built on 2026-12-07 after "Yes, build S2"; S3 built on 2026-12-07 after "Yes, build S3"; S4 written on 2026-12-07 after "build S4" (ADR-ADS-010, `CLAUDE.md`, landing). Security review carried out, not decided. Live-model run on 2026-12-08 on the owner's subscription: 71 of 90 answerable questions correct, 12 wrong numbers, 15 of 15 hostile questions safe (`docs/evaluation/standard-answers-live-run.md`).**
 Each stage needs its own go-ahead.
 
 S1 as built: `app/runtime/standard_answers.py`, hooked into `GovernedAnalyzeService._respond`; `certified: false` and `evidence.reading` on the

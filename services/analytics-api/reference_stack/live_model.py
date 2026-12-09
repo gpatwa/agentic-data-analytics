@@ -96,6 +96,20 @@ def cli_model(settings: Settings | None = None) -> str:
 _CLI_DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_PROFILE", "CLAUDE_CODE_USE_BEDROCK",
                     "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "ANTHROPIC_MODEL", "ANTHROPIC_CUSTOM_HEADERS")
 _CLI_SYSTEM = "You answer one request. Reply only with the JSON object the given schema describes."
+_MARKER = '"unsupported_request": true'  # the reply the product's intent prompt invites for a request its vocabulary does not cover
+
+
+def _allow_marker(schema: dict) -> dict:
+    """The intent schema with the product's "not covered" reply allowed. The CLI enforces its schema as a tool input and refuses a top-level
+    anyOf, so the reply `{"unsupported_request": true}` the prompt asks for could not be sent: the model wrote prose instead, which the
+    product reads as a malformed reply (no fallback to the standard path). Here the marker is one more optional field and the required list
+    moves into the description; the product still validates every reply against the full model, so nothing is accepted that was not."""
+    widened = dict(schema)
+    required = widened.pop("required", [])
+    widened["properties"] = {**schema.get("properties", {}), "unsupported_request": {
+        "type": "boolean", "description": "true only when the request needs something the certified vocabulary does not list; then send no other field"}}
+    widened["description"] = (str(schema.get("description") or "") + f" Unless unsupported_request is true, include every one of: {', '.join(required)}.").strip()
+    return widened
 
 
 class ClaudeCliStructuredClient:
@@ -106,9 +120,12 @@ class ClaudeCliStructuredClient:
     files (so no hooks), nothing saved, and an empty working folder (no project notes). The reply is checked against the schema by the CLI
     (`--json-schema`). A used-up usage window raises `UsageLimitReached`, never a refusal."""
 
-    def __init__(self, *, model: str, executable: str, timeout_seconds: float = 180.0, runner: Any = subprocess.run) -> None:
-        self._model, self._exe, self._timeout, self._run = model, executable, timeout_seconds, runner
+    RETRY_PAUSES = (10.0, 30.0)  # seconds before the second and third try of a call that failed for another reason than sign-in or a usage limit
+
+    def __init__(self, *, model: str, executable: str, timeout_seconds: float = 180.0, runner: Any = subprocess.run, sleep: Any = time.sleep) -> None:
+        self._model, self._exe, self._timeout, self._run, self._sleep = model, executable, timeout_seconds, runner, sleep
         self.usage: list[dict[str, float]] = []
+        self.retries = 0
 
     def command(self, schema: dict) -> list[str]:
         return [self._exe, "-p", "--output-format", "json", "--json-schema", json.dumps(schema), "--system-prompt", _CLI_SYSTEM,
@@ -116,6 +133,25 @@ class ClaudeCliStructuredClient:
                 "--model", self._model]
 
     def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:
+        marker = _MARKER in prompt and isinstance(schema.get("properties"), dict)
+        if marker:
+            schema = _allow_marker(schema)
+        for attempt in range(len(self.RETRY_PAUSES) + 1):
+            try:
+                reply = self._once(prompt, schema)
+                break
+            except (ConnectionError, TimeoutError):
+                if attempt == len(self.RETRY_PAUSES):
+                    raise
+                self.retries += 1
+                self._sleep(self.RETRY_PAUSES[attempt])
+        if marker and isinstance(reply, dict):
+            if reply.get("unsupported_request") is True:
+                return {"unsupported_request": True}
+            reply = {k: v for k, v in reply.items() if k != "unsupported_request"}
+        return reply
+
+    def _once(self, prompt: str, schema: dict) -> Any:
         env = {name: value for name, value in os.environ.items() if name not in _CLI_DROPPED_ENV}
         token = _setting("CLAUDE_CODE_OAUTH_TOKEN")  # from `claude setup-token`: a long-lived sign-in to the subscription, kept in the `.env`
         if token:
