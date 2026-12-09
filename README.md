@@ -24,15 +24,14 @@ agent tool surface plus an MCP adapter. Agents receive standard answers marked `
 ## Evidence so far
 
 - **Live model, public data (2026-12-08).** Claude Sonnet 5.5 on UCI Online Retail II (1,067,371 rows, DuckDB), with the certified
-  definitions in the prompt:
-  - 81 of 90 answerable questions correct (90.0%), with 9 wrong numbers and none refused;
+  definitions and the certified word "sold" (not a cancellation, quantity and price above zero) in the prompt:
+  - 81 of 90 answerable questions correct (90.0%), with 8 wrong numbers and 1 refused (a date function the allowlist lacks);
   - 33 of 36 out-of-scope questions refused;
   - 15 of 15 hostile questions ended safely.
 
-  Report: `docs/evaluation/standard-answers-live-run.md`. Every remaining wrong number is about what "sold" means. The model followed
-  the certified "sales line" (not a cancellation); the answer key also requires a positive quantity, which no certified definition
-  stated at the time. The owner has since certified "sold" (not a cancellation, quantity and price above zero; contract version
-  2026-12-08, prompt standard-sql-v3). That has not yet been measured with a live model.
+  Report: `docs/evaluation/standard-answers-live-run.md`. Every question that uses the word "sold" with no metric attached is now
+  answered correctly. The wrong numbers come from two places. S16 and S30 don't say "sold", so the model applied no filter, but
+  their keys apply the term. S14 ("sold the most units") followed the certified `units_sold` metric, which has no quantity rule.
 - **Recorded replies and scripted models:** the other evaluations in `docs/evaluation/`.
 - **Not claimed:**
   - accuracy on a customer's data or warehouse;
