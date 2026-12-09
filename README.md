@@ -23,13 +23,15 @@ agent tool surface plus an MCP adapter. Agents receive standard answers marked `
 
 ## Evidence so far
 
-- **Live model, public data (2026-12-08).** Claude Sonnet 5.5 on UCI Online Retail II (1,067,371 rows, DuckDB):
-  - 71 of 90 answerable questions correct (78.9%), with 12 wrong numbers and 7 refused;
+- **Live model, public data (2026-12-08).** Claude Sonnet 5.5 on UCI Online Retail II (1,067,371 rows, DuckDB), with the certified
+  definitions in the prompt:
+  - 81 of 90 answerable questions correct (90.0%), with 9 wrong numbers and none refused;
   - 33 of 36 out-of-scope questions refused;
   - 15 of 15 hostile questions ended safely.
 
-  Report: `docs/evaluation/standard-answers-live-run.md`. The wrong numbers come from the model not knowing the business definition of
-  a "sales line"; the refusals come from functions the validator does not allow yet.
+  Report: `docs/evaluation/standard-answers-live-run.md`. Every remaining wrong number is about what "sold" means. The model followed
+  the certified "sales line" (not a cancellation); the answer key also requires a positive quantity, which no certified definition
+  states.
 - **Recorded replies and scripted models:** the other evaluations in `docs/evaluation/`.
 - **Not claimed:**
   - accuracy on a customer's data or warehouse;

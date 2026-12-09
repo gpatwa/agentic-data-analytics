@@ -35,7 +35,7 @@ from sqlglot.errors import SqlglotError
 
 from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
 
-PROMPT_VERSION = "standard-sql-v1"
+PROMPT_VERSION = "standard-sql-v2"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns)
 MAX_ROWS = 1_000
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
@@ -66,11 +66,13 @@ class Column:
 @dataclass(frozen=True)
 class TenantData:
     """What one tenant's standard answers may use: its read-only gateway, its tables and columns (names and types only, never a
-    value), the certified vocabulary as hints, and the columns its certified contracts mark restricted or confidential."""
+    value), the certified vocabulary as hints, the certified definitions written as conditions on the columns, and the columns its
+    certified contracts mark restricted or confidential."""
 
     gateway: Any
     tables: Mapping[str, tuple[Column, ...]]
     vocabulary: str | None = None
+    definitions: str | None = None
     restricted_columns: frozenset[str] = frozenset()
 
 
@@ -112,7 +114,8 @@ def eligible(state: Any) -> bool:
 
 
 def build_prompt(question: str, data: TenantData) -> str:
-    """The prompt: the tables and columns (names and types), the certified vocabulary as hints, and the question. No row and no value."""
+    """The prompt: the tables and columns (names and types), the certified definitions and vocabulary, and the question. No row and no
+    profiled value; a certified filter's own literal values (part of the contract) are included."""
     lines = [
         "Write one DuckDB SQL SELECT statement that answers the question below, using only these tables and columns.",
         "Rules: one statement; no SELECT *; name each output column; aggregate when the question asks for a total, average or count;",
@@ -125,6 +128,10 @@ def build_prompt(question: str, data: TenantData) -> str:
     for table, columns in sorted(data.tables.items()):
         shown = [f"{c.name} {c.type}" for c in columns if c.name.lower() not in data.restricted_columns]
         lines.append(f"- {table}({', '.join(shown)})")
+    if data.definitions:
+        lines += ["", "Certified definitions. When the question uses a metric or a named filter (or its words, such as 'sales lines' for "
+                  "sales_lines), apply its condition exactly; the always_where of a metric applies whenever that metric is asked for:",
+                  data.definitions]
     if data.vocabulary:
         lines += ["", "Business definitions (certified; use them as hints for meaning, not as SQL):", data.vocabulary]
     lines += ["", f"Request: {json.dumps(question)}"]
