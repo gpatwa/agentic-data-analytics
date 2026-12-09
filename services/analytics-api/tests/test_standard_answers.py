@@ -76,7 +76,7 @@ def test_an_uncovered_question_gets_a_standard_answer_labelled_not_certified_tha
     src = f"read_parquet('{(data / 'online_retail_ii.parquet').as_posix()}')"
     (key,) = duckdb.connect().execute(f"SELECT round(avg(unit_price), 2) FROM {src} WHERE is_cancellation = false AND quantity > 0").fetchone()
     assert Decimal(out["result"]["rows"][0][0]) == Decimal(str(key))
-    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v3"
+    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v4"
     assert any(a.startswith("Standard answer:") and "no certified definition" in a for a in out["assumptions"])
     again = env.client.get(f"{URL}/runs/{body['run_id']}", params={"purpose": PURPOSE}, headers={"Authorization": f"Bearer {env.stack.token('requester')}"}).json()
     assert again["outcome"]["certified"] is False and again["outcome"]["result"] == out["result"]  # status returns the same answer, made once

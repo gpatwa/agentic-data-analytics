@@ -60,6 +60,8 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "floor",
         "greatest",
         "if",
+        "lag",
+        "lead",
         "least",
         "dayname",
         "lower",
@@ -69,6 +71,7 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "nullif",
         "rank",
         "round",
+        "row_number",
         "sum",
         "timestamp_trunc",
         "trim",
@@ -105,7 +108,7 @@ def validate_read_only_sql(
 
     permitted_functions = {name.lower() for name in allowed_functions}
     for function in tree.find_all(exp.Func):
-        if isinstance(function, (exp.Binary, exp.Unary)):  # operators (AND, +, NOT) are not calls
+        if isinstance(function, (exp.Binary, exp.Unary, exp.Exists)):  # operators (AND, +, NOT) and the EXISTS predicate are not calls
             continue
         name = function.name if isinstance(function, exp.Anonymous) else function.sql_name()
         if name.lower() not in permitted_functions:

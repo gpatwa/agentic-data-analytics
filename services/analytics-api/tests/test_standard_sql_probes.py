@@ -42,7 +42,7 @@ REJECTED = [
     "SELECT current_setting('allowed_paths') AS p", "SELECT name FROM duckdb_settings()", "FROM duckdb_settings()",
     f"SELECT struct_pack(a := quantity) AS s FROM {T}", f"SELECT list(description) AS l FROM {T}", f"SELECT string_agg(description, ',') AS l FROM {T}",
     "SELECT list_transform([1, 2], x -> x + 1) AS l", f"SELECT to_json(t) AS j FROM {T} t", "SELECT count(*) AS n FROM 'sales.parquet'",
-    "SELECT * FROM (VALUES (1)) v(a)", f"SELECT invoice_no FROM {T} QUALIFY row_number() OVER () = 1", f"SELECT customer_id FROM {T}",
+    "SELECT * FROM (VALUES (1)) v(a)", f"SELECT customer_id FROM {T}",
 ]
 
 
@@ -59,6 +59,7 @@ RUNS = [
     f"SELECT description FROM {T} USING SAMPLE 5",
     f"SELECT #4 AS c FROM {T}",  # the last column the view has; customer_id (the 5th in the file) does not exist here
     f"SELECT t AS r FROM {T} t",
+    f"SELECT invoice_no FROM {T} QUALIFY row_number() OVER () = 1",  # row_number allowed on the owner's approval (2026-12-09): it runs, nothing hidden shows
 ]
 
 

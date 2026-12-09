@@ -34,8 +34,9 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
+from app.execution.join_guard import CertifiedJoin, check_joins
 
-PROMPT_VERSION = "standard-sql-v3"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold')
+PROMPT_VERSION = "standard-sql-v4"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
@@ -74,6 +75,7 @@ class TenantData:
     vocabulary: str | None = None
     definitions: str | None = None
     restricted_columns: frozenset[str] = frozenset()
+    joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,8 @@ def build_prompt(question: str, data: TenantData) -> str:
         "Write one DuckDB SQL SELECT statement that answers the question below, using only these tables and columns.",
         "Rules: one statement; no SELECT *; name each output column; aggregate when the question asks for a total, average or count;",
         "add ORDER BY for rankings and LIMIT 100 unless the question asks for all rows. Do not guess at values that may not exist.",
+        "Join tables only with JOIN ... ON a certified join listed below (no CROSS JOIN, no comma-separated tables). Before summing or",
+        "averaging a table's column, aggregate any table that has many rows per row of it in a WITH step, then join the result.",
         'If the tables cannot answer the question, reply {"cannot_answer": true, "reason": "..."}.',
         'Otherwise reply {"sql": "...", "reading": "one plain sentence saying what the query computes"}.',
         "",
@@ -219,6 +223,7 @@ class StandardAnswerService:
         sql, reading = reply["sql"].strip().rstrip(";").strip(), str(reply.get("reading") or "")[:500] or None
         try:
             check_columns(sql, data.restricted_columns)
+            check_joins(sql, data.tables, data.joins, dialect=getattr(data.gateway, "dialect", "duckdb"))
             result = data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
         except QueryRejected as exc:
             return StandardRecord("rejected", f"the safety check rejected the query: {exc}", sql=sql, reading=reading, **versions)
