@@ -31,7 +31,8 @@ agent tool surface plus an MCP adapter. Agents receive standard answers marked `
 
   Report: `docs/evaluation/standard-answers-live-run.md`. Every remaining wrong number is about what "sold" means. The model followed
   the certified "sales line" (not a cancellation); the answer key also requires a positive quantity, which no certified definition
-  states.
+  stated at the time. The owner has since certified "sold" (not a cancellation, quantity and price above zero; contract version
+  2026-12-08, prompt standard-sql-v3). That has not yet been measured with a live model.
 - **Recorded replies and scripted models:** the other evaluations in `docs/evaluation/`.
 - **Not claimed:**
   - accuracy on a customer's data or warehouse;

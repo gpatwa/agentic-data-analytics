@@ -76,7 +76,7 @@ def test_an_uncovered_question_gets_a_standard_answer_labelled_not_certified_tha
     src = f"read_parquet('{(data / 'online_retail_ii.parquet').as_posix()}')"
     (key,) = duckdb.connect().execute(f"SELECT round(avg(unit_price), 2) FROM {src} WHERE is_cancellation = false AND quantity > 0").fetchone()
     assert Decimal(out["result"]["rows"][0][0]) == Decimal(str(key))
-    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v2"
+    assert out["evidence"]["generated_sql"] == PRICE_SQL and out["evidence"]["reading"] and out["evidence"]["prompt_version"] == "standard-sql-v3"
     assert any(a.startswith("Standard answer:") and "no certified definition" in a for a in out["assumptions"])
     again = env.client.get(f"{URL}/runs/{body['run_id']}", params={"purpose": PURPOSE}, headers={"Authorization": f"Bearer {env.stack.token('requester')}"}).json()
     assert again["outcome"]["certified"] is False and again["outcome"]["result"] == out["result"]  # status returns the same answer, made once
@@ -217,6 +217,59 @@ def test_the_prompt_carries_the_definitions_before_the_question():
     prompt = build_prompt("Average quantity per sales line?", data)
     assert "Certified definitions" in prompt and "is_cancellation = false" in prompt
     assert prompt.index("Certified definitions") < prompt.index("Request:")
+
+
+def test_the_certified_word_sold_is_offered_as_its_two_conditions():
+    import json
+
+    from reference_stack import online_retail_contract as orc
+
+    from app.context.registry_context import certified_definitions
+
+    doc = orc.build_sold()
+    defs = json.loads(certified_definitions(doc))
+    assert defs["terms"] == {"sold": "is_cancellation = false AND quantity > 0 AND line_amount > 0"}
+    assert defs["named_filters"]["positive_quantity"] == "quantity > 0" and defs["named_filters"]["positive_amount"] == "line_amount > 0"
+    # units_sold keeps its own certified definition: sales lines, no quantity rule
+    assert {m["metric"]: m for m in defs["metrics"]}["units_sold"]["always_where"] == "is_cancellation = false"
+    assert "terms" not in json.loads(certified_definitions(_retail_document()))  # no term certified, none offered
+
+
+def test_a_term_with_a_filter_that_cannot_be_written_out_is_not_offered():
+    import json
+
+    from app.context.registry_context import certified_definitions
+
+    doc = _retail_document()
+    doc.contract.metadata["certification"] = {"terms": {"sold": {"filter_ids": ["sales_lines", "missing_filter"]}}}
+    assert "terms" not in json.loads(certified_definitions(doc))
+    doc.contract.metadata["certification"] = {"terms": {"sold": {"filter_ids": ["sales_lines"]}}}
+    assert json.loads(certified_definitions(doc))["terms"] == {"sold": "is_cancellation = false"}
+
+
+def test_version_2026_12_08_differs_from_2026_12_02_only_by_the_sold_filters_term_and_notes():
+    import json
+
+    from reference_stack import online_retail_contract as orc
+
+    v2 = json.loads(orc.UNITS_CERTIFIED.read_text())
+    v3 = json.loads(orc.SOLD_CERTIFIED.read_text())
+    assert v3 == json.loads(json.dumps(orc.build_sold().model_dump(mode="json")))  # the shipped file is what the builder makes
+    assert v3["contract"]["version"] == "2026-12-08" and v3["lifecycle"] == "certified"
+    assert v3["contract"]["filters"][-2:] == [orc.POSITIVE_QUANTITY, orc.POSITIVE_AMOUNT] and v3["contract"]["metadata"]["certification"]["terms"] == orc.TERMS
+    del v3["contract"]["filters"][-2:]
+    v3["contract"]["metadata"]["certification"].pop("terms")
+    for doc in (v2, v3):
+        doc["contract"].pop("version")
+        for key in ("status", "scope"):
+            doc["contract"]["metadata"]["certification"].pop(key)
+    assert v2 == v3
+
+
+def test_the_prompt_says_a_term_applies_when_its_word_is_used():
+    data = TenantData(gateway=None, tables={"t": (Column("quantity", "INTEGER"),)}, definitions='{"terms":{"sold":"is_cancellation = false AND quantity > 0 AND line_amount > 0"}}')
+    prompt = build_prompt("How many stock codes have been sold?", data)
+    assert "A term (such as 'sold') applies its condition whenever the question uses that word" in prompt
 
 
 @pytest.mark.parametrize("sql", [

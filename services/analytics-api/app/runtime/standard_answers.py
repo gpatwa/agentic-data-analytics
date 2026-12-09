@@ -35,7 +35,7 @@ from sqlglot.errors import SqlglotError
 
 from app.execution.gateway import ExecutionError, ExecutionLimits, ExecutionResult, QueryRejected
 
-PROMPT_VERSION = "standard-sql-v2"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns)
+PROMPT_VERSION = "standard-sql-v3"  # v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold')
 MAX_ROWS = 1_000
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
@@ -130,7 +130,9 @@ def build_prompt(question: str, data: TenantData) -> str:
         lines.append(f"- {table}({', '.join(shown)})")
     if data.definitions:
         lines += ["", "Certified definitions. When the question uses a metric or a named filter (or its words, such as 'sales lines' for "
-                  "sales_lines), apply its condition exactly; the always_where of a metric applies whenever that metric is asked for:",
+                  "sales_lines), apply its condition exactly; the always_where of a metric applies whenever that metric is asked for. A term "
+                  "(such as 'sold') applies its condition whenever the question uses that word, except where it names a certified metric, "
+                  "whose own always_where is used instead:",
                   data.definitions]
     if data.vocabulary:
         lines += ["", "Business definitions (certified; use them as hints for meaning, not as SQL):", data.vocabulary]

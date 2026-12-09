@@ -76,7 +76,7 @@ class Counting:
 
 
 def make_env(data_dir: Path, work: Path, client: Counting, *, timeout: float | None = None) -> e.Env:
-    env = e.Env(retail.build_certified(data_dir), work, {}, cost_cap=1e9, standard={}, live=client, standard_timeout=timeout)
+    env = e.Env(retail.build_certified(data_dir, sold=True), work, {}, cost_cap=1e9, standard={}, live=client, standard_timeout=timeout)
     env.standard.client_for = client  # type: ignore[union-attr]
     return env
 
