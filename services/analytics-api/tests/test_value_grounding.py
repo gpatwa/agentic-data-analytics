@@ -52,6 +52,14 @@ def test_one_bad_value_anywhere_is_refused(sql):
     assert "'Finished'" in refused(sql)
 
 
+def test_an_abbreviation_that_is_not_in_the_data_is_refused_with_the_full_name_suggested():
+    """'UK' was S2's planted wrong literal (S19) before values were checked; the real certified list is used here."""
+    from reference_stack import online_retail_contract as orc
+
+    message = refused("SELECT COUNT(*) AS lines FROM online_retail_ii WHERE country = 'UK' AND unit_price > 10", certified_known_values([orc.build_sold()]))
+    assert "country has no value 'UK'" in message and "'United Kingdom'" in message
+
+
 def test_at_most_five_values_are_suggested():
     known = {"code": tuple(f"AB{i}" for i in range(20))}
     message = refused("SELECT 1 AS x FROM t WHERE code = 'AB'", known)

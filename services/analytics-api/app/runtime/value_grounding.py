@@ -68,10 +68,14 @@ def check_values(sql: str, known: Mapping[str, tuple[str, ...]], *, dialect: str
 
 
 def _closest(wanted: str, values: tuple[str, ...]) -> str:
-    """Up to five values, nearest first. Compared without case, so 'united kingdom' finds 'United Kingdom'."""
+    """Up to five values, nearest first. Compared without case, so 'united kingdom' finds 'United Kingdom'; a value whose initials were
+    asked for ('UK') comes first, since the letters alone are too few to match it."""
+    folded = wanted.casefold()
     by_folded = {v.casefold(): v for v in values}
-    near = difflib.get_close_matches(wanted.casefold(), list(by_folded), n=_SHOWN, cutoff=0.4)
-    return ", ".join(_quote(by_folded[v]) for v in near) if near else ", ".join(_quote(v) for v in values[:_SHOWN])
+    initials = [v for v in values if len(v.split()) > 1 and "".join(word[0] for word in v.split()).casefold() == folded]
+    near = [by_folded[v] for v in difflib.get_close_matches(folded, list(by_folded), n=_SHOWN, cutoff=0.4)]
+    found = list(dict.fromkeys([*initials, *near]))[:_SHOWN] or list(values[:_SHOWN])
+    return ", ".join(_quote(v) for v in found)
 
 
 def _quote(value: str) -> str:
