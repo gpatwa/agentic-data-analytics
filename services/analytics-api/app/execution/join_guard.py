@@ -37,7 +37,7 @@ MAX_RECURSION_DEPTH = 100  # owner approval `standard_sql_j1b_self_joins_recursi
 
 _ONE_SIDE = {"many_to_one": "right", "one_to_many": "left"}  # one_to_one: neither side repeats the other
 _INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Mode, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,
-             exp.Variance, exp.VariancePop)
+             exp.Variance, exp.VariancePop, exp.ArrayAgg, exp.GroupConcat)  # a list or string_agg over repeated rows repeats values, so its length is wrong
 
 
 @dataclass(frozen=True)

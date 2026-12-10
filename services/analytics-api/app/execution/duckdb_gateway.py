@@ -21,6 +21,7 @@ from app.execution.gateway import (
     ExecutionLimits,
     ExecutionResult,
     ExecutionTimeout,
+    QueryRejected,
     ResultAccumulator,
 )
 from app.execution.validation import validate_read_only_sql
@@ -125,6 +126,10 @@ class DuckDBGateway:
             timer.start()
             cursor = connection.execute(sql, parameters)
             columns = tuple(column[0] for column in cursor.description)
+            if any("[" in str(column[1]) or "MAP(" in str(column[1]) for column in cursor.description):
+                # The backstop for the validator: a cell that holds a list, a map, or a struct or union with one inside gets round the row
+                # limit. A plain struct (a whole-row reference to a table with no hidden column) holds one row, so it stays allowed.
+                raise QueryRejected("a result column holds a list or map; a result holds single values only")
             accumulator = ResultAccumulator(limits)
             while True:
                 batch = cursor.fetchmany(1024)

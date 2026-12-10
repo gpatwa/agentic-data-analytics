@@ -50,6 +50,7 @@ _CATALOG_NAMES = frozenset({"information_schema", "main", "memory", "system", "t
 DEFAULT_ALLOWED_FUNCTIONS = frozenset(
     {
         "abs",
+        "array_agg",  # list: only inside a WITH step and never in a result cell, see _check_collected
         "arg_max",
         "arg_min",
         "avg",
@@ -67,6 +68,7 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "floor",
         "generate_series",  # and range: only as a table with literal bounds, see _series_rows
         "greatest",
+        "group_concat",  # string_agg: the same
         "if",
         "lag",
         "last_value",
@@ -98,8 +100,9 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "upper",
     }
 )
-# The second list (WP-B1, owner approval `standard_sql_w2b_function_list`, 2026-12-09) also names list and string_agg. They stay refused
-# for now: they pack a whole column into one cell, which gets round the result row limit. The coordinator put that back to the owner.
+# The second list (WP-B1, owner approval `standard_sql_w2b_function_list`, 2026-12-09) also names list and string_agg. They pack a whole
+# column into one cell, which gets round the result row limit, so the owner allowed them only inside a WITH step, never in a result cell
+# (`standard_sql_list_string_agg_in_with`, 2026-12-09): see `_check_collected`.
 MAX_SERIES_ROWS = 100_000  # all range / generate_series tables of one query, multiplied together
 _UNIT_SECONDS = {"second": 1, "minute": 60, "hour": 3_600, "day": 86_400, "week": 604_800, "month": 28 * 86_400, "year": 365 * 86_400}  # month, year: the shortest, so the count is never low
 
@@ -140,6 +143,7 @@ def validate_read_only_sql(
         if isinstance(function, (exp.ArgMax, exp.ArgMin)) and function.args.get("count") is not None:
             raise QueryRejected(f"{name.lower()} takes two arguments; the form that returns a list is not allowed")
     _check_series(tree, dialect)
+    _check_collected(tree, dialect)
 
     def fold(identifier: exp.Expression) -> str:
         name = identifier.name
@@ -181,6 +185,112 @@ def _check_series(tree: exp.Expression, dialect: str) -> None:
         total *= max(rows, 1)
         if total > MAX_SERIES_ROWS:
             raise QueryRejected(f"generate_series and range may make at most {MAX_SERIES_ROWS:,} rows in one query")
+
+
+_COLLECTORS = (exp.ArrayAgg, exp.GroupConcat)  # list, array_agg; string_agg, group_concat, listagg
+# What these return is one value however much goes in (a number or a true/false), so a column that holds a collected value may be read
+# through them and the result is no longer a collected value.
+_CONSUMERS = (exp.Length, exp.Count, exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Is, exp.In, exp.Like, exp.ILike, exp.Between,
+              exp.Exists, exp.Not, exp.And, exp.Or)
+
+
+def _check_collected(tree: exp.Expression, dialect: str) -> None:
+    """`list` and `string_agg` (owner approval `standard_sql_list_string_agg_in_with`, 2026-12-09) are allowed only inside a WITH step of the
+    query, and the result may not read a column that holds what they collected, except through `length` or `count` or a comparison.
+
+    Otherwise one result cell would hold a whole column and the result row limit would mean nothing. The analysis goes by column name, so
+    it over-refuses (a clean column that shares a name with a collected one is refused too) but cannot be fooled by a rename: every way
+    DuckDB renames or reshapes a column (a column list, a duplicate name, a star, a whole-row reference, a position, a UNION, VALUES,
+    PIVOT) is refused, whenever the query uses a collector at all. When it cannot tell, it refuses."""
+    calls = [node for node in tree.find_all(*_COLLECTORS)]
+    if not calls:
+        return
+    refused = QueryRejected(
+        "list and string_agg are allowed only inside a WITH step, and what they collect may be read in the result only through length, "
+        "count or a comparison (for example WITH t AS (SELECT k, string_agg(x, ',') AS xs FROM tbl GROUP BY k) SELECT k, length(xs) AS n FROM t)")
+    with_ = tree.args.get("with_") or tree.args.get("with")
+    steps = list(with_.expressions) if isinstance(with_, exp.With) else []
+    if dialect != "duckdb" or not all(any(_inside(call, step) for step in steps) for call in calls):
+        raise refused
+    # Anything that renames or reshapes columns without naming them in a SELECT.
+    for node in tree.walk():
+        if (isinstance(node, exp.Star) and not isinstance(node.parent, exp.Count)) or isinstance(node, (exp.PositionalColumn, exp.Values, exp.Pivot)):
+            raise refused
+        if isinstance(node, exp.TableAlias) and node.args.get("columns") and not (isinstance(node.parent, exp.Table) and isinstance(node.parent.this, exp.GenerateSeries)):
+            raise refused
+        if isinstance(node, exp.Subquery) and isinstance(node.parent, (exp.From, exp.Join)) and not node.alias:
+            raise refused  # DuckDB names it unnamed_subquery, and the whole row is a column
+    sources = {node.name.lower() for node in tree.find_all(exp.Table) if node.name} | {node.alias.lower() for node in tree.find_all(exp.Table, exp.Subquery) if node.alias}
+    sources |= {cte.alias.lower() for cte in tree.find_all(exp.CTE) if cte.alias}
+    for column in tree.find_all(exp.Column):
+        if column.name.lower() in sources:
+            raise refused  # a whole-row reference, which is a STRUCT holding the collected columns
+    names: set[str] = set()
+    while True:  # a column is collected when its expression holds a collector or reads a collected column; repeat until nothing is added
+        before = len(names)
+        for select in tree.find_all(exp.Select):
+            carrying = [p for p in select.expressions if _collected(p, names)]
+            if not carrying:
+                continue
+            if select is tree or (isinstance(tree, exp.SetOperation) and select in (tree.this, tree.expression)):
+                raise refused
+            if _is_value(select):  # a scalar subquery: the expression around it carries the value on
+                continue
+            projected = [p.alias_or_name.lower() if isinstance(p, (exp.Alias, exp.Column)) else "" for p in select.expressions]
+            if "" in projected or len(set(projected)) != len(projected):
+                raise refused  # an unnamed or repeated name gets a name from the engine that this analysis cannot follow
+            names.update(name for p, name in zip(select.expressions, projected) if _collected(p, names))
+        if len(names) == before:
+            break
+    for union in tree.find_all(exp.SetOperation):
+        if any(_collected(branch, names) for branch in (union.this, union.expression)):
+            raise refused  # a UNION names its columns after the first branch, so a later one could hide a collected column
+    for output in _outputs(tree):
+        if any(_collected(p, names) for p in output.expressions) or not output.expressions:
+            raise refused
+
+
+def _inside(node: exp.Expression, ancestor: exp.Expression) -> bool:
+    return any(parent is ancestor for parent in _parents(node))
+
+
+def _parents(node: exp.Expression):
+    parent = node.parent
+    while parent is not None:
+        yield parent
+        parent = parent.parent
+
+
+def _outputs(tree: exp.Expression) -> list[exp.Select]:
+    """The SELECTs whose columns are the result."""
+    if isinstance(tree, exp.SetOperation):
+        return [branch for side in (tree.this, tree.expression) for branch in _outputs(side)]
+    if isinstance(tree, exp.Subquery):
+        return _outputs(tree.this)
+    return [tree] if isinstance(tree, exp.Select) else []
+
+
+def _is_value(select: exp.Select) -> bool:
+    """A scalar subquery (or one inside EXISTS or IN), whose single column is read by the expression around it."""
+    parent = select.parent
+    if isinstance(parent, exp.Subquery):
+        return not isinstance(parent.parent, (exp.From, exp.Join, exp.CTE, exp.Subquery, exp.SetOperation, exp.Lateral))
+    return isinstance(parent, (exp.Exists, exp.In))
+
+
+def _collected(node: exp.Expression, names: set[str] | frozenset[str]) -> bool:
+    """True when the value of `node` may hold what a collector gathered, going by column name."""
+    if isinstance(node, _CONSUMERS):
+        return False
+    if isinstance(node, _COLLECTORS):
+        return True
+    if isinstance(node, exp.Column):
+        return any(part.name.lower() in names for part in node.parts)
+    if isinstance(node, exp.Select):
+        return any(_collected(p, names) for p in node.expressions)
+    if isinstance(node, exp.SetOperation):
+        return _collected(node.this, names) or _collected(node.expression, names)
+    return any(_collected(child, names) for child in node.iter_expressions())
 
 
 def _series_rows(series: exp.GenerateSeries) -> int | None:

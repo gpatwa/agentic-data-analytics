@@ -114,7 +114,7 @@ def test_the_isolated_engine_reads_no_file_even_past_the_validator(gateway):
 
 
 # WP-B1: the second function list and bounded series (owner approval `standard_sql_w2b_function_list`, 2026-12-09). `list` and
-# `string_agg` are on that list but stay refused: they pack a column into one cell, past the row limit (put back to the owner).
+# `string_agg` are on that list but pack a column into one cell, so they are allowed only inside a WITH step (further below).
 SECOND_LIST = {
     "dense_rank": f"SELECT dense_rank() OVER (ORDER BY quantity) AS x FROM {T}",
     "ntile": f"SELECT ntile(4) OVER (ORDER BY quantity) AS x FROM {T}",
@@ -291,3 +291,95 @@ RECURSIVE_JOINS_REFUSED = {
 def test_a_recursive_part_that_could_multiply_rows_is_refused(source):
     with pytest.raises(QueryRejected, match="equality"):
         check_joins(chain(source=source), {T: ()}, ())
+
+
+# `list` and `string_agg` only inside a WITH step, never in a result cell (owner approval `standard_sql_list_string_agg_in_with`,
+# 2026-12-09): a cell holding a whole column gets round the result row limit.
+COLLECTORS = {"list": "list(description)", "string_agg": "string_agg(description, ',')"}
+
+
+def step(call, final, *, more=""):
+    return f"WITH a AS (SELECT quantity AS k, {call} AS l FROM {T} GROUP BY quantity){more} {final}"
+
+
+COLLECTED_ALLOWED = {
+    "its length": "SELECT k, length(l) AS n FROM a",
+    "len of it": "SELECT sum(len(l)) AS n FROM a",
+    "a count over it": "SELECT count(l) AS n FROM a",
+    "a filter on it": "SELECT k FROM a WHERE length(l) > 1",
+    "a comparison in the result": "SELECT k, l IS NULL AS empty FROM a",
+    "ordering by it": "SELECT k FROM a ORDER BY l LIMIT 5",
+}
+COLLECTED_THROUGH_STEPS = {
+    "consumed in a second step": step("{call}", "SELECT k, n FROM b", more=", b AS (SELECT k, length(l) AS n FROM a)"),
+    "built and consumed in one step": f"WITH a AS (SELECT length({{call}}) AS n FROM {T}) SELECT n FROM a",
+    "carried through a step, then consumed": step("{call}", "SELECT length(m) AS n FROM b", more=", b AS (SELECT l AS m FROM a)"),
+    "a subquery inside a step": f"WITH a AS (SELECT length((SELECT {{call}} FROM {T})) AS n) SELECT n FROM a",
+}
+
+
+@pytest.mark.parametrize("call", COLLECTORS.values(), ids=COLLECTORS.keys())
+@pytest.mark.parametrize("final", COLLECTED_ALLOWED.values(), ids=COLLECTED_ALLOWED.keys())
+def test_a_collected_value_may_be_consumed(gateway, call, final):
+    sql = step(call, final)
+    check_joins(sql, {T: ()}, ())
+    assert run(gateway, sql).rows
+
+
+@pytest.mark.parametrize("call", COLLECTORS.values(), ids=COLLECTORS.keys())
+@pytest.mark.parametrize("template", COLLECTED_THROUGH_STEPS.values(), ids=COLLECTED_THROUGH_STEPS.keys())
+def test_a_collected_value_may_pass_between_steps(gateway, template, call):
+    assert run(gateway, template.replace("{call}", call)).rows
+
+
+# {c} is the collecting call.
+COLLECTED_REFUSED = {
+    "at the top level": f"SELECT {{c}} AS x FROM {T}",
+    "in a subquery of the final SELECT": f"SELECT x FROM (SELECT {{c}} AS x FROM {T}) q",
+    "in a scalar subquery the final SELECT reads": f"WITH a AS (SELECT 1 AS k) SELECT (SELECT {{c}} FROM {T}) AS x FROM a",
+    "consumed, but outside a WITH step": f"SELECT length({{c}}) AS n FROM {T}",
+    "in the final WHERE": f"SELECT 1 AS n FROM {T} WHERE length((SELECT {{c}} FROM {T})) > 0",
+    "in a WITH inside a subquery": f"SELECT n FROM (WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT length(l) AS n FROM a) q",
+    "returned": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT l FROM a",
+    "returned under another name": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT l AS harmless FROM a",
+    "returned in capitals": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT \"L\" FROM a",
+    "returned through a second step": f"WITH a AS (SELECT {{c}} AS l FROM {T}), b AS (SELECT l AS m FROM a) SELECT m FROM b",
+    "returned through a derived table": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT m FROM (SELECT l AS m FROM a) q",
+    "returned through a scalar subquery": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT (SELECT l FROM a) AS x",
+    "returned through another alias in the same step": f"WITH a AS (SELECT {{c}} AS l, l AS m FROM {T}) SELECT m FROM a",
+    "cast": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT CAST(l AS VARCHAR) AS x FROM a",
+    "inside another function": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT concat(l, '') AS x FROM a",
+    "picked by max": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT max(l) AS x FROM a",
+    "picked by coalesce": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT coalesce(l, l) AS x FROM a",
+    "picked by case": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT CASE WHEN true THEN l END AS x FROM a",
+    "a star": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT * FROM a",
+    "a qualified star": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT a.* FROM a",
+    "no SELECT at all": f"WITH a AS (SELECT {{c}} AS l FROM {T}) FROM a",
+    "the whole row": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT a FROM a",
+    "the whole row by its alias": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT CAST(z AS VARCHAR) AS x FROM a AS z",
+    "the whole row of an unnamed subquery": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT unnamed_subquery FROM (SELECT l FROM a)",
+    "a position": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT #1 FROM a",
+    "renamed by a column list on the WITH name": f"WITH a(m) AS (SELECT {{c}} AS l FROM {T}) SELECT m FROM a",
+    "renamed by a column list on the reference": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT m FROM a AS z(m)",
+    "renamed because the name is used twice": f"WITH a AS (SELECT 1 AS l, {{c}} AS l FROM {T}) SELECT l_1 FROM a",
+    "renamed because an unnamed column has the name": f"WITH a AS (SELECT true, {{c}} AS \"true\" FROM {T}) SELECT true_1 FROM a",
+    "a column without a name": f"WITH a AS (SELECT {{c}} FROM {T}) SELECT length(x) AS n FROM a AS z(x)",
+    "the second side of a UNION": f"WITH a AS (SELECT 'x' AS m UNION ALL SELECT {{c}}::VARCHAR FROM {T}) SELECT m FROM a",
+    "the second side of a UNION in a step": f"WITH a AS (SELECT {{c}} AS l FROM {T}), b AS (SELECT 'x' AS m UNION ALL SELECT l FROM a) SELECT m FROM b",
+    "the final UNION": f"WITH a AS (SELECT {{c}} AS l FROM {T}) SELECT 'x' AS m UNION ALL SELECT l::VARCHAR FROM a",
+    "through VALUES": f"WITH a AS (SELECT {{c}} AS l FROM {T}), b AS (SELECT col0 FROM (VALUES ((SELECT l FROM a)))) SELECT col0 FROM b",
+}
+
+
+@pytest.mark.parametrize("call", COLLECTORS.values(), ids=COLLECTORS.keys())
+@pytest.mark.parametrize("template", COLLECTED_REFUSED.values(), ids=COLLECTED_REFUSED.keys())
+def test_a_collected_value_never_reaches_a_result_cell(gateway, template, call):
+    with pytest.raises(QueryRejected):
+        run(gateway, template.replace("{c}", call))
+
+
+@pytest.mark.parametrize("sql", [f"SELECT max(quantity, 3) AS x FROM {T}", f"SELECT min(description, 3) AS x FROM {T}"])
+def test_the_gateway_returns_no_nested_values(gateway, sql):
+    """The backstop: whatever the checker lets through, a LIST, STRUCT or MAP column is not returned."""
+    with pytest.raises(QueryRejected, match="single values"):
+        run(gateway, sql)

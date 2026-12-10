@@ -243,3 +243,10 @@ def test_product_pairs_through_the_standard_service_need_the_certified_key(tmp_p
     baskets = {i: {c for j, c in lines if j == i} for i, _ in lines}
     pairs = sorted({(x, y) for codes in baskets.values() for x in codes for y in codes if x < y})
     assert [tuple(r) for r in record.result.rows] == [(x, y, sum(1 for codes in baskets.values() if {x, y} <= codes)) for x, y in pairs]
+
+
+def test_a_list_or_string_agg_over_the_one_side_of_a_join_is_refused():
+    """`length(list(x))` is a count, so it is inflated by a repeated row like any other (owner approval `standard_sql_list_string_agg_in_with`)."""
+    for call in ("array_agg(o.total)", "string_agg(CAST(o.total AS VARCHAR), ',')"):
+        with pytest.raises(QueryRejected):
+            check_joins(f"WITH a AS (SELECT {call} AS l FROM orders o JOIN order_items i ON o.order_id = i.order_id) SELECT length(l) AS n FROM a", TABLES, JOINS)
