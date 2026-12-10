@@ -71,6 +71,10 @@ class PostgreSQLCompiler:
         policy_values: dict[str, Any] | None = None,
     ) -> CompiledQuery:
         intent.validate_against(contract)
+        if intent.analysis:
+            from app.compiler.analysis import compile_analysis  # builds on this compiler's own output
+
+            return compile_analysis(self, intent, contract, policy_values)
         from app.compiler.joined import (  # here because the join planner is built from this module's helpers
             compile_joined,
             needs_join_plan,
@@ -176,8 +180,8 @@ def _check_ratio(metric: SemanticMetric, metrics: dict[str, SemanticMetric], dat
         raise CompilationError("a ratio metric names a numerator and a denominator that are not in the contract", code="ratio_unsupported")
     if num.aggregation == "ratio" or den.aggregation == "ratio":
         raise CompilationError("a ratio of ratios is not supported", code="ratio_unsupported")
-    if "per_entity" in (num.aggregation, den.aggregation):
-        raise CompilationError("a ratio of a two-level metric is not supported", code="ratio_unsupported")
+    if {"per_entity", "weighted_percentile"} & {num.aggregation, den.aggregation}:
+        raise CompilationError("a ratio of a two-level metric or a percentile is not supported", code="ratio_unsupported")
     if num.dataset_id != dataset_id or den.dataset_id != dataset_id:
         raise CompilationError("a ratio metric's numerator and denominator must come from the intent dataset", code="ratio_unsupported")
     if not (set(num.required_filter_ids) == set(den.required_filter_ids) == set(metric.required_filter_ids)):

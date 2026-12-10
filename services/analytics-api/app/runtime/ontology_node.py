@@ -222,6 +222,8 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
             resolved = resolve_certified_intent(proposed, contract, ontology)
             if resolved.tenant_id != node_input.tenant_id:
                 raise IntentResolutionError("tenant_scope_mismatch")
+            if resolved.analysis is not None:
+                return _analysis_not_served(node_input)
             echo = echo_problems(node_input.request_text, resolved, ontology) if echo_check else []
             coverage: list[int] = []
             if not echo and coverage_tenants and ("*" in coverage_tenants or node_input.tenant_id in coverage_tenants):
@@ -362,6 +364,19 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
         )
 
     return handle
+
+
+def _analysis_not_served(node_input: NodeInput) -> NodeOutput:
+    """The compiler can build analysis operators, but a served answer cannot carry one yet: the result checks only know a plain metric-by-grouping
+    result, and the confirmation and evidence text would leave the operator out. Until they do, such a question is refused like any other the
+    certified path does not cover, never answered with part of it unchecked or unsaid."""
+    return NodeOutput(
+        run_id=node_input.run_id,
+        node_id=node_input.node_id,
+        status="failed",
+        error=RunError(code="unsupported_request", message_reference="ontology:analysis_not_served"),
+        evidence=(_evidence(node_input, "analysis-not-served"),),
+    )
 
 
 def _normalize(value: str) -> str:

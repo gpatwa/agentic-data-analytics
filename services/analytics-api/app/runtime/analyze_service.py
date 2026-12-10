@@ -70,6 +70,7 @@ class AnswerMaterial:
     explanation: Explanation
     limits: tuple[dict[str, Any], ...] = ()  # the metric's own built-in limits, read from the certified contract by the source that holds it (see built_in_limits)
     units: tuple[dict[str, Any], ...] = ()  # the unit each asked-for metric states in its certified contract (see metric_units); empty when it states none
+    joins: tuple[str, ...] = ()  # the certified joins the compiled query used (see applied_joins); empty for a one-table answer
 
 
 class AnswerSource(Protocol):
@@ -546,6 +547,16 @@ def metric_units(contracts: Any, intent: dict[str, Any] | None) -> tuple[dict[st
     return tuple({"metric_id": m["metric_id"], **units[m["metric_id"]].model_dump(mode="json")} for m in (intent or {}).get("metrics", []) if m["metric_id"] in units)
 
 
+def applied_joins(plans: Any, state: AgentRunState) -> tuple[str, ...]:
+    """The ids of the certified joins in the run's compiled plan, as the compiler recorded them. Empty when the plan is not found: the evidence then
+    shows less, never something worked out again."""
+    try:
+        plan = plans.get(state.tenant_id, state.run_id, state.compiled_plan_reference)
+    except LookupError:
+        return ()
+    return tuple(getattr(plan, "applied_join_ids", ()))
+
+
 def _applied_filters(intent: dict[str, Any] | None) -> list[dict[str, Any]]:
     """The conditions the validated intent applied, as the evidence lists them: each filter (one row per value of an in / not_in list) and the time period as
     a from and a to bound on its dimension. Only what the question itself asked for: a metric's own built-in limits live in the contract, which is not read here."""
@@ -595,6 +606,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "filters": _applied_filters(state.intent),
             "limits": list(material.limits),
             "units": list(material.units),
+            "join_ids": list(material.joins),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )

@@ -5,7 +5,8 @@ SQL. A later registry resolves versions, an intent planner selects IDs, and a
 compiler turns only validated contracts into dialect-specific SQL.
 
 Format versions: `v1` is the original format and is read exactly as before. `v2` adds modelling for more than one table: a dataset's `kind`, a join's
-`join_type`, `role`, `history` and profiled `evidence`, and two-level (`per_entity`) metrics. Those fields are refused in a `v1` document, so that
+`join_type`, `role`, `history` and profiled `evidence`, two-level (`per_entity`) and `weighted_percentile` metrics, a metric's `change_rule` and the
+contract's `state_transitions`. Those fields are refused in a `v1` document, so that
 a reader that only knows `v1` rejects a contract that uses them instead of silently ignoring them and computing a different number.
 """
 from __future__ import annotations
@@ -59,7 +60,7 @@ class _Worded(BaseModel):
             data.pop("display_name")
         if "unit" in data and data["unit"] is None:
             data.pop("unit")
-        for key in ("kind", "per_entity"):
+        for key in ("kind", "per_entity", "weighted_percentile", "change_rule"):
             if key in data and data[key] is None:
                 data.pop(key)
         return data
@@ -168,12 +169,34 @@ class SemanticPerEntity(BaseModel):
     outer_aggregation: Literal["average", "sum", "min", "max", "median"]
 
 
+class SemanticWeightedPercentile(BaseModel):
+    """v2: the `p`th percentile of the metric's measure, where each row counts `weight_field_id` times (a table of "searches, number of users").
+
+    It equals the percentile of the rows written out that many times, interpolating between the two middle values as `median` does. Rows with no
+    value, or a weight that is missing, zero or negative, are left out."""
+
+    weight_field_id: str = Field(min_length=1, max_length=255)
+    p: float = Field(ge=0, le=1)
+
+
+class SemanticChangeRule(BaseModel):
+    """v2: how this metric's change against the previous period is read. Part of what the metric means, so it is certified with it and has no default.
+
+    `previous`: `recorded_period` compares with the last period that has rows, however long ago; `calendar_period` compares with the period just
+    before on the calendar, and says nothing if that one has no rows.
+    `on_zero`: when the previous value is zero there is no percent change. `null` leaves it empty; `not_applicable` also says "n/a" beside it, so it
+    can be told apart from a period with nothing to compare with."""
+
+    previous: Literal["recorded_period", "calendar_period"]
+    on_zero: Literal["null", "not_applicable"]
+
+
 class SemanticMetric(_Worded):
     id: str = Field(min_length=1, max_length=255)
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
     dataset_id: str = Field(min_length=1, max_length=255)
     # `per_entity` (v2) is its own word on purpose: code that adds groups up to check a total must not treat "average items per order" as a plain average or sum.
-    aggregation: Literal["sum", "average", "count", "count_distinct", "min", "max", "ratio", "per_entity"]
+    aggregation: Literal["sum", "average", "count", "count_distinct", "min", "max", "ratio", "per_entity", "weighted_percentile"]
     measure_field_id: str | None = Field(default=None, max_length=255)
     numerator_metric_id: str | None = Field(default=None, max_length=255)
     denominator_metric_id: str | None = Field(default=None, max_length=255)
@@ -183,9 +206,13 @@ class SemanticMetric(_Worded):
     owner_ids: list[str] = Field(min_length=1)
     unit: SemanticUnit | None = None
     per_entity: SemanticPerEntity | None = None
+    weighted_percentile: SemanticWeightedPercentile | None = None
+    change_rule: SemanticChangeRule | None = None
 
     @model_validator(mode="after")
     def validate_formula_shape(self) -> "SemanticMetric":
+        if (self.aggregation == "weighted_percentile") != (self.weighted_percentile is not None):
+            raise ValueError("aggregation weighted_percentile and the weighted_percentile block go together")
         if (self.aggregation == "per_entity") != (self.per_entity is not None):
             raise ValueError("aggregation per_entity and the per_entity block go together")
         if self.per_entity is not None:
@@ -210,7 +237,8 @@ class SemanticMetric(_Worded):
 
 class SemanticJoinHistory(BaseModel):
     """v2: the joined table keeps history. A row of the `from` side matches the version that was valid at its event time (valid_from <= event < valid_to).
-    The compiler does not compile such a join yet, and refuses it."""
+    A version that is still current needs a far-future valid_to: a missing bound matches nothing. The compiler uses such a join only with
+    `evidence` showing that no two versions of one key overlap, since an event in both would be counted twice."""
 
     event_field_id: str = Field(min_length=1, max_length=255)
     valid_from_field_id: str = Field(min_length=1, max_length=255)
@@ -230,6 +258,14 @@ class SemanticJoinEvidence(BaseModel):
     to_rows: int = Field(ge=0)
     to_distinct_keys: int = Field(ge=0)
     to_null_key_rows: int = Field(default=0, ge=0)
+    overlapping_versions: int | None = Field(default=None, ge=0)  # a history join: pairs of rows of one key whose validity ranges overlap
+
+    @model_serializer(mode="wrap")
+    def _omit_unprofiled(self, handler):
+        data = handler(self)
+        if data.get("overlapping_versions") is None:
+            data.pop("overlapping_versions", None)
+        return data
 
     @model_validator(mode="after")
     def _counts_add_up(self) -> "SemanticJoinEvidence":
@@ -276,13 +312,52 @@ class SemanticJoin(BaseModel):
         """Why this evidence does not support the declared cardinality. Empty means it does.
 
         A side called "one" must hold each key once, or joining to it repeats rows and inflates every total. `many_to_many` claims no such side.
+        The to side of a history join holds a key once per version, so what it must show instead is that no two versions overlap.
         """
         problems = []
-        if self.cardinality in ("many_to_one", "one_to_one") and evidence.to_rows - evidence.to_null_key_rows > evidence.to_distinct_keys:
+        if self.history is not None:
+            if evidence.overlapping_versions is None:
+                problems.append("history_overlap_not_profiled")
+            elif evidence.overlapping_versions:
+                problems.append("overlapping_versions")
+        elif self.cardinality in ("many_to_one", "one_to_one") and evidence.to_rows - evidence.to_null_key_rows > evidence.to_distinct_keys:
             problems.append("duplicate_keys_on_to_side")
         if self.cardinality in ("one_to_many", "one_to_one") and evidence.from_rows - evidence.null_key_rows > evidence.from_distinct_keys:
             problems.append("duplicate_keys_on_from_side")
         return problems
+
+
+class SemanticTransition(BaseModel):
+    """One line of a state rule: an entity that was in `from_state` (None: not there before) and did or did not have an event is now `to_state`."""
+
+    from_state: str | None = Field(default=None, min_length=1, max_length=64)
+    active: bool
+    to_state: str = Field(min_length=1, max_length=64)
+
+
+class SemanticStateTransition(BaseModel):
+    """v2: a certified mapping from (state before, had an event) to a new state, such as churned or resurrected.
+
+    The state before is read from a table with one row per entity (`previous_entity_field_id`, `previous_state_field_id`). The events are the rows of
+    `event_entity_field_id`'s table that pass the question's filters; any number of them is one "had an event". A combination the mapping does
+    not list has no new state, and is reported that way rather than guessed.
+    """
+
+    id: str = Field(min_length=1, max_length=255)
+    previous_entity_field_id: str = Field(min_length=1, max_length=255)
+    previous_state_field_id: str = Field(min_length=1, max_length=255)
+    event_entity_field_id: str = Field(min_length=1, max_length=255)
+    transitions: list[SemanticTransition] = Field(min_length=1, max_length=50)
+    owner_ids: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _one_answer_per_case(self) -> "SemanticStateTransition":
+        cases = [(t.from_state, t.active) for t in self.transitions]
+        if len(cases) != len(set(cases)):
+            raise ValueError("a state transition maps each (from_state, active) case once")
+        if (None, False) in cases:
+            raise ValueError("an entity that was not there before and had no event does not exist")
+        return self
 
 
 class SemanticFilter(BaseModel):
@@ -331,7 +406,15 @@ class SemanticContract(BaseModel):
     joins: list[SemanticJoin] = Field(default_factory=list)
     filters: list[SemanticFilter] = Field(default_factory=list)
     policies: list[SemanticPolicy] = Field(default_factory=list)
+    state_transitions: list[SemanticStateTransition] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def _omit_no_transitions(self, handler):
+        data = handler(self)
+        if not data.get("state_transitions", True):  # left out when empty, so a contract without any hashes as before
+            data.pop("state_transitions")
+        return data
 
     @model_validator(mode="after")
     def validate_references(self) -> "SemanticContract":
@@ -375,6 +458,13 @@ class SemanticContract(BaseModel):
                 _require_fields_for_dataset("metric measure", [metric.measure_field_id], field_ids, self.fields, metric.dataset_id)
             if metric.per_entity:
                 _require_fields_for_dataset("metric per_entity", [metric.per_entity.entity_field_id], field_ids, self.fields, metric.dataset_id)
+            if metric.weighted_percentile:
+                weight = metric.weighted_percentile.weight_field_id
+                _require_fields_for_dataset("metric weight", [weight], field_ids, self.fields, metric.dataset_id)
+                if _find_by_id(self.fields, weight).data_type != "integer":
+                    raise ValueError("a percentile weight is a count of times, so it must be an integer field")
+                if _find_by_id(self.fields, metric.measure_field_id).data_type not in ("integer", "decimal"):
+                    raise ValueError("a percentile is taken of a numeric field")
             if metric.aggregation == "ratio":
                 _require_references("ratio numerator", [metric.numerator_metric_id], metric_ids)
                 _require_references("ratio denominator", [metric.denominator_metric_id], metric_ids)
@@ -394,6 +484,12 @@ class SemanticContract(BaseModel):
         for semantic_filter in self.filters:
             _require_references("filter dataset", [semantic_filter.dataset_id], dataset_ids)
             _require_fields_for_dataset("filter", [semantic_filter.field_id], field_ids, self.fields, semantic_filter.dataset_id)
+        _unique_ids("state transition", self.state_transitions)
+        for rule in self.state_transitions:
+            _require_references("state transition owner", rule.owner_ids, owner_ids)
+            _require_references("state transition field", [rule.previous_entity_field_id, rule.previous_state_field_id, rule.event_entity_field_id], field_ids)
+            if _find_by_id(self.fields, rule.previous_entity_field_id).dataset_id != _find_by_id(self.fields, rule.previous_state_field_id).dataset_id:
+                raise ValueError("the previous entity and its state must be on the same dataset")
         _check_term_rules(self)
         _check_format_version(self)
         target_ids = dataset_ids | field_ids | entity_ids | dimension_ids | metric_ids
@@ -409,6 +505,9 @@ def _check_format_version(contract: "SemanticContract") -> None:
         return
     used = [f"dataset {d.id}: kind" for d in contract.datasets if d.kind]
     used += [f"metric {m.id}: per_entity" for m in contract.metrics if m.per_entity]
+    used += [f"metric {m.id}: weighted_percentile" for m in contract.metrics if m.weighted_percentile]
+    used += [f"metric {m.id}: change_rule" for m in contract.metrics if m.change_rule]
+    used += [f"state transition {t.id}" for t in contract.state_transitions]
     used += [f"join {j.id}: join_type, role, history or evidence" for j in contract.joins if j.join_type != "left" or j.role or j.history or j.evidence]
     if used:
         raise ValueError(f"these fields need contract_version v2: {'; '.join(used)}")

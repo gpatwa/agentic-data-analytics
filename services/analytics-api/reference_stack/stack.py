@@ -61,7 +61,13 @@ from app.runtime import (
     review_decision_node,
     structured_intent_node,
 )
-from app.runtime.analyze_service import AnswerMaterial, GovernedAnalyzeService, built_in_limits, metric_units
+from app.runtime.analyze_service import (
+    AnswerMaterial,
+    GovernedAnalyzeService,
+    applied_joins,
+    built_in_limits,
+    metric_units,
+)
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.feedback_service import FeedbackService
 from app.runtime.feedback_store import FeedbackStore
@@ -293,6 +299,7 @@ class ReferenceStack:
                 self.explanations.get(state.tenant_id, state.run_id),
                 built_in_limits(self.contracts, state.intent),
                 metric_units(self.contracts, state.intent),
+                applied_joins(self.plans, state),
             )
         except LookupError:
             return None

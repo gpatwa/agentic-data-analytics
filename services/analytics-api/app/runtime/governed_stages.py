@@ -66,6 +66,7 @@ class CompiledPlanStore:
             parameters=value["parameters"],
             applied_filter_ids=tuple(value.get("applied_filter_ids", ())),
             dialect=value.get("dialect", "postgres"),
+            applied_join_ids=tuple(value.get("applied_join_ids", ())),
         )
         with self._lock:
             self._plans[(tenant_id, run_id, reference)] = plan
