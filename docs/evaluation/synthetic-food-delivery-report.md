@@ -2,8 +2,8 @@
 
 SYNTHETIC DATA. Generated, not real, not customer data and not data from any named company. Regenerate this page with `python -m reference_stack.synthetic.report`.
 
-- Generator `fd-1.0.0`, tier `S` (10,000 orders), seed `20260101`, start 2025-01-01, 365 days
-- Config digest `5b19965e8e94a939`, logical digest `33b366fc5ce0dffa`
+- Generator `fd-1.1.0`, tier `S` (10,000 orders), seed `20260101`, start 2025-01-01, 365 days
+- Config digest `67f556b999fe7923`, logical digest `9c0f4ba49c6d974e`
 - The rates are plausible guesses by the authors, not measured from any real platform.
 
 ## Tables
@@ -58,3 +58,55 @@ The generator's ledger (from the clean order table, in integer cents) and a Duck
 Hidden from the data by D2: tips really paid in USD on every payment method come to 3,864,099 cents, against 2,471,749 cents recorded on card orders alone.
 
 Neither key uses the product. A certified definition must choose among these (for example whether revenue includes reversals); the naive values show what an unexamined certification would report.
+
+## Star schema
+
+New tables for multi-table questions, listed apart from the seven above (digest `1c2fca28cae3fe6c`).
+
+| Table | Rows |
+|---|---|
+| `cuisines` | 12 |
+| `categories` | 35 |
+| `category_cuisines` | 36 |
+| `menu_items` | 2,400 |
+| `calendar` | 367 |
+| `restaurants_history` | 81 |
+| `star_orders` | 9,995 |
+| `star_order_items` | 25,963 |
+| `star_payments` | 9,812 |
+| `order_events` | 10,008 |
+
+### Planted traps
+
+| Trap | Known answer |
+|---|---|
+| Delivered orders with no payment row | 7 orders |
+| Charges split into two rows | 11 orders |
+| Restaurant that moved city | `R000001`, Boston to New York on 2025-07-02; 2,838,231 cents of order value before the move |
+| Category listed under two cuisines | 2,420 items sold would count twice through the bridge |
+| Duplicate events on one day | 13 extra events |
+
+### Star answer keys
+
+Ledger and recomputation from the star Parquet: **0 disagreement(s)** over 18 values and 7 breakdowns.
+
+| Definition | Unit | Value | What it says |
+|---|---|---|---|
+| `duplicate_events` | count | 13 | the extra events (planted) |
+| `fanout_order_value_usd_cents` | cents | 200,212,119 | the wrong number: order_value_usd_cents after joining orders to their lines, so each total counts once per line |
+| `first_orders` | count | 1,965 | orders with order_number 1, which is the number of customers who ordered |
+| `item_quantity_all_orders` | count | 37,218 | sum of quantity over lines of every real order; divided by star_orders it is the average items per order |
+| `item_sales_usd_cents` | cents | 40,966,078 | quantity times unit price over lines of USD orders that were not cancelled |
+| `items_sold` | count | 34,945 | sum of quantity over lines of orders that were not cancelled |
+| `moved_restaurant_value_before_move_usd_cents` | cents | 2,838,231 | order_value_usd_cents of the moved restaurant before its move date |
+| `order_placed_events` | count | 10,008 | rows in order_events, duplicates included |
+| `order_value_usd_cents` | cents | 54,501,203 | total_amount of USD orders that were not cancelled (equals gross_value_usd_cents) |
+| `orders_placed_distinct` | count | 9,995 | order_placed events after removing duplicates: one per order and day |
+| `orders_with_split_payment` | count | 11 | real orders with two charge rows (planted) |
+| `orders_without_payment` | count | 7 | real orders, not cancelled, with no charge row (planted) |
+| `payment_charges_usd_cents` | cents | 54,477,410 | sum of charge rows in star_payments, USD |
+| `payment_rows` | count | 9,812 | rows in star_payments |
+| `reordered_lines` | count | 172 | lines whose item the customer had on an earlier order |
+| `shared_category_items_sold` | count | 2,420 | items_sold in the category that belongs to two cuisines |
+| `star_order_lines` | count | 25,963 | order lines of real orders |
+| `star_orders` | count | 9,995 | real orders (one row each in star_orders) |
