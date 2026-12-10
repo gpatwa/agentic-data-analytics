@@ -12,7 +12,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from app.execution.join_guard import CertifiedJoin
+from app.execution.join_guard import CertifiedJoin, SelfJoinKey
 from packages.platform_contracts.context_snapshot import ContextPackItem, ContextSnapshot
 from packages.platform_contracts.metadata import MetadataAsset, MetadataColumn
 from packages.platform_contracts.ontology import OntologyEdge, OntologyNode, OntologyProvenance, OntologySnapshot
@@ -129,7 +129,26 @@ def certified_definitions(document: SemanticRegistryDocument) -> str:
     joins = certified_joins(document)
     if joins:
         out["joins"] = [j.describe() for j in joins]
+    self_joins = certified_self_join_keys(document)
+    if self_joins:
+        out["self_joins"] = [k.describe() for k in self_joins]
     return json.dumps(out, separators=(",", ":"))
+
+
+def certified_self_join_keys(document: SemanticRegistryDocument) -> tuple[SelfJoinKey, ...]:
+    """The columns each table may be joined to itself on, from the certification record (`self_join_keys`: `[{"dataset_id", "field_ids"}]`),
+    in physical names. A key with an unknown, restricted or confidential field, or a field of another table, is left out."""
+    if document.lifecycle != "certified":
+        raise ValueError("self-join keys are only built from a certified contract")
+    contract = document.contract
+    fields = {f.id: f for f in contract.fields if f.classification not in ("restricted", "confidential")}
+    tables = {d.id: d.physical_name for d in contract.datasets}
+    out = []
+    for key in contract.metadata.get("certification", {}).get("self_join_keys") or []:
+        dataset, ids = key.get("dataset_id"), key.get("field_ids") or []
+        if dataset in tables and ids and all(i in fields and fields[i].dataset_id == dataset for i in ids):
+            out.append(SelfJoinKey(tables[dataset], tuple(fields[i].physical_name for i in ids)))
+    return tuple(out)
 
 
 def certified_joins(document: SemanticRegistryDocument) -> tuple[CertifiedJoin, ...]:

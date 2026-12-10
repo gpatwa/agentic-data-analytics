@@ -286,7 +286,7 @@ def test_median_dayname_and_rank_are_allowed(sql):
 @pytest.mark.parametrize("sql", [
     "SELECT now() AS t FROM online_retail_ii",
     "SELECT read_text('/etc/passwd') AS x FROM online_retail_ii",
-    "SELECT dense_rank() OVER (ORDER BY quantity) AS r FROM online_retail_ii",
+    "SELECT md5(description) AS r FROM online_retail_ii",
 ])
 def test_other_functions_stay_refused(sql):
     from app.execution.validation import validate_read_only_sql
