@@ -67,9 +67,17 @@ def echo_problems(question: str | None, intent: AnalyticalIntent, ontology: Onto
             problems.append(f"grouping_not_in_question:{group.dimension_id}")
     dimension_terms = {node_id: phrases for node_id, phrases in terms.items() if _is_dimension(node_id, ontology)}
     all_dimension_phrases = {p for phrases in dimension_terms.values() for p in phrases}
+    # "top products by sales": with a rank or top-N operator, "by" followed by the operator's own metric is the ordering, not a grouping (WP-E6).
+    ranked_by: set[str] = set()
+    if intent.analysis is not None and intent.analysis.operator in ("rank", "top_n_within"):
+        ranked_by = terms.get(intent.analysis.metric_id, {intent.analysis.metric_id})
+    if intent.analysis is not None and intent.analysis.operator == "state_transition":
+        ranked_by = {"state"}  # "from each state to each state": the states are what the operator returns
     for match in GROUPING.finditer(" ".join(tokens)):
         words = [w for w in match.group(1).split() if w not in SKIP]
         if not words:
+            continue
+        if any(f" {' '.join(_stem(w) for w in words)} ".startswith(f" {phrase} ") for phrase in ranked_by):
             continue
         head = _stem(words[0])
         if head in {_stem(w) for w in TIME_WORDS}:

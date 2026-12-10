@@ -40,7 +40,7 @@ Workers in different lanes touch different files, so lanes run in parallel. WPs 
 | **B, SQL checks** (gates approved) | `app/execution/validation.py`, `app/execution/join_guard.py`, `tests/test_standard_sql_probes.py`, `tests/test_join_guard.py` | WP-B1 W2b functions → WP-B2 J1b self-joins and recursion cap |
 | **C, evaluation** | `reference_stack/e2e_standard_eval.py`, `reference_stack/e2e_standard_live.py`, `reference_stack/e2e_recorded/*` | WP-C1 G4 evaluation upgrade |
 | **D, data** | `reference_stack/synthetic/*`, new `reference_stack/synthetic_star_contract.py` | WP-D1 synthetic star schema → WP-D2 licence check (Haiku, research only) |
-| **E, certified path** | `packages/platform_contracts/semantic.py`, `packages/platform_contracts/analytics_intent.py`, `app/compiler/*`, `app/runtime/intent_node.py` | WP-E1 J2 contract v-next → WP-E2 J3 compiler joins → WP-E3 W1a operators → WP-E4 W1b operators → WP-E5 J6 as-of history |
+| **E, certified path** | `packages/platform_contracts/semantic.py`, `packages/platform_contracts/analytics_intent.py`, `app/compiler/*`, `app/runtime/intent_node.py` | WP-E1 J2 contract v-next → WP-E2 J3 compiler joins → WP-E3 W1a operators → WP-E4 W1b operators → WP-E5 J6 as-of history → WP-E6 serve the operators |
 | **F, question sets** | new `reference_stack/e2e_patterns_eval.py`, `reference_stack/e2e_recorded/patterns_*.json` | WP-F1 J4 multi-table and pattern question sets (after D1, B1, E2 and E3) |
 | **G, policy features and later** | as named | WP-G2 P1 restricted ids as keys (after E3, E4); WP-G3 P2 list answers (after A1); WP-G1 and WP-G4 need a design or the owner first |
 
@@ -269,6 +269,18 @@ Offline S2 is unchanged (30/30).
 
 ### WP-E5: as-of history joins (J6) · Sonnet · not gated (build)
 **Do:** a join with `history` compiles to a range join: the event time is at or after valid_from and before valid_to. Test it on WP-D1's restaurant city change: sales by city as of the order date, against sales by current city.
+
+### WP-E6: serve the analysis operators on the certified path · Opus · not gated (build) · IN PROGRESS
+WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent with an `analysis` (`ontology:analysis_not_served`). The reason: the result checks only reconcile a plain metric-by-grouping result, and the confirmation and evidence text leave the operator out.
+
+**Do:**
+1. **A result check per operator** (`app/execution/analysis_checks.py`, called from `validate_result`). Each is plain Python over the returned rows, independent of the SQL, and a failed check blocks the answer like any other result check. Where an invariant needs every group and the result stops at the intent's row limit, only the checks that hold for part of a result run, with a warning. Where nothing can be checked from the result alone, the check's description says so.
+2. **Plain words for the operator** (`app/runtime/analysis_words.py`), with no model call: the "I read this as…" confirmation and the answer's evidence name the operator and its parameters ("each product's share of the total sales within each country").
+3. **The confirmation is bound to the operator:** the interpretation token includes the analysis, so a "yes" for one reading never carries over to a different operator. An intent without an analysis keeps its token.
+4. **Coverage words per operator:** the coverage check accounts for an operator's own words ("share", "running", "consecutive") only when the intent has that operator, as it already does for sort words. An intent without an analysis is checked exactly as before.
+5. Then remove the refusal. Echo, coverage, confirmation, policy and cost, compile, gateway, result checks and evidence all apply to analysis questions.
+
+**Acceptance tests:** per operator, a DuckDB end-to-end run through the certified path (recorded intents, local fake provider) checked against an independent DuckDB statement; per operator, a deliberately wrong result fails its check; the confirmation and evidence text appear; the control query for an analysis intent drops the analysis.
 
 ---
 

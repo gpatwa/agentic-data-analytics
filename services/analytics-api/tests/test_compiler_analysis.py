@@ -329,7 +329,10 @@ def test_the_model_is_told_about_the_operators():
     assert all(name in prompt for name in ("having", "top_n_within", "share_of_total", "running_total", "rank", "analysis"))
 
 
-def test_the_served_path_refuses_an_analysis_until_its_result_can_be_checked(tmp_path):
+def test_the_served_path_answers_an_analysis_only_confirmed_checked_and_said(tmp_path):
+    """Until WP-E6 the served path refused any analysis, so that none was answered with part of it unchecked or unsaid. That property is kept:
+    the question does not name the grouping, so the person is asked first and the question names the operator; the answer carries the
+    operator's result check in its validation report and the operator in plain words in its evidence."""
     from reference_stack import e2e_duckdb as e
 
     write_retail(tmp_path)
@@ -337,5 +340,18 @@ def test_the_served_path_refuses_an_analysis_until_its_result_can_be_checked(tmp
     reply = {"dataset_id": "lines", "metrics": [{"metric_id": "sales_amount"}], "semantic_contract": {"contract_id": "online-retail-ii", "contract_version": "fixture-2"},
              "group_by": [{"dimension_id": "country"}], "analysis": {"operator": "rank", "metric_id": "sales_amount"}}
     case = next(c for c in ds.cases if c.id == "R01")
-    outcome = e.Env(ds, tmp_path / "work", {"R01": reply}, cost_cap=1e9, confirm="habitual").ask(case)["outcome"]
-    assert outcome["outcome"] == "refuse" and outcome["reason_code"] == "unsupported_request", outcome
+    env = e.Env(ds, tmp_path / "work", {"R01": reply}, cost_cap=1e9, s6=True)
+    asked = env.ask(case)
+    assert asked["state"] == "waiting_clarification"
+    assert "then calculated as each country ranked by sales amount, highest first, overall" in asked["outcome"]["questions"][0]["prompt"]
+
+    env = e.Env(ds, tmp_path / "work2", {"R01": reply}, cost_cap=1e9, confirm="habitual")
+    body = env.ask(case)
+    outcome = body["outcome"]
+    assert outcome["outcome"] == "answer" and outcome["certified"] is True, outcome
+    assert env.asked == 1  # answered only after the person said yes to the reading that names the operator
+    assert outcome["evidence"]["analysis"] == "each country ranked by sales amount, highest first, overall (ties share a rank)"
+    assert outcome["evidence"]["analysis_check"].startswith("each rank is one plus the number of groups")
+    report = env.runtime.reports.get("tenant-a", body["run_id"])
+    assert report.status == "valid" and "analysis:rank" in report.checks
+    assert [row[:3] for row in outcome["result"]["rows"]] == [["United Kingdom", "290", 1], ["France", "120", 2], ["Germany", "25", 3]]

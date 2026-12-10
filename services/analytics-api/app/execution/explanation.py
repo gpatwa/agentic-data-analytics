@@ -18,6 +18,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from app.execution.analysis_checks import analysis_columns
 from app.execution.gateway import ExecutionResult
 from app.execution.result_validation import _canonical, result_fingerprint
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
@@ -141,7 +142,13 @@ def verify_claims(sheet: FactSheet, claims: Sequence[DraftClaim]) -> tuple[str, 
     return tuple(violations)
 
 
-def visualization_spec(intent: AnalyticalIntent) -> VisualizationSpec:
+def visualization_spec(intent: AnalyticalIntent, contract: SemanticContract | None = None) -> VisualizationSpec:
+    if intent.analysis is not None and contract is not None:
+        # An operator adds, drops or moves columns: a table, bound to the groupings and metrics it still returns, by their column names.
+        named = {name: i for i, name in enumerate(analysis_columns(intent, contract))}
+        bound = [ColumnBinding(named[f"dimension_{i}"], "dimension", g.dimension_id) for i, g in enumerate(intent.group_by) if f"dimension_{i}" in named]
+        bound += [ColumnBinding(named[f"metric_{i}"], "metric", m.metric_id) for i, m in enumerate(intent.metrics) if f"metric_{i}" in named]
+        return VisualizationSpec("table", None, tuple(bound), min(intent.limit, MAX_FACT_ROWS))
     metrics = tuple(
         ColumnBinding(len(intent.group_by) + i, "metric", m.metric_id) for i, m in enumerate(intent.metrics)
     )
@@ -163,7 +170,7 @@ def explain_result(
     """Ground prose in the fixed result with at most one repair attempt, else evidence only."""
     before = result_fingerprint(result)
     sheet = build_fact_sheet(result, intent, contract)
-    spec = visualization_spec(intent)
+    spec = visualization_spec(intent, contract)
     violations: tuple[str, ...] = ()
     claims: tuple[DraftClaim, ...] = ()
     for attempt in (1, 2):

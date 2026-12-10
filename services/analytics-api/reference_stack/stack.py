@@ -64,6 +64,7 @@ from app.runtime import (
 from app.runtime.analyze_service import (
     AnswerMaterial,
     GovernedAnalyzeService,
+    analysis_evidence,
     applied_joins,
     built_in_limits,
     metric_units,
@@ -300,6 +301,7 @@ class ReferenceStack:
                 built_in_limits(self.contracts, state.intent),
                 metric_units(self.contracts, state.intent),
                 applied_joins(self.plans, state),
+                analysis_evidence(self.contracts, state.intent),
             )
         except LookupError:
             return None
