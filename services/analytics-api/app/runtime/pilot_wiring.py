@@ -68,6 +68,7 @@ from app.runtime import (
 from app.runtime.analyze_service import (
     AnswerMaterial,
     GovernedAnalyzeService,
+    analysis_evidence,
     applied_joins,
     built_in_limits,
     metric_units,
@@ -250,6 +251,7 @@ class GovernedRuntime:
                 built_in_limits(self._tenant(state.tenant_id).contracts, state.intent),
                 metric_units(self._tenant(state.tenant_id).contracts, state.intent),
                 applied_joins(self.plans, state),
+                analysis_evidence(self._tenant(state.tenant_id).contracts, state.intent),
             )
         except LookupError:
             return None

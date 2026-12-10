@@ -18,6 +18,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
+from app.execution.analysis_checks import analysis_columns, check_analysis, key_columns, reconciles_with_control
 from app.execution.gateway import ExecutionGateway, ExecutionLimits, ExecutionResult
 from packages.platform_contracts.analytics_intent import AnalyticalIntent, IntentSort
 from packages.platform_contracts.semantic import SemanticContract
@@ -85,8 +86,8 @@ class ControlCohortEmpty(ValueError):
 
 
 def control_intent(intent: AnalyticalIntent) -> AnalyticalIntent:
-    """The same question with no grouping: its single row is the ground truth for totals."""
-    return intent.model_copy(update={"group_by": [], "sort": [], "limit": 1})
+    """The same question with no grouping and no analysis operator: its single row is the ground truth for totals."""
+    return intent.model_copy(update={"group_by": [], "sort": [], "limit": 1, "analysis": None})
 
 
 def run_control_totals(
@@ -149,6 +150,8 @@ def validate_result(
         [f"dimension_{index}" for index in range(group_count)]
         + [f"metric_{index}" for index in range(len(intent.metrics))]
     )
+    if intent.analysis is not None:
+        expected_columns = analysis_columns(intent, contract)
     checks.append("shape")
     shape_ok = result.columns == expected_columns and all(len(row) == len(expected_columns) for row in result.rows)
     if not shape_ok:
@@ -157,10 +160,12 @@ def validate_result(
     checks.append("limit")
     if result.row_count > intent.limit:
         block("limit_exceeded", "result has more rows than the intent limit")
-    elif result.row_count == intent.limit and group_count and not result.truncated:
+    elif result.row_count == intent.limit and (group_count or intent.analysis) and not result.truncated:
         warn("limit_reached", "result may be a top-N slice; more groups can exist")
 
-    if shape_ok:
+    if shape_ok and intent.analysis is not None:
+        _validate_analysis(result, intent, contract, control_totals, require_control_totals, min_cohort, checks, block, warn)
+    elif shape_ok:
         metrics = _metric_specs(intent, contract)
         invalid_metrics = _check_metric_values(result, group_count, metrics, block)
         checks.append("grain")
@@ -184,6 +189,9 @@ def validate_result(
             suppression=bool(min_cohort),
         )
 
+    if any(aggregation == "weighted_percentile" for _, aggregation in _metric_specs(intent, contract)):
+        checks.append("weighted_percentile:finite")  # what more it would take is in analysis_checks.WEIGHTED_PERCENTILE_CHECK
+
     blocking = any(issue.severity == "blocking" for issue in issues)
     status = "invalid" if blocking else "valid_with_warnings" if issues else "valid"
     return ResultValidationReport(
@@ -194,6 +202,34 @@ def validate_result(
         row_count=result.row_count,
         checks=tuple(checks),
     )
+
+
+def _validate_analysis(result, intent, contract, control_totals, require_control_totals, min_cohort, checks, block, warn) -> None:
+    """An analysis result: the plain checks where they still apply to its columns, then the operator's own check (`analysis_checks`)."""
+    group_count = len(intent.group_by)
+    metrics = _metric_specs(intent, contract)
+    keeps_base = result.columns[: group_count + len(metrics)] == tuple(
+        [f"dimension_{i}" for i in range(group_count)] + [f"metric_{i}" for i in range(len(metrics))]
+    )
+    invalid_metrics = _check_metric_values(result, group_count, metrics, block) if keeps_base else set()
+    checks.append("grain")
+    if min_cohort and result.row_count == 0 and not result.truncated and reconciles_with_control(intent):
+        block("cohort_too_small", "every group or the whole cohort is below the minimum size")
+    else:
+        keys = [result.columns.index(name) for name in key_columns(intent)]
+        seen = [tuple(_canonical(row[i]) for i in keys) for row in result.rows]
+        if len(set(seen)) != len(seen):
+            block("duplicate_group_keys", "the same group appears more than once")
+    checks.append("sort")
+    _check_sort(result, intent, group_count, block)
+    if reconciles_with_control(intent):
+        checks.append("reconciliation")
+        _check_reconciliation(result, intent, group_count, metrics, control_totals, require_control_totals, block, warn,
+                              skip=invalid_metrics, suppression=bool(min_cohort))
+    else:
+        checks.append("reconciliation:not_applicable")  # the operator keeps some groups or reshapes them; its own check stands in
+    complete = not result.truncated and result.row_count < intent.limit
+    checks.append(check_analysis(result.columns, result.rows, intent, contract, complete=complete, block=block, warn=warn))
 
 
 def _metric_specs(intent: AnalyticalIntent, contract: SemanticContract) -> list[tuple[str, str]]:
@@ -244,6 +280,10 @@ def _check_sort(result, intent, group_count, block) -> None:
         return
     positions = {"dimension": {g.dimension_id: i for i, g in enumerate(intent.group_by)}}
     positions["metric"] = {m.metric_id: group_count + i for i, m in enumerate(intent.metrics)}
+    if intent.analysis is not None:  # an operator may drop or move columns; the compiler refuses a sort on one it drops
+        named = {name: i for i, name in enumerate(result.columns)}
+        positions = {"dimension": {g.dimension_id: named.get(f"dimension_{i}") for i, g in enumerate(intent.group_by)},
+                     "metric": {m.metric_id: named.get(f"metric_{i}") for i, m in enumerate(intent.metrics)}}
 
     def violates(sort: IntentSort, earlier: Any, later: Any) -> int:
         """-1 ordered, 0 tie, 1 violated; nulls are not compared."""
@@ -260,6 +300,9 @@ def _check_sort(result, intent, group_count, block) -> None:
     for previous, current in zip(result.rows, result.rows[1:], strict=False):
         for sort in intent.sort:
             index = positions[sort.target_kind][sort.target_id]
+            if index is None:
+                block("sort_violated", "the result does not hold a column the intent sorts by")
+                return
             verdict = violates(sort, previous[index], current[index])
             if verdict == 1:
                 block("sort_violated", "rows are not in the order the intent requested")

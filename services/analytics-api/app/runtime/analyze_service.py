@@ -71,6 +71,7 @@ class AnswerMaterial:
     limits: tuple[dict[str, Any], ...] = ()  # the metric's own built-in limits, read from the certified contract by the source that holds it (see built_in_limits)
     units: tuple[dict[str, Any], ...] = ()  # the unit each asked-for metric states in its certified contract (see metric_units); empty when it states none
     joins: tuple[str, ...] = ()  # the certified joins the compiled query used (see applied_joins); empty for a one-table answer
+    analysis: tuple[str, str] | None = None  # the operator in plain words and what its result check established (see analysis_evidence)
 
 
 class AnswerSource(Protocol):
@@ -547,6 +548,25 @@ def metric_units(contracts: Any, intent: dict[str, Any] | None) -> tuple[dict[st
     return tuple({"metric_id": m["metric_id"], **units[m["metric_id"]].model_dump(mode="json")} for m in (intent or {}).get("metrics", []) if m["metric_id"] in units)
 
 
+def analysis_evidence(contracts: Any, intent: dict[str, Any] | None) -> tuple[str, str] | None:
+    """The analysis operator in plain words, and what its result check established, for the answer's evidence. None without an operator. A
+    missing contract gives None too: the evidence then shows less, never a description worked out from anything but the certified contract."""
+    if not (intent or {}).get("analysis"):
+        return None
+    from app.execution.analysis_checks import OPERATOR_CHECKS
+    from app.runtime.analysis_words import describe_analysis
+    from packages.platform_contracts.analytics_intent import AnalyticalIntent
+
+    ref = (intent or {}).get("semantic_contract") or {}
+    try:
+        contract = contracts.get_certified(ref["contract_id"], ref["contract_version"]).contract
+        parsed = AnalyticalIntent.model_validate(intent)
+    except (KeyError, LookupError, AttributeError, ValueError):
+        return None
+    words = describe_analysis(parsed, contract)
+    return (words, OPERATOR_CHECKS[parsed.analysis.operator][:500]) if words else None
+
+
 def applied_joins(plans: Any, state: AgentRunState) -> tuple[str, ...]:
     """The ids of the certified joins in the run's compiled plan, as the compiler recorded them. Empty when the plan is not found: the evidence then
     shows less, never something worked out again."""
@@ -607,6 +627,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "limits": list(material.limits),
             "units": list(material.units),
             "join_ids": list(material.joins),
+            **({"analysis": material.analysis[0], "analysis_check": material.analysis[1]} if material.analysis else {}),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )

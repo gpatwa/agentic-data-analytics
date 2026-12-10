@@ -439,7 +439,9 @@ def test_a_weighted_percentile_passes_the_runtime_result_checks(searches):
     plan = compiler.compile(question, c)
     result = gateway.execute(plan, limits=ExecutionLimits())
     control = run_control_totals(question, c, compile_plan=compiler.compile, gateway=gateway, limits=ExecutionLimits())
-    assert validate_result(result, plan, question, c, control_totals=control).acceptable
+    report = validate_result(result, plan, question, c, control_totals=control)
+    assert report.acceptable
+    assert "weighted_percentile:finite" in report.checks  # WP-E6: only finiteness can be checked from the result (analysis_checks.WEIGHTED_PERCENTILE_CHECK)
 
 
 def test_a_weighted_percentile_through_joins_by_cuisine(food):
