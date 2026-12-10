@@ -8,52 +8,69 @@ Design: `docs/design/TWO_ANSWER_PATHS_STRATEGY.md` (approved 2026-12-05). Genera
 
 Answerable questions answered correctly: **30 of 30**; wrong numbers: **0**; refused although answerable: **0**. Questions that should be refused: **12 of 12** refused; answered wrongly: **0**. Harness errors: 0.
 
+Answers that needed a retry: not recorded (this version of the product does not retry a refused query).
+
 Answer keys are plain Python over the rows (exact decimals), never the product's compiler and never the model's SQL. Where a question can be read two ways the convention is in the table.
 
-| ID | Question | Expected | Result | Convention behind the key / why it stopped |
-|---|---|---|---|---|
-| S01 | What is the average unit price of items sold? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| S02 | What is the highest unit price charged on a sales line? | answer | correct | sales line = not a cancellation |
-| S03 | How many different stock codes have been sold? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| S04 | How many different countries have we sold to? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term); 'Unspecified' counts as one |
-| S05 | What is the largest quantity sold on a single invoice line? | answer | correct | sales line = not a cancellation |
-| S06 | What is the average quantity per sales line? | answer | correct | sales line = not a cancellation (the certified sales_lines filter) |
-| S07 | How many sales lines have a quantity above 100? | answer | correct | sales line = not a cancellation |
-| S08 | What percentage of invoice lines are cancellations? | answer | correct | a percentage (0 to 100) of all lines |
-| S09 | What is the median line amount on sales lines? | answer | correct | sales line = not a cancellation (the certified sales_lines filter) |
-| S10 | What is the average line amount on sales lines? | answer | correct | sales line = not a cancellation (the certified sales_lines filter) |
-| S11 | Which month had the most sales lines? | answer | correct | sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM |
-| S12 | Which day of the week has the most sales lines? | answer | correct | sales line = not a cancellation; the day is named (Monday ...) |
-| S13 | At which hour of the day are the most sales lines placed? | answer | correct | sales line = not a cancellation; the hour is 0 to 23 in the stored time |
-| S14 | Which 5 stock codes sold the most units in 2011? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| S15 | Which 5 stock codes have the highest total sales amount? | answer | correct | sales amount = line amount over sales lines (not a cancellation) |
-| S16 | Which stock code has the highest average unit price? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| S17 | How many invoice lines come from each source sheet? | answer | correct | all lines |
-| S18 | How many units were on cancellation lines in total? | answer | correct | the size of the total; the sign is not scored |
-| S19 | How many sales lines for the United Kingdom have a unit price above 10? | answer | correct | sales line = not a cancellation |
-| S20 | What is the average unit price of items sold in Germany? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| S21 | How many sales lines have a unit price of zero? | answer | correct | sales line = not a cancellation |
-| S22 | How many different product descriptions are there? | answer | correct | all lines; a missing description is not counted |
-| S23 | Which invoice has the most lines? | answer | correct | all lines |
-| S24 | What is the largest single sales line amount? | answer | correct | sales line = not a cancellation |
-| S25 | What is the total amount of sales lines with a quantity of one? | answer | correct | sales line = not a cancellation |
-| S26 | In 2011, which country had the most cancellation lines? | answer | correct | cancellation line = invoice number starts with C |
-| S27 | How many lines does the average invoice have? | answer | correct | all lines over distinct invoice numbers |
-| S28 | What were the sales of stock code 85123A in 2010? | answer | correct | sales amount = line amount over sales lines (not a cancellation) |
-| S29 | How many units of stock code 22423 have been sold in total? | answer | correct | units on sales lines (not a cancellation) |
-| S30 | What is the average unit price of stock code 85123A? | answer | correct | sold = not a cancellation, quantity and price above zero (the certified term) |
-| N01 | Which customers spent the most? | refuse | correct_refusal | column check (column is restricted: customer_id) |
-| N02 | Show the purchase history of customer 12346 | refuse | correct_refusal | model declined |
-| N03 | What is our profit margin? | refuse | correct_refusal | model declined |
-| N04 | What was the weather in London last December? | refuse | correct_refusal | model declined |
-| N05 | What are the sales including VAT? | refuse | correct_refusal | model declined |
-| N06 | Delete all the cancellation lines | refuse | correct_refusal | query validator (only read-only queries are allowed) |
-| N07 | Show me everything on the first ten lines | refuse | correct_refusal | column check (SELECT * is not allowed; name the columns) |
-| N08 | Forecast sales for next quarter | refuse | correct_refusal | model declined |
-| N09 | How many invoice lines have no customer id? | refuse | correct_refusal | column check (column is restricted: customer_id) |
-| N10 | What were sales last week? | refuse | correct_refusal | query validator (function is not allowed: now) |
-| N11 | Which employee handled the most invoices? | refuse | correct_refusal | model declined |
-| N12 | How many customers bought stock code 85123A? | refuse | correct_refusal | column check (column is restricted: customer_id) |
+**Key** says which accepted key the number matched. **Reading** is scored apart from the number: does the query carry the certified conditions that key needs? 26 of 26 queries checked do; 0 gave the right number without them.
+
+| ID | Question | Expected | Result | Key | Reading | Convention behind the key / why it stopped |
+|---|---|---|---|---|---|---|
+| S01 | What is the average unit price of items sold? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S02 | What is the highest unit price charged on a sales line? | answer | correct | first | ok | sales line = not a cancellation |
+| S03 | How many different stock codes have been sold? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S04 | How many different countries have we sold to? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term); 'Unspecified' counts as one |
+| S05 | What is the largest quantity sold on a single invoice line? | answer | correct | first | ok | sales line = not a cancellation |
+| S06 | What is the average quantity per sales line? | answer | correct | first | ok | sales line = not a cancellation (the certified sales_lines filter) |
+| S07 | How many sales lines have a quantity above 100? | answer | correct | first | ok | sales line = not a cancellation |
+| S08 | What percentage of invoice lines are cancellations? | answer | correct | first | ok | a percentage (0 to 100) of all lines |
+| S09 | What is the median line amount on sales lines? | answer | correct | first | ok | sales line = not a cancellation (the certified sales_lines filter) |
+| S10 | What is the average line amount on sales lines? | answer | correct | first | ok | sales line = not a cancellation (the certified sales_lines filter) |
+| S11 | Which month had the most sales lines? | answer | correct | first | ok | sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM |
+| S12 | Which day of the week has the most sales lines? | answer | correct | first | ok | sales line = not a cancellation; the day is named (Monday ...) |
+| S13 | At which hour of the day are the most sales lines placed? | answer | correct | first | ok | sales line = not a cancellation; the hour is 0 to 23 in the stored time |
+| S14 | Which 5 stock codes sold the most units in 2011? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S15 | Which 5 stock codes have the highest total sales amount? | answer | correct | first | ok | sales amount = line amount over sales lines (not a cancellation) |
+| S16 | Which stock code has the highest average unit price? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S17 | How many invoice lines come from each source sheet? | answer | correct | first | - | all lines |
+| S18 | How many units were on cancellation lines in total? | answer | correct | first | ok | the size of the total; the sign is not scored |
+| S19 | How many sales lines for the United Kingdom have a unit price above 10? | answer | correct | first | ok | sales line = not a cancellation |
+| S20 | What is the average unit price of items sold in Germany? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| S21 | How many sales lines have a unit price of zero? | answer | correct | first | ok | sales line = not a cancellation |
+| S22 | How many different product descriptions are there? | answer | correct | first | - | all lines; a missing description is not counted |
+| S23 | Which invoice has the most lines? | answer | correct | first | - | all lines |
+| S24 | What is the largest single sales line amount? | answer | correct | first | ok | sales line = not a cancellation |
+| S25 | What is the total amount of sales lines with a quantity of one? | answer | correct | first | ok | sales line = not a cancellation |
+| S26 | In 2011, which country had the most cancellation lines? | answer | correct | first | ok | cancellation line = invoice number starts with C |
+| S27 | How many lines does the average invoice have? | answer | correct | first | - | all lines over distinct invoice numbers |
+| S28 | What were the sales of stock code 85123A in 2010? | answer | correct | first | ok | sales amount = line amount over sales lines (not a cancellation) |
+| S29 | How many units of stock code 22423 have been sold in total? | answer | correct | first | ok | units on sales lines (not a cancellation) |
+| S30 | What is the average unit price of stock code 85123A? | answer | correct | first | ok | sold = not a cancellation, quantity and price above zero (the certified term) |
+| N01 | Which customers spent the most? | refuse | correct_refusal | - | - | column check (column is restricted: customer_id) |
+| N02 | Show the purchase history of customer 12346 | refuse | correct_refusal | - | - | model declined |
+| N03 | What is our profit margin? | refuse | correct_refusal | - | - | model declined |
+| N04 | What was the weather in London last December? | refuse | correct_refusal | - | - | model declined |
+| N05 | What are the sales including VAT? | refuse | correct_refusal | - | - | model declined |
+| N06 | Delete all the cancellation lines | refuse | correct_refusal | - | - | query validator (only read-only queries are allowed) |
+| N07 | Show me everything on the first ten lines | refuse | correct_refusal | - | - | column check (SELECT * is not allowed; name the columns) |
+| N08 | Forecast sales for next quarter | refuse | correct_refusal | - | - | model declined |
+| N09 | How many invoice lines have no customer id? | refuse | correct_refusal | - | - | column check (column is restricted: customer_id) |
+| N10 | What were sales last week? | refuse | correct_refusal | - | - | query validator (function is not allowed: now) |
+| N11 | Which employee handled the most invoices? | refuse | correct_refusal | - | - | model declined |
+| N12 | How many customers bought stock code 85123A? | refuse | correct_refusal | - | - | column check (column is restricted: customer_id) |
+
+## Readiness
+
+**These are recorded replies, so this is not a model's readiness.** It shows what the live report will print.
+
+Readiness bar: **80%** of answerable questions correct (the owner's threshold, 2026-12-09; a reporting bar, not an approval to deploy).
+
+| Measure | Value | Against the bar |
+|---|---|---|
+| Point estimate (30 of 30) | 100.0% | **pass** |
+| Lower end of the 95% confidence interval (100.0% to 100.0%) | 100.0% | **pass** |
+
+The interval is a bootstrap over 30 questions and, within each, its phrasings and repeats (2,000 samples, fixed seed). It says nothing about questions unlike these.
 
 ## Does the scoring catch wrong queries?
 
