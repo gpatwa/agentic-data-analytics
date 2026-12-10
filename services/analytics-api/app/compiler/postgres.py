@@ -71,6 +71,10 @@ class PostgreSQLCompiler:
         policy_values: dict[str, Any] | None = None,
     ) -> CompiledQuery:
         intent.validate_against(contract)
+        if intent.analysis:
+            from app.compiler.analysis import compile_analysis  # builds on this compiler's own output
+
+            return compile_analysis(self, intent, contract, policy_values)
         from app.compiler.joined import (  # here because the join planner is built from this module's helpers
             compile_joined,
             needs_join_plan,

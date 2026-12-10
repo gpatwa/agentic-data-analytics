@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from packages.platform_contracts.semantic import SemanticContract
 
@@ -75,6 +75,50 @@ class IntentSort(IntentModel):
     direction: Literal["asc", "desc"] = "asc"
 
 
+# operator -> (parameters it needs, parameters it may also take). Any other parameter is refused, so a misread request fails loudly.
+ANALYSIS_PARAMETERS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "having": (frozenset({"metric_id", "comparison", "value"}), frozenset()),
+    "top_n_within": (frozenset({"metric_id", "partition_dimension_id", "n"}), frozenset({"direction"})),
+    "share_of_total": (frozenset({"metric_id"}), frozenset({"partition_dimension_id"})),
+    "running_total": (frozenset({"metric_id", "order_dimension_id"}), frozenset()),
+    "rank": (frozenset({"metric_id"}), frozenset({"partition_dimension_id", "direction"})),
+}
+
+
+class IntentAnalysis(IntentModel):
+    """One calculation over the grouped result: the metrics are totalled by `group_by` first, then this is applied to those totals.
+
+    - `having`: keep the groups whose `metric_id` compares as `comparison` `value`.
+    - `top_n_within`: the `n` highest (`direction` asc: lowest) groups by the metric inside each value of the partition dimension. Ties at the cut are all kept.
+    - `share_of_total`: each group's part of the total of its partition, or of everything when no partition is named. Sums and counts only.
+    - `running_total`: the metric added up along the order dimension, separately for each combination of the other groupings. Sums and counts only.
+    - `rank`: each group's position by the metric (1 is highest unless `direction` is asc), inside the partition if one is named. Ties share a rank.
+    """
+
+    operator: Literal["having", "top_n_within", "share_of_total", "running_total", "rank"]
+    metric_id: str | None = Field(default=None, min_length=1, max_length=255)
+    comparison: Literal["equals", "not_equals", "greater_than", "greater_than_or_equal", "less_than", "less_than_or_equal"] | None = None
+    value: int | float | None = Field(default=None, allow_inf_nan=False)
+    partition_dimension_id: str | None = Field(default=None, min_length=1, max_length=255)
+    order_dimension_id: str | None = Field(default=None, min_length=1, max_length=255)
+    n: int | None = Field(default=None, ge=1, le=100)
+    direction: Literal["asc", "desc"] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unused(self, handler):
+        return {key: value for key, value in handler(self).items() if value is not None}
+
+    @model_validator(mode="after")
+    def validate_parameters(self) -> "IntentAnalysis":
+        needed, optional = ANALYSIS_PARAMETERS[self.operator]
+        given = {name for name in type(self).model_fields if name != "operator" and getattr(self, name) is not None}
+        if needed - given:
+            raise ValueError(f"{self.operator} needs: {', '.join(sorted(needed - given))}")
+        if given - needed - optional:
+            raise ValueError(f"{self.operator} does not take: {', '.join(sorted(given - needed - optional))}")
+        return self
+
+
 class AnalyticalIntent(IntentModel):
     """A semantic request that is independent of database and SQL dialect."""
 
@@ -89,6 +133,14 @@ class AnalyticalIntent(IntentModel):
     filters: list[IntentFilter] = Field(default_factory=list, max_length=20)
     sort: list[IntentSort] = Field(default_factory=list, max_length=5)
     limit: int = Field(default=100, ge=1, le=1_000)
+    analysis: IntentAnalysis | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_analysis(self, handler):
+        data = handler(self)
+        if data.get("analysis") is None:  # left out, so an intent without one serialises (and fingerprints) exactly as before
+            data.pop("analysis", None)
+        return data
 
     @model_validator(mode="after")
     def validate_shape(self) -> "AnalyticalIntent":
@@ -102,6 +154,8 @@ class AnalyticalIntent(IntentModel):
             selected_ids = metric_ids if sort.target_kind == "metric" else dimension_ids
             if sort.target_id not in selected_ids:
                 raise ValueError(f"sort target {sort.target_id} is not selected by the intent")
+        if self.analysis:
+            _check_analysis(self.analysis, metric_ids, dimension_ids)
         return self
 
     def validate_against(self, contract: SemanticContract) -> "AnalyticalIntent":
@@ -127,7 +181,24 @@ class AnalyticalIntent(IntentModel):
             )
             if time_dimension.dimension_type != "temporal":
                 raise ValueError("intent time range must reference a temporal dimension")
+        if self.analysis and self.analysis.operator == "running_total":
+            ordered = next(d for d in contract.dimensions if d.id == self.analysis.order_dimension_id)
+            if ordered.dimension_type not in ("temporal", "numeric"):
+                raise ValueError("a running total is ordered by a temporal or numeric dimension")
         return self
+
+
+def _check_analysis(analysis: IntentAnalysis, metric_ids: list[str], dimension_ids: list[str]) -> None:
+    """The operator's references must be things the intent itself selects, so the policy checks over the intent have already seen them."""
+    if analysis.metric_id and analysis.metric_id not in metric_ids:
+        raise ValueError(f"analysis metric {analysis.metric_id} is not selected by the intent")
+    for named in (analysis.partition_dimension_id, analysis.order_dimension_id):
+        if named and named not in dimension_ids:
+            raise ValueError(f"analysis dimension {named} is not one of the intent's groupings")
+    if not dimension_ids:
+        raise ValueError(f"{analysis.operator} needs at least one grouping")
+    if analysis.partition_dimension_id and len(dimension_ids) < 2:
+        raise ValueError(f"{analysis.operator} within a partition needs a second grouping to compare inside it")
 
 
 def _require_selected_ids(kind: str, selected_ids: list[str], available: list[BaseModel]) -> None:

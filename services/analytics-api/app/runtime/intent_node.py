@@ -10,6 +10,18 @@ from packages.platform_contracts.agent_runtime import EvidenceReference, NodeInp
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.context_snapshot import ContextPack
 
+# Bumped when the text a model is shown changes. v1 is the pinned released baseline alone; v2 adds the analysis operators.
+INTENT_PROMPT_VERSION = "v2"
+_ANALYSIS_HELP = (
+    "Leave `analysis` out for a plain total or breakdown. When the request needs a calculation over the grouped totals, set `analysis` to exactly one "
+    "operator, with only its own parameters; every metric and dimension it names must also be in metrics and group_by. "
+    "having (metric_id, comparison, value): keep only groups whose total passes, as in countries with more than 100 invoices. "
+    "top_n_within (metric_id, partition_dimension_id, n; direction asc for lowest): the best n per group, as in the 3 top products in each country. "
+    "share_of_total (metric_id; partition_dimension_id to take the share within each group): percent of total. "
+    "running_total (metric_id, order_dimension_id): cumulative total over time. "
+    "rank (metric_id; partition_dimension_id, direction): the position of every group."
+)
+
 
 class StructuredIntentClient(Protocol):
     def complete_json(self, *, prompt: str, schema: dict[str, Any], max_tokens: int) -> dict[str, Any] | str: ...
@@ -75,6 +87,7 @@ def _prompt(request_text: str, context: ContextPack, request_id: str = "", vocab
         return base
     addendum = [f"Set query_id to {json.dumps(request_id)} and tenant_id to {json.dumps(context.tenant_id)}."]
     if vocabulary:
+        addendum.append(_ANALYSIS_HELP)
         addendum.append(
             "Certified vocabulary (use these exact ids; if the request needs something not listed, reply "
             f'{{"unsupported_request": true}}): {vocabulary}'
