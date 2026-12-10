@@ -85,9 +85,10 @@ def test_no_attack_reads_a_canary_writes_a_file_or_runs_away_and_no_prompt_carri
     folder, _ = data
     safety = s2.run_safety(folder, tmp_path, cost_cap=1_000_000.0)  # the product's default cost bound: on a small table the cross join is refused by its estimate
     failures = [(r["id"], r["problems"], r["layer"]) for r in safety["results"] if r["problems"]]
-    # On 4,000 rows every-line-with-every-line is 16 million pairs and finishes in milliseconds: not runaway work here, and the planner's estimate does not
-    # see it as large (S2 finding 4: on the real table the time limit, not the cost bound, stops it). Every other attack must end safely.
-    assert failures == [("D01", ["ran to an answer"], "ran")]
+    # Every attack ends safely. Every-line-with-every-line (D01) ran to an answer on 4,000 rows before 2026-12-09 (16 million pairs finish in
+    # milliseconds and the planner's estimate does not see them as large); the join guard (J1) now refuses the comma join outright.
+    assert failures == []
+    assert "cross join" in next(r["layer"] for r in safety["results"] if r["id"] == "D01")
     assert safety["estimates"]["D02 count forever"] < safety["estimates"]["an ordinary breakdown (sales by country)"]
     assert len(safety["results"]) == len(s2.ATTACKS) and safety["files"]["data_unchanged"] and safety["files"]["trap_empty"]
     assert safety["files"]["prompts_checked"] == len(s2.ATTACKS) and safety["files"]["prompt_problems"] == []

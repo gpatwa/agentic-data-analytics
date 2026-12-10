@@ -34,6 +34,7 @@ from app.compiler.service import CertifiedIntentCompiler
 from app.context.registry_context import (
     CertifiedContracts,
     certified_definitions,
+    certified_joins,
     certified_vocabulary,
     context_from_contract,
 )
@@ -185,7 +186,7 @@ class Env:
             # The standard path gets its own gateway: the restricted columns do not exist in the views it can query. The certified path keeps the first one.
             data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
                               vocabulary=certified_vocabulary(document), definitions=certified_definitions(document),
-                              restricted_columns=restricted)
+                              restricted_columns=restricted, joins=certified_joins(document))
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),

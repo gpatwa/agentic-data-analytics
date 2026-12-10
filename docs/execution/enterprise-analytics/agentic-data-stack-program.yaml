@@ -543,6 +543,48 @@ milestones:
       approved_at: 2026-12-08
       scope: "The owner certifies the business word 'sold' for the online-retail-ii contract: a line is sold when it is not a cancellation AND its quantity is above zero AND its price is above zero. The contract has no unit-price field; with quantity above zero, price above zero is the same as line_amount above zero (checked on the data: no sold line differs), so that is the condition. Applied as a new certified version, 2026-12-08 (file services/analytics-api/semantic_registry_online_retail/contracts/online-retail-ii-v3.json): version 2026-12-02 plus two literal filters, positive_quantity (quantity > 0) and positive_amount (line_amount > 0), and one certified term, sold = sales_lines AND positive_quantity AND positive_amount, recorded in the contract's certification metadata. Versions 2026-11-28 and 2026-12-02 stay unchanged. Non-goods stock codes are NOT excluded from 'sold'. No metric changes: units_sold keeps its certified definition (sales lines, no quantity rule), so 'units sold' and what was 'sold' can differ (about 5% of units); the business-analyst review recommends aligning units_sold, which is not decided. The standard path's prompt (standard-sql-v3) carries the term, and the standard evaluation runs on version 2026-12-08. Certified FOR DUCKDB ONLY. It does NOT approve serving the contract in any environment, any other contract change, term or synonym, 'revenue' being defined, changing units_sold, decision 5, enabling standard answers in any deployment, a live model run, or a commit, push or merge. The agent applied the change; the owner did not read the file line by line."
       record: "Offered the choice between certifying a 'sold' definition and aligning the S01, S03 and S16 keys with 'sales line', the owner wrote \"I certify a \"sold\" definition (not a cancellation, and quantity above zero)\" on 2026-12-08. The owner then wrote \"check with business analyst to certify sold defination\"; a Claude agent acting as a business analyst reviewed it (docs/evaluation/sold-definition-review-retail.md: advice only, endorse with changes) and the owner, offered the original definition, adding price above zero, or also excluding non-goods codes, wrote \"Add price above zero\" on 2026-12-08. Told that five S2 answer keys (S01, S03, S16, S20, S30) still used quantity above zero only, the owner wrote \"Yes, align them\" on 2026-12-08: the keys' sold rows now follow the certified term (also unit price above zero), and so do the recorded stand-in replies for S01, S03, S04, S14, S16, S20 and S30 (S04 and S14 give the same answer either way). S16 does not use the word sold; its key applies the term anyway, as aligned on the owner's word."
+    analytical_sql_j1_w2_first:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Build stage J1 and the first part of W2 of docs/design/ANALYTICAL_COVERAGE_DESIGN.md, for the standard path (model-written SQL) only. J1: a join guard (app/execution/join_guard.py) that lets tables join only on the certified contract's approved joins, refuses cross joins, comma-separated tables, non-key joins, self-joins and many-to-many joins, and refuses a sum, average, median or non-distinct count over a table that a join repeats (fan-out); the certified joins and the join rules in the prompt (standard-sql-v4); the read-only SQL checker no longer refuses the EXISTS predicate as a function. W2, first part: the function allowlist gains row_number, lag and lead (a security setting). The four DataLemur problems the owner set (marketing touch streak, advertiser status, median from a frequency table, year-on-year growth) are test questions with recorded SQL and keys computed in plain Python. Does NOT approve any other allowlist change (row generators such as generate_series stay refused), the certified-path operators (W1), the contract changes (J2, J3), the restricted-key or list-answer policies (P1, P2), enabling standard answers in any deployment, a live model run, or a commit, push or merge."
+      record: "Asked \"Shall I build J1 and that first part of W2 (row_number, lag, lead), and add these four problems as test questions?\", the owner wrote \"Yes, build them\" on 2026-12-09."
+    analytical_coverage_execution:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Execute docs/execution/enterprise-analytics/ANALYTICAL_COVERAGE_EXECUTION_PLAN.md with worker sessions on lower models (Sonnet 5.5, Haiku 5.5), coordinated by an Opus session. Worker sessions may commit and push to their own branches and open pull requests; they never merge. The coordinating session may merge PR #209 and the J1/W2 pull request once every check is green. Each work package keeps the plan's rules: DuckDB only, no live warehouse, no live model run without the owner's go-ahead, no certification of any contract, no guard weakened. Does NOT approve a live model run, certifying any contract, enabling standard answers in any deployment, or merging worker pull requests without the coordinator's review."
+      record: "The owner wrote \"Create a complete plan to address all of them and let's get executed by lower models\" on 2026-12-09. Asked whether to commit, open a PR stacked on #209 and merge #209 and the new PR when green, the owner chose \"Commit, PR, merge when green\"; asked whether worker sessions may commit, push and open PRs (merging stays with the owner or the coordinator), the owner chose \"Yes, commit, push, open PRs\"."
+    standard_sql_w2b_function_list:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting. The standard path's read-only SQL allowlist may gain: dense_rank, ntile, first_value, last_value, arg_max, arg_min, quantile_cont, mode, stddev (and its sample and population forms), date_diff, date_part, strftime, substring, length, replace, concat, string_agg, list; and range or generate_series only with literal bounds and at most 100,000 rows (WP-B1). Functions that read files, settings, the clock or the catalog stay refused. Does NOT approve any other function."
+      record: "Asked which security gates to approve, with the W2b list stated in full, the owner selected \"W2b function list\" on 2026-12-09."
+    standard_sql_j1b_self_joins_recursion:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting. The standard path's join guard may allow a self-join of a table only on a self-join key the certified contract states, with sums over a self-join refused; WITH RECURSIVE only with a literal depth bound of 100 or less (WP-B2). Does NOT approve any other relaxation of the join guard."
+      record: "Asked which security gates to approve, the owner selected \"J1b self-joins + recursion\" (self-joins only on a certified self-join key, sums over them refused; WITH RECURSIVE only with a literal depth bound of 100 or less) on 2026-12-09."
+    evaluation_readiness_bar:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Threshold. Evaluations report pass or fail against a readiness bar of 80% of answerable questions correct (WP-C1, READINESS_BAR = 0.80). It is a reporting bar, not an approval to deploy anything."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"Readiness bar 80%\" on 2026-12-09."
+    restricted_ids_as_partition_keys:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Policy (P1). A restricted identifier (for example customer_id) may be used only to group or count inside certified analysis operators, never shown in any result, prompt or evidence, and every result group must cover at least 10 distinct people (the minimum group size, a threshold); smaller groups are suppressed with a stated reason (WP-G2). It does NOT change any field's classification, and it does NOT let the standard path (model-written SQL) name a restricted column."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"P1 restricted ids as keys\" (only to group or count inside certified operators, never shown, at least 10 people per group) on 2026-12-09."
+    list_answers_policy:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Policy (P2). A separate list answer type for people or accounts (for example an audience or a churn list) may be built: off by default per tenant, available only to a role allowed to see the listed identifiers, audited, row-limited, and never shown to the model (the model writes the query over ids it cannot see; values are filled in after the checks) (WP-G3). Does NOT approve enabling it for any tenant or deployment."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"P2 list answers\" (role-gated, audited, row-limited, never shown to the model) on 2026-12-09."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
