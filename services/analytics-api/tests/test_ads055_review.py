@@ -487,6 +487,7 @@ def test_approval_changes_nothing_else_and_there_is_no_review_endpoint(world):
             "/api/v2/analytics/recipes/compare-periods/plan",  # its confirm text; runs nothing
             "/api/v2/analytics/standard-answers/worth-certifying",  # S3 certify from an answer (not a review endpoint)
             "/api/v2/analytics/standard-answers/fix-query",  # WP-A3: run or correct the caller's own query (not a review endpoint)
+            "/api/v2/analytics/standard-answers/list",  # WP-G3: list answers, off by default (not a review endpoint)
             "/api/v2/analytics/runs/{run_id}/certify/preview",  # S3: draft and checks, writes nothing
             "/api/v2/analytics/runs/{run_id}/certify",  # S3: a certifier certifies a standard answer
         }
