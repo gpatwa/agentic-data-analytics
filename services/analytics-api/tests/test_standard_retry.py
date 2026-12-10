@@ -146,7 +146,7 @@ FIXABLE = [
     (FAN_OUT, "would count each orders row"),
     ("SELECT count(*) AS n FROM orders o JOIN items i ON o.order_id = i.qty", "not a certified join"),
     (NO_SUCH_COLUMN, "BinderException"),
-    ("SELECT date_diff('day', DATE '2020-01-01', DATE '2020-01-02') AS d FROM orders", "function is not allowed"),
+    ("SELECT md5(country) AS d FROM orders", "function is not allowed"),
     ("SELECT CAST(country AS INTEGER) AS n FROM orders", "ConversionException"),
     ("SELECT sum(total AS total FROM orders", "could not be parsed"),
     ("SELECT * FROM orders", "SELECT * is not allowed"),

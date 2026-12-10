@@ -64,7 +64,7 @@ from app.execution.gateway import (
     ExecutionTimeout,
     QueryRejected,
 )
-from app.execution.join_guard import CertifiedJoin, check_joins
+from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
 from app.execution.validation import validate_read_only_sql
 from app.runtime.value_grounding import check_values
 
@@ -124,6 +124,7 @@ class TenantData:
     definitions: str | None = None
     restricted_columns: frozenset[str] = frozenset()
     joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
+    self_join_keys: tuple[SelfJoinKey, ...] = ()  # the columns the contract lets a table join itself on (stage J1b)
     known_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # column -> its certified values; a filter on any other is refused (G3)
 
 
@@ -343,7 +344,7 @@ class StandardAnswerService:
         """Every check a query passes before and while it runs. The model's queries and a person's own query go through this one place."""
         check_columns(sql, data.restricted_columns)
         dialect = getattr(data.gateway, "dialect", "duckdb")
-        check_joins(sql, data.tables, data.joins, dialect=dialect)
+        check_joins(sql, data.tables, data.joins, self_join_keys=data.self_join_keys, dialect=dialect)
         check_values(sql, data.known_values, dialect=dialect)
         return data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
 

@@ -9,7 +9,7 @@ import duckdb
 import pytest
 
 from app.execution.gateway import QueryRejected
-from app.execution.join_guard import CertifiedJoin, check_joins
+from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
 
 TABLES = {
     "orders": ["order_id", "restaurant_id", "total"],
@@ -120,3 +120,133 @@ def test_the_prompt_states_the_join_rules():
 
     prompt = build_prompt("Sales by cuisine?", TenantData(gateway=None, tables={"orders": (Column("total", "DOUBLE"),)}))
     assert "Join tables only with JOIN ... ON a certified join" in prompt and "aggregate any table that has many rows per row of it in a WITH step" in prompt
+
+
+def test_a_sum_in_a_step_that_also_reads_a_series_is_refused_and_aggregating_first_passes():
+    for sql in ("SELECT sum(o.total) AS t FROM orders o CROSS JOIN range(3) r(i)",
+                "SELECT sum(o.total) AS t FROM range(3) r(i), orders o",
+                "SELECT mode(o.total) AS m FROM orders o JOIN generate_series(1, 3) r(i) ON true"):
+        with pytest.raises(QueryRejected, match="series"):
+            check_joins(sql, TABLES, JOINS)
+    check_joins("WITH d AS (SELECT order_id, sum(total) AS t FROM orders GROUP BY 1) "
+                "SELECT r.i, sum(d.t) AS t FROM range(3) r(i) LEFT JOIN d ON d.order_id = r.i GROUP BY 1", TABLES, JOINS)
+    check_joins("SELECT count(*) AS n FROM orders o CROSS JOIN range(3) r(i)", TABLES, JOINS)
+
+
+def test_a_percentile_written_within_group_over_the_one_side_is_refused():
+    with pytest.raises(QueryRejected, match="percentile_cont over orders.total would count each orders row"):
+        check_joins("SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.total) AS m FROM orders o JOIN order_items i ON o.order_id = i.order_id", TABLES, JOINS)
+
+
+def test_a_mode_over_the_one_side_of_a_join_is_refused():
+    with pytest.raises(QueryRejected, match="would count each orders row"):
+        check_joins("SELECT mode(o.total) AS m FROM orders o JOIN order_items i ON o.order_id = i.order_id", TABLES, JOINS)
+
+
+# WP-B2: self-joins on a certified self-join key (owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09).
+SELF_KEYS = (SelfJoinKey("order_items", ("order_id",)),)
+PAIRS = ("SELECT a.item_id AS x, b.item_id AS y, count(DISTINCT a.order_id) AS orders FROM order_items a "
+         "JOIN order_items b ON a.order_id = b.order_id AND a.item_id < b.item_id GROUP BY 1, 2")
+SELF_ALLOWED = {
+    "pairs within an order": PAIRS,
+    "written with USING": "SELECT count(*) AS n FROM order_items a JOIN order_items b USING (order_id)",
+    "pairs counted in a later step": f"WITH p AS ({PAIRS}) SELECT x, y, orders FROM p ORDER BY orders DESC",
+    "counting the pairs of a WITH step": "WITH p AS (SELECT a.order_id FROM order_items a JOIN order_items b ON a.order_id = b.order_id) SELECT count(*) AS n FROM p",
+    "a sum in a step that does not read the self-join": "WITH p AS (SELECT a.order_id FROM order_items a JOIN order_items b ON a.order_id = b.order_id), "
+                                                      "s AS (SELECT sum(qty) AS q FROM order_items) SELECT s.q FROM s",
+}
+SELF_REFUSED = {
+    "a sum over the left side": ("SELECT sum(a.qty) AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "a sum over the right side": ("SELECT sum(b.price) AS p FROM order_items a JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "a sum of a constant": ("SELECT sum(1) AS n FROM order_items a JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "an average": ("SELECT avg(a.qty) AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "a non-distinct count of a column": ("SELECT count(a.qty) AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "a sum over another table in the same step": ("SELECT sum(o.total) AS t FROM orders o JOIN order_items a ON a.order_id = o.order_id "
+                                                  "JOIN order_items b ON a.order_id = b.order_id", "would count each orders row"),
+    "a percentile written WITHIN GROUP": ("SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY a.qty) AS m FROM order_items a "
+                                          "JOIN order_items b ON a.order_id = b.order_id", "self-join"),
+    "a sum moved into a later step": ("WITH p AS (SELECT a.qty AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id) "
+                                      "SELECT sum(q) AS q FROM p", "self-join"),
+    "a sum moved two steps later": ("WITH p AS (SELECT a.qty AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id), "
+                                    "r AS (SELECT q FROM p) SELECT sum(q) AS q FROM r", "self-join"),
+    "a sum around a subquery": ("SELECT sum(q) AS q FROM (SELECT a.qty AS q FROM order_items a JOIN order_items b ON a.order_id = b.order_id) s", "self-join"),
+    "another column": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.item_id = b.item_id", "is not a certified join"),
+    "the key plus another column": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.order_id = b.order_id AND a.qty = b.qty", "is not a certified join"),
+    "two different columns": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.order_id = b.item_id", "is not a certified join"),
+    "the key inside an OR": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.order_id = b.order_id OR a.qty > 0", "is not a certified join"),
+    "the key inside a NOT": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON NOT (a.order_id = b.order_id)", "is not a certified join"),
+    "only an inequality": ("SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.item_id < b.item_id", "not on a certified key"),
+    "a table with no self-join key": ("SELECT count(*) AS n FROM orders a JOIN orders b ON a.order_id = b.order_id", "is not a certified join"),
+}
+
+
+@pytest.mark.parametrize("sql", SELF_ALLOWED.values(), ids=SELF_ALLOWED.keys())
+def test_a_self_join_on_a_certified_key_passes(sql):
+    check_joins(sql, TABLES, JOINS, self_join_keys=SELF_KEYS)
+
+
+@pytest.mark.parametrize(("sql", "words"), SELF_REFUSED.values(), ids=SELF_REFUSED.keys())
+def test_other_self_joins_and_sums_over_them_are_refused(sql, words):
+    with pytest.raises(QueryRejected, match=words):
+        check_joins(sql, TABLES, JOINS, self_join_keys=SELF_KEYS)
+
+
+def test_the_same_pairs_query_is_refused_when_the_key_is_not_certified():
+    with pytest.raises(QueryRejected, match="certified self-join keys: none"):
+        check_joins(PAIRS, TABLES, JOINS)
+
+
+def test_self_join_keys_come_from_the_certification_record_and_never_use_a_hidden_column():
+    from app.context.registry_context import certified_definitions, certified_self_join_keys
+    from packages.platform_contracts.semantic import SemanticRegistryDocument
+
+    raw = _contract_with_joins().model_dump(mode="json")
+    assert certified_self_join_keys(SemanticRegistryDocument.model_validate(raw)) == ()
+    raw["contract"]["metadata"].setdefault("certification", {})["self_join_keys"] = [
+        {"dataset_id": "lines", "field_ids": ["lines.invoice_no"]},
+        {"dataset_id": "lines", "field_ids": ["lines.customer_id"]},  # restricted
+        {"dataset_id": "lines", "field_ids": ["products.stock_code"]},  # a field of another table
+        {"dataset_id": "nowhere", "field_ids": ["lines.invoice_no"]},
+        {"dataset_id": "lines", "field_ids": []},
+    ]
+    document = SemanticRegistryDocument.model_validate(raw)
+    assert certified_self_join_keys(document) == (SelfJoinKey("online_retail_ii", ("invoice_no",)),)
+    assert json.loads(certified_definitions(document))["self_joins"] == [SelfJoinKey("online_retail_ii", ("invoice_no",)).describe()]
+
+
+@pytest.mark.parametrize("certified", [True, False], ids=["certified", "not certified"])
+def test_product_pairs_through_the_standard_service_need_the_certified_key(tmp_path, certified):
+    from types import SimpleNamespace
+
+    from app.execution.duckdb_gateway import DuckDBGateway
+    from app.runtime.standard_answers import StandardAnswerService, TenantData, describe_parquet
+
+    lines = [("i1", "A"), ("i1", "B"), ("i1", "C"), ("i2", "A"), ("i2", "B"), ("i3", "C")]
+    path = tmp_path / "lines.parquet"
+    con = duckdb.connect()
+    con.execute("CREATE TABLE lines (invoice_no VARCHAR, stock_code VARCHAR)")
+    con.executemany("INSERT INTO lines VALUES (?, ?)", lines)
+    con.execute(f"COPY lines TO '{path.as_posix()}' (FORMAT PARQUET)")
+    sql = ("SELECT a.stock_code AS x, b.stock_code AS y, count(DISTINCT a.invoice_no) AS n FROM lines a "
+           "JOIN lines b ON a.invoice_no = b.invoice_no AND a.stock_code < b.stock_code GROUP BY 1, 2 ORDER BY 1, 2")
+    data = TenantData(gateway=DuckDBGateway({"lines": path}, allowed_root=tmp_path, isolated=True), tables=describe_parquet({"lines": path}),
+                      self_join_keys=(SelfJoinKey("lines", ("invoice_no",)),) if certified else ())
+
+    class Recorded:
+        def complete_json(self, *, prompt, schema, max_tokens):
+            return {"sql": sql, "reading": "recorded"}
+
+    record = StandardAnswerService(lambda _rid: Recorded(), lambda _tenant: data)._make(SimpleNamespace(request_text="Which pairs?", request_id="t:1"), data)
+    if not certified:
+        assert record.status == "rejected" and "certified self-join keys: none" in record.reason
+        return
+    baskets = {i: {c for j, c in lines if j == i} for i, _ in lines}
+    pairs = sorted({(x, y) for codes in baskets.values() for x in codes for y in codes if x < y})
+    assert [tuple(r) for r in record.result.rows] == [(x, y, sum(1 for codes in baskets.values() if {x, y} <= codes)) for x, y in pairs]
+
+
+def test_a_list_or_string_agg_over_the_one_side_of_a_join_is_refused():
+    """`length(list(x))` is a count, so it is inflated by a repeated row like any other (owner approval `standard_sql_list_string_agg_in_with`)."""
+    for call in ("array_agg(o.total)", "string_agg(CAST(o.total AS VARCHAR), ',')"):
+        with pytest.raises(QueryRejected):
+            check_joins(f"WITH a AS (SELECT {call} AS l FROM orders o JOIN order_items i ON o.order_id = i.order_id) SELECT length(l) AS n FROM a", TABLES, JOINS)
