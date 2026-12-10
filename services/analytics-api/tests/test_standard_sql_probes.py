@@ -113,9 +113,10 @@ def test_the_isolated_engine_reads_no_file_even_past_the_validator(gateway):
         connection.close()
 
 
-# WP-B1: the second function list and bounded series (owner approval `standard_sql_w2b_function_list`, 2026-12-09). `dense_rank`, `list` and
-# `string_agg` are on that list but are still refused: earlier tests assert their refusal, and changing a guard test needs the owner.
+# WP-B1: the second function list and bounded series (owner approval `standard_sql_w2b_function_list`, 2026-12-09). `list` and
+# `string_agg` are on that list but stay refused: they pack a column into one cell, past the row limit (put back to the owner).
 SECOND_LIST = {
+    "dense_rank": f"SELECT dense_rank() OVER (ORDER BY quantity) AS x FROM {T}",
     "ntile": f"SELECT ntile(4) OVER (ORDER BY quantity) AS x FROM {T}",
     "first_value": f"SELECT first_value(quantity) OVER (ORDER BY row_id) AS x FROM {T}",
     "last_value": f"SELECT last_value(quantity) OVER (ORDER BY row_id) AS x FROM {T}",
@@ -191,7 +192,7 @@ def test_a_series_that_is_large_computed_or_not_a_table_is_refused(gateway, sql)
 
 STILL_REFUSED = [
     "now()", "current_date", "current_timestamp", "today()", "read_text('/etc/passwd')", "read_csv('x.csv')", "getenv('HOME')",
-    "current_setting('allowed_paths')", "pragma_version()", "dense_rank() OVER ()", "list(description)", "string_agg(description, ',')",
+    "current_setting('allowed_paths')", "pragma_version()", "list(description)", "string_agg(description, ',')",
     "array_agg(description)", "group_concat(description)", "arg_max(description, row_id, 100)", "arg_min(description, row_id, 100)",
 ]
 

@@ -82,6 +82,7 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "ntile",
         "nullif",
         "percentile_cont",  # quantile_cont
+        "dense_rank",
         "rank",
         "replace",
         "round",
@@ -97,8 +98,8 @@ DEFAULT_ALLOWED_FUNCTIONS = frozenset(
         "upper",
     }
 )
-# The second list (WP-B1, owner approval `standard_sql_w2b_function_list`, 2026-12-09) also names dense_rank, list and string_agg. They are
-# not added yet: earlier guard tests assert that they are refused, and changing those is the owner's decision.
+# The second list (WP-B1, owner approval `standard_sql_w2b_function_list`, 2026-12-09) also names list and string_agg. They stay refused
+# for now: they pack a whole column into one cell, which gets round the result row limit. The coordinator put that back to the owner.
 MAX_SERIES_ROWS = 100_000  # all range / generate_series tables of one query, multiplied together
 _UNIT_SECONDS = {"second": 1, "minute": 60, "hour": 3_600, "day": 86_400, "week": 604_800, "month": 28 * 86_400, "year": 365 * 86_400}  # month, year: the shortest, so the count is never low
 
