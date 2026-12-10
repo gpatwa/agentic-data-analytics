@@ -615,6 +615,12 @@ milestones:
       approved_at: 2026-12-10
       scope: "Merge PR #218 (certified-path analysis operators, as-of history joins, joins in evidence; the served path still refuses intents with an analysis operator) and PR #219 (list answers, policy P2, enabled for no tenant) into main once green. Does NOT enable list answers anywhere or serve analysis operators."
       record: "Asked whether to merge PR #218 and PR #219 once their checks pass, the owner replied \"Yes, merge both\"."
+    worker_pull_requests_merge_221:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-10
+      scope: "Merge PR #221 (WP-E6: serve the nine analysis operators on the certified path, with a plain-Python result check per operator that blocks a failed answer and the operator in plain words in confirmation and evidence; removes the ontology:analysis_not_served refusal) into main once green. Does NOT certify any contract, change any guard, or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review of PR #221 (full suite 3,764 passed, 0 failed; ruff clean; 13 of 13 checks green), the owner replied \"Yes, merge it\"."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
