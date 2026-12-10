@@ -558,4 +558,3 @@ def test_every_operator_is_deterministic_and_passes_the_read_only_validator(adap
         plan = adapter.compile(question, c)
         validate_read_only_sql(plan.sql, dialect=dialect, allowed_tables=[d.physical_name for d in c.datasets], case_sensitive_quoted=dialect == "postgres")
         assert plan == adapter.compile(question, c)
-
