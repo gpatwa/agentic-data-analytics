@@ -3,6 +3,10 @@
 These models describe certified analytical meaning without embedding warehouse
 SQL. A later registry resolves versions, an intent planner selects IDs, and a
 compiler turns only validated contracts into dialect-specific SQL.
+
+Format versions: `v1` is the original format and is read exactly as before. `v2` adds modelling for more than one table: a dataset's `kind`, a join's
+`join_type`, `role`, `history` and profiled `evidence`, and two-level (`per_entity`) metrics. Those fields are refused in a `v1` document, so that
+a reader that only knows `v1` rejects a contract that uses them instead of silently ignoring them and computing a different number.
 """
 from __future__ import annotations
 
@@ -18,7 +22,7 @@ from packages.platform_contracts.semantic_terms import (
     synonym_problem,
 )
 
-SEMANTIC_CONTRACT_VERSION = "v1"
+SEMANTIC_CONTRACT_VERSION = "v2"
 MAX_KNOWN_VALUES = 50
 
 
@@ -55,6 +59,9 @@ class _Worded(BaseModel):
             data.pop("display_name")
         if "unit" in data and data["unit"] is None:
             data.pop("unit")
+        for key in ("kind", "per_entity"):
+            if key in data and data[key] is None:
+                data.pop(key)
         return data
 
 
@@ -72,6 +79,8 @@ class SemanticDataset(_Worded):
     physical_name: str = Field(min_length=1, max_length=255)
     description: str = Field(min_length=1, max_length=2_000)
     owner_ids: list[str] = Field(min_length=1)
+    # v2: what the table is in a model of several. Optional, and nothing is inferred from it.
+    kind: Literal["fact", "dimension", "bridge", "mart"] | None = None
 
 
 class SemanticField(_Worded):
@@ -150,11 +159,21 @@ class SemanticUnit(BaseModel):
         return self
 
 
+class SemanticPerEntity(BaseModel):
+    """v2: a metric in two levels, such as average items per order. First `inner_aggregation` of the metric's measure for each value of the entity field,
+    then `outer_aggregation` over those per-entity values. Rows with no entity value belong to no entity and are left out."""
+
+    entity_field_id: str = Field(min_length=1, max_length=255)
+    inner_aggregation: Literal["sum", "average", "count", "count_distinct", "min", "max"]
+    outer_aggregation: Literal["average", "sum", "min", "max", "median"]
+
+
 class SemanticMetric(_Worded):
     id: str = Field(min_length=1, max_length=255)
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
     dataset_id: str = Field(min_length=1, max_length=255)
-    aggregation: Literal["sum", "average", "count", "count_distinct", "min", "max", "ratio"]
+    # `per_entity` (v2) is its own word on purpose: code that adds groups up to check a total must not treat "average items per order" as a plain average or sum.
+    aggregation: Literal["sum", "average", "count", "count_distinct", "min", "max", "ratio", "per_entity"]
     measure_field_id: str | None = Field(default=None, max_length=255)
     numerator_metric_id: str | None = Field(default=None, max_length=255)
     denominator_metric_id: str | None = Field(default=None, max_length=255)
@@ -163,10 +182,18 @@ class SemanticMetric(_Worded):
     certification: Literal["certified", "candidate"] = "candidate"
     owner_ids: list[str] = Field(min_length=1)
     unit: SemanticUnit | None = None
+    per_entity: SemanticPerEntity | None = None
 
     @model_validator(mode="after")
     def validate_formula_shape(self) -> "SemanticMetric":
-        if self.aggregation == "ratio":
+        if (self.aggregation == "per_entity") != (self.per_entity is not None):
+            raise ValueError("aggregation per_entity and the per_entity block go together")
+        if self.per_entity is not None:
+            if self.numerator_metric_id or self.denominator_metric_id:
+                raise ValueError("per_entity metrics cannot reference numerator or denominator metrics")
+            if (self.per_entity.inner_aggregation == "count") == bool(self.measure_field_id):
+                raise ValueError("per_entity metrics take measure_field_id unless the inner aggregation is count")
+        elif self.aggregation == "ratio":
             if not self.numerator_metric_id or not self.denominator_metric_id:
                 raise ValueError("ratio metrics require numerator_metric_id and denominator_metric_id")
             if self.measure_field_id:
@@ -181,6 +208,38 @@ class SemanticMetric(_Worded):
         return self
 
 
+class SemanticJoinHistory(BaseModel):
+    """v2: the joined table keeps history. A row of the `from` side matches the version that was valid at its event time (valid_from <= event < valid_to).
+    The compiler does not compile such a join yet, and refuses it."""
+
+    event_field_id: str = Field(min_length=1, max_length=255)
+    valid_from_field_id: str = Field(min_length=1, max_length=255)
+    valid_to_field_id: str = Field(min_length=1, max_length=255)
+
+
+class SemanticJoinEvidence(BaseModel):
+    """v2: what profiling the data found about a join's keys (`reference_stack/join_profile.py`). Evidence for a certifier, never a certification.
+
+    "from" is the join's `from` side and "to" its `to` side. A key with any column null is a null key; it matches nothing.
+    """
+
+    from_rows: int = Field(ge=0)
+    from_distinct_keys: int = Field(ge=0)
+    null_key_rows: int = Field(ge=0)  # from-side rows with a null key
+    orphan_rows: int = Field(ge=0)  # from-side rows whose key is not on the to side
+    to_rows: int = Field(ge=0)
+    to_distinct_keys: int = Field(ge=0)
+    to_null_key_rows: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _counts_add_up(self) -> "SemanticJoinEvidence":
+        if self.null_key_rows + self.orphan_rows > self.from_rows or self.from_distinct_keys > self.from_rows - self.null_key_rows:
+            raise ValueError("join evidence counts do not add up on the from side")
+        if self.to_distinct_keys > self.to_rows - self.to_null_key_rows:
+            raise ValueError("join evidence counts do not add up on the to side")
+        return self
+
+
 class SemanticJoin(BaseModel):
     id: str = Field(min_length=1, max_length=255)
     from_dataset_id: str = Field(min_length=1, max_length=255)
@@ -189,6 +248,21 @@ class SemanticJoin(BaseModel):
     to_field_ids: list[str] = Field(min_length=1)
     cardinality: Literal["one_to_one", "many_to_one", "one_to_many", "many_to_many"]
     approved: bool = False
+    # v2. `left` keeps every row of the from side; `inner` is a certified decision to drop the rows with no match.
+    join_type: Literal["left", "inner"] = "left"
+    role: str | None = Field(default=None, min_length=1, max_length=64)  # what the relationship means when two tables are linked more than one way ("delivery city")
+    history: SemanticJoinHistory | None = None
+    evidence: SemanticJoinEvidence | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_defaults(self, handler):
+        data = handler(self)
+        if data.get("join_type") == "left":
+            data.pop("join_type")
+        for key in ("role", "history", "evidence"):
+            if key in data and data[key] is None:
+                data.pop(key)
+        return data
 
     @model_validator(mode="after")
     def validate_key_pairs(self) -> "SemanticJoin":
@@ -197,6 +271,18 @@ class SemanticJoin(BaseModel):
         if self.from_dataset_id == self.to_dataset_id:
             raise ValueError("joins must connect two distinct datasets")
         return self
+
+    def evidence_problems(self, evidence: SemanticJoinEvidence) -> list[str]:
+        """Why this evidence does not support the declared cardinality. Empty means it does.
+
+        A side called "one" must hold each key once, or joining to it repeats rows and inflates every total. `many_to_many` claims no such side.
+        """
+        problems = []
+        if self.cardinality in ("many_to_one", "one_to_one") and evidence.to_rows - evidence.to_null_key_rows > evidence.to_distinct_keys:
+            problems.append("duplicate_keys_on_to_side")
+        if self.cardinality in ("one_to_many", "one_to_one") and evidence.from_rows - evidence.null_key_rows > evidence.from_distinct_keys:
+            problems.append("duplicate_keys_on_from_side")
+        return problems
 
 
 class SemanticFilter(BaseModel):
@@ -230,7 +316,8 @@ class SemanticPolicy(BaseModel):
 class SemanticContract(BaseModel):
     """A self-contained, cross-reference-validated semantic contract version."""
 
-    contract_version: Literal[SEMANTIC_CONTRACT_VERSION] = SEMANTIC_CONTRACT_VERSION
+    # The format version, not the contract's own `version`. A document that does not state it is a v1 document.
+    contract_version: Literal["v1", "v2"] = "v1"
     id: str = Field(min_length=1, max_length=255)
     tenant_id: str = Field(min_length=1, max_length=255)
     domain: str = Field(min_length=1, max_length=255)
@@ -286,6 +373,8 @@ class SemanticContract(BaseModel):
             _require_fields_for_dataset("metric grain", metric.grain.key_field_ids, field_ids, self.fields, metric.dataset_id)
             if metric.measure_field_id:
                 _require_fields_for_dataset("metric measure", [metric.measure_field_id], field_ids, self.fields, metric.dataset_id)
+            if metric.per_entity:
+                _require_fields_for_dataset("metric per_entity", [metric.per_entity.entity_field_id], field_ids, self.fields, metric.dataset_id)
             if metric.aggregation == "ratio":
                 _require_references("ratio numerator", [metric.numerator_metric_id], metric_ids)
                 _require_references("ratio denominator", [metric.denominator_metric_id], metric_ids)
@@ -294,16 +383,35 @@ class SemanticContract(BaseModel):
             _require_references("join target dataset", [join.to_dataset_id], dataset_ids)
             _require_fields_for_dataset("join source", join.from_field_ids, field_ids, self.fields, join.from_dataset_id)
             _require_fields_for_dataset("join target", join.to_field_ids, field_ids, self.fields, join.to_dataset_id)
+            if join.history:
+                _require_fields_for_dataset("join history event", [join.history.event_field_id], field_ids, self.fields, join.from_dataset_id)
+                bounds = [join.history.valid_from_field_id, join.history.valid_to_field_id]
+                _require_fields_for_dataset("join history validity", bounds, field_ids, self.fields, join.to_dataset_id)
+                if len(set(bounds)) != 2:
+                    raise ValueError("join history needs two different validity fields")
+                if any(_find_by_id(self.fields, i).data_type not in ("date", "timestamp") for i in [join.history.event_field_id, *bounds]):
+                    raise ValueError("join history fields must be dates or timestamps")
         for semantic_filter in self.filters:
             _require_references("filter dataset", [semantic_filter.dataset_id], dataset_ids)
             _require_fields_for_dataset("filter", [semantic_filter.field_id], field_ids, self.fields, semantic_filter.dataset_id)
         _check_term_rules(self)
+        _check_format_version(self)
         target_ids = dataset_ids | field_ids | entity_ids | dimension_ids | metric_ids
         for policy in self.policies:
             _require_references("policy target", policy.target_ids, target_ids)
             _require_references("policy filter", policy.required_filter_ids, filter_ids)
             _require_references("policy owner", policy.owner_ids, owner_ids)
         return self
+
+
+def _check_format_version(contract: "SemanticContract") -> None:
+    if contract.contract_version != "v1":
+        return
+    used = [f"dataset {d.id}: kind" for d in contract.datasets if d.kind]
+    used += [f"metric {m.id}: per_entity" for m in contract.metrics if m.per_entity]
+    used += [f"join {j.id}: join_type, role, history or evidence" for j in contract.joins if j.join_type != "left" or j.role or j.history or j.evidence]
+    if used:
+        raise ValueError(f"these fields need contract_version v2: {'; '.join(used)}")
 
 
 def _check_term_rules(contract: "SemanticContract") -> None:

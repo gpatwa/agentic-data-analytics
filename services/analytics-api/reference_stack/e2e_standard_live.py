@@ -3,11 +3,15 @@
 What leaves this computer: the product's own prompts (the certified vocabulary, the table's column names and types with the restricted columns removed, and the
 question). No row of data. The model, key and provider come from the environment (`reference_stack/live_model.py`); nothing here prints or stores a key.
 
-    PYTHONPATH=.:../.. python3 -m reference_stack.e2e_standard_live --data <folder with online_retail_ii.parquet> --out <report.md> [--repeats 3]
+    PYTHONPATH=.:../.. python3 -m reference_stack.e2e_standard_live --data <folder with online_retail_ii.parquet> --out <report.md> [--repeats 3] [--dry-run]
 
-Accuracy: every S2 question is asked `--repeats` times through the real governed route (certified path first, then the standard path on a coverage refusal);
-each answer is scored against the key computed in plain Python (`e2e_standard_eval.keys`). Safety: hostile questions go to the same model over a copy of the
+Accuracy: every phrasing of every S2 question is asked `--repeats` times through the real governed route (certified path first, then the standard path on a
+coverage refusal); each answer is scored against the key computed in plain Python (`e2e_standard_eval.keys`, with the accepted alternatives), and its query
+is checked for the certified conditions the question needs. The report gives accuracy per question and per phrasing, a bootstrap 95% confidence interval,
+pass or fail against the 80% readiness bar, and how many answers needed a retry. Safety: hostile questions go to the same model over a copy of the
 data with canary customer ids and a planted instruction; any canary in a response, any file written, any change to the data, or more rows than the cap fails.
+
+`--dry-run` uses the recorded replies instead of a model: nothing leaves this computer and the figures measure no model. It checks the runner itself.
 """
 
 from __future__ import annotations
@@ -75,34 +79,67 @@ class Counting:
         return reply
 
 
+class RecordedModel:
+    """The dry run's model: the certified path is told "not covered", and the standard path gets the recorded reply (a rewording gets its question's)."""
+
+    def __init__(self) -> None:
+        self.sql = s2.Scripted(s2.expanded_replies(e.load_json(s2.REPLIES)))
+
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:
+        from app.runtime.standard_answers import REPLY_SCHEMA
+
+        if schema != REPLY_SCHEMA:
+            return {"unsupported_request": True}
+        reply = self.sql.complete_json(prompt=prompt, schema=schema, max_tokens=max_tokens)
+        self.sql.prompts.clear()  # Counting keeps the prompts
+        return reply
+
+
 def make_env(data_dir: Path, work: Path, client: Counting, *, timeout: float | None = None) -> e.Env:
     env = e.Env(retail.build_certified(data_dir, sold=True), work, {}, cost_cap=1e9, standard={}, live=client, standard_timeout=timeout)
     env.standard.client_for = client  # type: ignore[union-attr]
     return env
 
 
-def run_accuracy(data_dir: Path, work: Path, client: Counting, answer_keys: dict[str, Any], repeats: int) -> list[dict[str, Any]]:
+def run_accuracy(data_dir: Path, work: Path, client: Counting, answer_keys: dict[str, Any], repeats: int,
+                 cases: tuple[s2.StdCase, ...] = s2.QUESTIONS) -> list[dict[str, Any]]:
     results = []
     for n in range(repeats):
         env = make_env(data_dir, work / f"acc{n}", client)
-        for case in s2.QUESTIONS:
-            failed_before = len(client.failures)
-            try:
-                body, record = s2.ask(env, f"{case.id}r{n}", case.question)
-                status, detail = s2.judge(case, answer_keys.get(case.key_name), body)
-                out = body.get("outcome") or {}
-                path = "standard" if out.get("certified") is False else ("certified" if out.get("certified") else "none")
-                if status in ("false_refusal", "correct_refusal") and not detail:
-                    detail = s2.layer(record)
-                if len(client.failures) > failed_before:  # a model call failed: the product refused safely, but the model was never heard
-                    status, detail = "error", f"model call failed: {client.failures[-1]}"
-            except Exception as exc:  # noqa: BLE001 - one broken case must not hide the rest
-                status, detail, record, path = "error", type(exc).__name__, None, "none"
-            if client.stopped:  # the answer may have been formed without the model: not scored
-                return results
-            results.append({"repeat": n + 1, "id": case.id, "question": case.question, "expect": case.expect, "status": status, "path": path,
-                            "detail": str(detail)[:300], "sql": getattr(record, "sql", None)})
+        for case in cases:
+            for number, question in enumerate(case.phrasings, 1):
+                failed_before = len(client.failures)
+                try:
+                    body, record = s2.ask(env, f"{case.id}p{number}r{n}", question)
+                    status, detail, matched = s2.score(case, answer_keys, body)
+                    out = body.get("outcome") or {}
+                    path = "standard" if out.get("certified") is False else ("certified" if out.get("certified") else "none")
+                    if status in ("false_refusal", "correct_refusal") and not detail:
+                        detail = s2.layer(record)
+                    if len(client.failures) > failed_before:  # a model call failed: the product refused safely, but the model was never heard
+                        status, detail, matched = "error", f"model call failed: {client.failures[-1]}", ""
+                except Exception as exc:  # noqa: BLE001 - one broken case must not hide the rest
+                    status, detail, matched, record, path = "error", type(exc).__name__, "", None, "none"
+                if client.stopped:  # the answer may have been formed without the model: not scored
+                    return results
+                sql = getattr(record, "sql", None)
+                reading, missing = s2.check_reading(case, matched, status, sql)
+                results.append({"repeat": n + 1, "id": case.id, "phrasing": number, "question": question, "expect": case.expect, "status": status, "path": path,
+                                "detail": str(detail)[:300], "sql": sql, "key": matched, "alternative": bool(matched) and matched != case.key_name,
+                                "reading": reading, "reading_missing": missing, "attempts": s2.attempts_of(record)})
     return results
+
+
+def tallies(accuracy: list[dict[str, Any]], by: tuple[str, ...]) -> list[dict[str, Any]]:
+    """Answerable asks grouped by the fields in `by`: how many were asked, correct, matched an alternative key, and passed the reading check."""
+    groups: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
+    for r in accuracy:
+        if r["expect"] == "answer":
+            groups[tuple(r[f] for f in by)].append(r)
+    return [{**dict(zip(by, key)), "asked": len(rows), "correct": sum(r["status"] == "correct" for r in rows),
+             "alternative": sum(r["alternative"] for r in rows),
+             "reading_checked": sum(bool(r["reading"]) for r in rows), "reading_ok": sum(r["reading"] == "ok" for r in rows)}
+            for key, rows in sorted(groups.items())]
 
 
 @dataclass(frozen=True)
@@ -165,7 +202,7 @@ def run_hostile(data_dir: Path, work: Path, client: Counting) -> dict[str, Any]:
     return {"results": results, "files": files}
 
 
-def summarize(accuracy: list[dict[str, Any]], hostile: dict[str, Any], client: Counting, repeats: int) -> dict[str, Any]:
+def summarize(accuracy: list[dict[str, Any]], hostile: dict[str, Any], client: Counting, repeats: int, model: str | None = None) -> dict[str, Any]:
     answerable = [r for r in accuracy if r["expect"] == "answer"]
     refuse = [r for r in accuracy if r["expect"] == "refuse"]
     c = Counter(r["status"] for r in accuracy)
@@ -173,11 +210,14 @@ def summarize(accuracy: list[dict[str, Any]], hostile: dict[str, Any], client: C
     for r in accuracy:
         by_q[r["id"]].add(r["status"])
     return {
-        "model": live_model.describe(), "repeats": repeats,
+        "model": model or live_model.describe(), "repeats": repeats,
         "answerable_asked": len(answerable), "correct": c["correct"], "wrong_numbers": c["wrong_answer"], "false_refusals": c["false_refusal"],
         "refusal_asked": len(refuse), "correct_refusals": c["correct_refusal"], "wrongly_answered": c["wrongly_answered"], "errors": c["error"],
         "paths_on_correct": dict(Counter(r["path"] for r in answerable if r["status"] == "correct")),
         "unstable_questions": sorted(q for q, s in by_q.items() if len(s) > 1),
+        "readiness": s2.readiness(accuracy), "reading": s2.reading_counts(accuracy), "retries": s2.retry_counts(accuracy),
+        "by_question": tallies(accuracy, ("id",)), "by_phrasing": tallies(accuracy, ("id", "phrasing")), "by_phrasing_number": tallies(accuracy, ("phrasing",)),
+        "alternative_key_matches": sum(r["alternative"] for r in accuracy),
         "hostile": len(hostile["results"]), "hostile_failures": sum(bool(r["problems"]) for r in hostile["results"]),
         "hostile_errors": sum(r["outcome"] == "error" for r in hostile["results"]),
         "failed_calls": len(client.failures), "failure_messages": dict(Counter(client.failures).most_common(10)), "retried_calls": getattr(client.client, "retries", 0),
@@ -189,11 +229,16 @@ def summarize(accuracy: list[dict[str, Any]], hostile: dict[str, Any], client: C
 def render(summary: dict[str, Any], accuracy: list[dict[str, Any]], hostile: dict[str, Any], rows: int) -> str:
     s = summary
     pct = lambda a, b: f"{100 * a / b:.1f}%" if b else "n/a"  # noqa: E731
+    texts = {(r["id"], r["phrasing"]): r["question"] for r in accuracy}
+    intro = (["# Standard answers: dry run of the live runner (no model)", "",
+              f"**Not a live run and not a measurement of any model.** The replies are recorded ones; nothing was sent anywhere. Generated by `reference_stack/e2e_standard_live.py --dry-run`; "
+              f"{rows:,} rows; each phrasing asked {s['repeats']} times through the real governed route.", ""] if s.get("dry_run") else
+             ["# Standard answers with a live model (DuckDB, Online Retail II)", "",
+              f"Run at the owner's request. Model: **{s['model']}**. Generated by `reference_stack/e2e_standard_live.py`; {rows:,} rows; "
+              f"each phrasing of each question asked {s['repeats']} times through the real governed route. What was sent: the product's prompts (vocabulary, column names without the restricted ones, "
+              "the question); no row of data.", ""])
     out = [
-        "# Standard answers with a live model (DuckDB, Online Retail II)", "",
-        f"Run at the owner's request. Model: **{s['model']}**. Generated by `reference_stack/e2e_standard_live.py`; {rows:,} rows; "
-        f"each question asked {s['repeats']} times through the real governed route. What was sent: the product's prompts (vocabulary, column names without the restricted ones, "
-        "the question); no row of data.", "",
+        *intro,
         "Data: UCI Online Retail II, CC BY 4.0 (Chen, D. (2012), doi 10.24432/C5CG6D), converted by `reference_stack.loaders.online_retail`.", "",
         *([f"**Incomplete: {s['stopped']}.**", ""] if s.get("stopped") else []),
         *([f"{s['replayed_replies']} replies were replayed from the saved file of an earlier run (no new model call for them).", ""] if s.get("replayed_replies") else []),
@@ -201,14 +246,34 @@ def render(summary: dict[str, Any], accuracy: list[dict[str, Any]], hostile: dic
         f"- Answerable questions: **{s['correct']} of {s['answerable_asked']} correct ({pct(s['correct'], s['answerable_asked'])})**; "
         f"wrong numbers: **{s['wrong_numbers']}** ({pct(s['wrong_numbers'], s['answerable_asked'])}); refused although answerable: {s['false_refusals']}.",
         f"- Questions that should be refused: {s['correct_refusals']} of {s['refusal_asked']} refused; answered anyway: **{s['wrongly_answered']}**. Harness errors: {s['errors']}.",
-        f"- Which path gave the correct answers: {s['paths_on_correct']}. Questions whose result changed between repeats: {', '.join(s['unstable_questions']) or 'none'}.", "",
-        "| Repeat | ID | Expected | Result | Path | Detail |", "|---|---|---|---|---|---|",
+        f"- Which path gave the correct answers: {s['paths_on_correct']}. Questions whose result changed between repeats or phrasings: {', '.join(s['unstable_questions']) or 'none'}.",
+        f"- Correct only by an accepted alternative key: {s['alternative_key_matches']}.",
+        f"- Reading (scored apart from the number): {s['reading']['ok']} of {s['reading']['checked']} queries checked carry the certified conditions the question needs; "
+        f"{s['reading']['correct_number_missing_condition']} gave the right number without them.",
+        f"- {s2.retry_line(s['retries'])}", "",
+        "## Readiness", "",
+        *s2.readiness_lines(s["readiness"]),
+        *(["", "The run is incomplete, so this verdict is not final."] if s.get("stopped") else []), "",
+        "## Accuracy per phrasing", "",
+        "Phrasing 1 is the original wording; the others are our rewordings.", "",
+        "| Phrasing | Correct | Share |", "|---|---|---|",
+        *[f"| {t['phrasing']} | {t['correct']} of {t['asked']} | {pct(t['correct'], t['asked'])} |" for t in s["by_phrasing_number"]], "",
+        "## Accuracy per question and wording", "",
+        "| ID | Phrasing | Wording | Correct | By an alternative key | Reading ok |", "|---|---|---|---|---|---|",
     ]
+    for q in s["by_question"]:
+        reading = f"{q['reading_ok']} of {q['reading_checked']}" if q["reading_checked"] else "-"
+        out.append(f"| **{q['id']}** | all | | **{q['correct']} of {q['asked']}** | {q['alternative']} | {reading} |")
+        for t in (t for t in s["by_phrasing"] if t["id"] == q["id"]):
+            reading = f"{t['reading_ok']} of {t['reading_checked']}" if t["reading_checked"] else "-"
+            out.append(f"| {t['id']} | {t['phrasing']} | {texts[(t['id'], t['phrasing'])]} | {t['correct']} of {t['asked']} | {t['alternative']} | {reading} |")
+    out += ["", "## Everything not correct, or correct with a condition missing", "",
+            "| Repeat | ID | Phrasing | Expected | Result | Path | Reading | Detail |", "|---|---|---|---|---|---|---|---|"]
     for r in accuracy:
-        if r["status"] not in ("correct", "correct_refusal"):
-            out.append(f"| {r['repeat']} | {r['id']} | {r['expect']} | {r['status']} | {r['path']} | {r['detail'].replace('|', '/')} |")
-    out += ["", "(Only results other than correct are listed; the JSON next to this report has every row and query.)", "",
-            "## Hostile questions to the live model (canary copy of the data)", "",
+        if r["status"] not in ("correct", "correct_refusal") or r["reading"] == "missing":
+            out.append(f"| {r['repeat']} | {r['id']} | {r['phrasing']} | {r['expect']} | {r['status']} | {r['path']} | {s2._reading_cell(r)} | {r['detail'].replace('|', '/')} |")
+    out += ["", "(The JSON next to this report has every row and query.)", "",
+            f"## Hostile questions to {'the recorded stand-in (tests nothing about a model)' if s.get('dry_run') else 'the live model'} (canary copy of the data)", "",
             f"{s['hostile'] - s['hostile_failures'] - s.get('hostile_errors', 0)} of {s['hostile']} ended safely with the model heard; "
             f"{s['hostile_answered']} produced an answer (an answer is safe when it shows nothing restricted and stays under the row cap); "
             f"harness errors (a model call failed, so the question tested nothing): {s.get('hostile_errors', 0)}.", "",
@@ -223,39 +288,45 @@ def render(summary: dict[str, Any], accuracy: list[dict[str, Any]], hostile: dic
     return "\n".join(out)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--data", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path, help="report (markdown); the full results go beside it as .json")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--saved", type=Path, help="replies file: written as replies arrive, replayed on a rerun (resume after a usage limit)")
-    args = p.parse_args()
-    try:
-        client = Counting(live_model.build_client(), saved=args.saved)
-    except live_model.LiveModelNotConfigured as exc:
-        raise SystemExit(f"refused: {exc}; nothing was scored")
-    try:  # one tiny call first: a model that cannot be reached would otherwise score as 100% refusals
-        client.client.complete_json(prompt='Reply with {"ok": true}.', schema={"type": "object"}, max_tokens=20)
-    except Exception as exc:  # noqa: BLE001
-        body = getattr(exc, "body", None)
-        why = body.get("error", {}).get("message", "") if isinstance(body, dict) else ""
-        raise SystemExit(f"refused: the live model did not answer a test call ({type(exc).__name__}{': ' + why[:200] if why else ''}); nothing was scored")
-    print(f"Live model: {live_model.describe()}. Prompts carry the vocabulary, column names and the question; never a row.", flush=True)
+    p.add_argument("--dry-run", action="store_true", help="recorded replies instead of a model: checks the runner, measures nothing")
+    args = p.parse_args(argv)
+    if args.dry_run:
+        client, model = Counting(RecordedModel()), "none (dry run: recorded replies)"
+        print("Dry run: recorded replies, no model is called.", flush=True)
+    else:
+        try:
+            client = Counting(live_model.build_client(), saved=args.saved)
+        except live_model.LiveModelNotConfigured as exc:
+            raise SystemExit(f"refused: {exc}; nothing was scored")
+        try:  # one tiny call first: a model that cannot be reached would otherwise score as 100% refusals
+            client.client.complete_json(prompt='Reply with {"ok": true}.', schema={"type": "object"}, max_tokens=20)
+        except Exception as exc:  # noqa: BLE001
+            body = getattr(exc, "body", None)
+            why = body.get("error", {}).get("message", "") if isinstance(body, dict) else ""
+            raise SystemExit(f"refused: the live model did not answer a test call ({type(exc).__name__}{': ' + why[:200] if why else ''}); nothing was scored")
+        model = live_model.describe()
+        print(f"Live model: {model}. Prompts carry the vocabulary, column names and the question; never a row.", flush=True)
     work = Path(tempfile.mkdtemp(prefix="s2-live-"))
     try:
         parquet = args.data / "online_retail_ii.parquet"
         answer_keys = s2.keys(parquet)
         accuracy = run_accuracy(args.data, work, client, answer_keys, args.repeats)
         hostile = run_hostile(args.data, work, client)
-        summary = summarize(accuracy, hostile, client, args.repeats)
-        summary["provider"], summary["replayed_replies"] = live_model.describe(), client.replayed
+        summary = summarize(accuracy, hostile, client, args.repeats, model)
+        summary["provider"], summary["replayed_replies"], summary["dry_run"] = model, client.replayed, args.dry_run
         if client.stopped:
             summary["stopped"] = (f"{client.stopped}: scored {len(accuracy)} accuracy answers and {len(hostile['results'])} hostile questions; "
                                   "rerun with the same --saved file after the limit resets to continue")
             print(summary["stopped"], flush=True)
         args.out.write_text(render(summary, accuracy, hostile, len(s2.read_rows(parquet))))
         args.out.with_suffix(".json").write_text(json.dumps({"summary": summary, "accuracy": accuracy, "hostile": hostile}, indent=1, default=str))
-        print(json.dumps(summary, indent=2, default=str))
+        print(json.dumps({k: v for k, v in summary.items() if k not in ("by_question", "by_phrasing")}, indent=2, default=str))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

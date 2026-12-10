@@ -181,6 +181,7 @@ class Env:
                 describe_parquet,
                 restricted_columns,
             )
+            from app.runtime.value_grounding import certified_known_values
 
             recorded = {_norm(q): r for q, r in standard.items() if q != "notes"}
             restricted = restricted_columns([document])
@@ -188,7 +189,7 @@ class Env:
             data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
                               vocabulary=certified_vocabulary(document), definitions=certified_definitions(document),
                               restricted_columns=restricted, joins=certified_joins(document),
-                              self_join_keys=certified_self_join_keys(document))
+                              self_join_keys=certified_self_join_keys(document), known_values=certified_known_values([document]))
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),

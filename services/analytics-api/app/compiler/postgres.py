@@ -1,8 +1,9 @@
 """Narrow deterministic PostgreSQL compiler for certified analytical intents.
 
-This adapter intentionally supports one physical dataset per query and excludes
-joins and ratios. Policy filters are injected only from typed contract filters
-and explicit context values; join and ratio gaps remain later milestones.
+A v1 contract compiles over one physical dataset per query: no joins. A v2
+contract may also reach other datasets along approved joins, combine two fact
+tables, and compute two-level metrics (`app/compiler/joined.py`). Policy filters
+are injected only from typed contract filters and explicit context values.
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ class CompiledQuery:
     parameters: dict[str, Any]
     applied_filter_ids: tuple[str, ...] = ()
     dialect: str = "postgres"
+    applied_join_ids: tuple[str, ...] = ()  # the certified joins the query used, as evidence; empty for a one-table query
 
 
 class PostgreSQLCompiler:
@@ -69,6 +71,13 @@ class PostgreSQLCompiler:
         policy_values: dict[str, Any] | None = None,
     ) -> CompiledQuery:
         intent.validate_against(contract)
+        from app.compiler.joined import (  # here because the join planner is built from this module's helpers
+            compile_joined,
+            needs_join_plan,
+        )
+
+        if needs_join_plan(intent, contract):
+            return compile_joined(self, intent, contract, policy_values or {})
         dataset = _find_by_id(contract.datasets, intent.dataset_id)
         selected_metrics = [_find_by_id(contract.metrics, metric.metric_id) for metric in intent.metrics]
         selected_dimensions = [_find_by_id(contract.dimensions, group.dimension_id) for group in intent.group_by]
@@ -83,23 +92,8 @@ class PostgreSQLCompiler:
         for metric in selected_metrics:
             if metric.aggregation == "ratio":
                 _check_ratio(metric, metrics_by_id, dataset.id)
-        # A restricted field is never offered to a model, but hiding it from a prompt is not enforcement: an intent from any source is checked here. A restricted field may be the
-        # measure of a certified aggregate (a distinct count), never a filter or a grouping.
-        restricted = {field.id for field in contract.fields if field.classification == "restricted"}
-        if any(filter_.field_id in restricted for filter_ in intent.filters):
-            raise CompilationError("a restricted field cannot be used in a filter", code="restricted_field")
-        if any(dimension.field_id in restricted for dimension in selected_dimensions):
-            raise CompilationError("a restricted field cannot be used as a grouping", code="restricted_field")
-        # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
-        for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
-            if dimension.dimension_type == "temporal" and not group.time_granularity:
-                raise CompilationError("temporal grouping requires a time granularity")
         grain_keys = {key for metric in selected_metrics for key in metric.grain.key_field_ids}
-        if any(dimension.field_id in grain_keys for dimension in selected_dimensions):
-            raise CompilationError("grouping by a grain key returns one row per entity")
-        if self.min_cohort and any(filter_.field_id in grain_keys for filter_ in intent.filters):
-            # With a minimum cohort, a filter on the entity key would isolate single entities or enable exact differencing.
-            raise CompilationError("filtering on a grain key is not allowed when a minimum cohort is enforced")
+        _check_access(intent, contract, selected_dimensions, grain_keys, self.min_cohort)
         dimensions = [
             _dimension_sql(group.time_granularity, dimension, selected_fields[dimension.field_id], self.sql_dialect)
             for group, dimension in zip(intent.group_by, selected_dimensions, strict=True)
@@ -110,13 +104,15 @@ class PostgreSQLCompiler:
         ] + [f"{expression} AS metric_{index}" for index, expression in enumerate(metrics)]
 
         required_filters = _required_filters(intent, contract)
-        where_parts, parameters = _where_clause(
+        parameters: dict[str, Any] = {}
+        where_parts = _where_clause(
             intent,
             selected_fields,
             dimensions_by_id,
-            dataset.id,
+            {dataset.id: "d0"},
             required_filters,
             policy_values or {},
+            parameters,
             self.sql_dialect,
         )
         sql_parts = [
@@ -129,19 +125,46 @@ class PostgreSQLCompiler:
             sql_parts.append(f"GROUP BY {', '.join(str(index + 1) for index in range(len(dimensions)))}")
         if self.min_cohort:
             sql_parts.append(f"HAVING COUNT(*) >= {int(self.min_cohort)}")
-        if intent.sort:
-            order_parts = [
-                f"{sort.target_kind}_{_sort_index(sort, intent)} {sort.direction.upper()} NULLS LAST"
-                for sort in intent.sort
-            ]
-            sql_parts.append(f"ORDER BY {', '.join(order_parts)}")
-        sql_parts.append(f"LIMIT {intent.limit}")
+        sql_parts.extend(_order_and_limit(intent))
         return CompiledQuery(
             sql="\n".join(sql_parts),
             parameters=parameters,
             applied_filter_ids=tuple(filter_.id for filter_ in required_filters),
             dialect=self.dialect,
         )
+
+
+def _check_access(
+    intent: AnalyticalIntent, contract: SemanticContract, selected_dimensions: list[SemanticDimension], grain_keys: set[str], min_cohort: int | None
+) -> None:
+    # A restricted field is never offered to a model, but hiding it from a prompt is not enforcement: an intent from any source is checked here. A restricted field may be the
+    # measure of a certified aggregate (a distinct count), never a filter or a grouping.
+    restricted = {field.id for field in contract.fields if field.classification == "restricted"}
+    if any(filter_.field_id in restricted for filter_ in intent.filters):
+        raise CompilationError("a restricted field cannot be used in a filter", code="restricted_field")
+    if any(dimension.field_id in restricted for dimension in selected_dimensions):
+        raise CompilationError("a restricted field cannot be used as a grouping", code="restricted_field")
+    # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
+    for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
+        if dimension.dimension_type == "temporal" and not group.time_granularity:
+            raise CompilationError("temporal grouping requires a time granularity")
+    if any(dimension.field_id in grain_keys for dimension in selected_dimensions):
+        raise CompilationError("grouping by a grain key returns one row per entity")
+    if min_cohort and any(filter_.field_id in grain_keys for filter_ in intent.filters):
+        # With a minimum cohort, a filter on the entity key would isolate single entities or enable exact differencing.
+        raise CompilationError("filtering on a grain key is not allowed when a minimum cohort is enforced")
+
+
+def _order_and_limit(intent: AnalyticalIntent) -> list[str]:
+    parts = []
+    if intent.sort:
+        order_parts = [
+            f"{sort.target_kind}_{_sort_index(sort, intent)} {sort.direction.upper()} NULLS LAST"
+            for sort in intent.sort
+        ]
+        parts.append(f"ORDER BY {', '.join(order_parts)}")
+    parts.append(f"LIMIT {intent.limit}")
+    return parts
 
 
 def _check_ratio(metric: SemanticMetric, metrics: dict[str, SemanticMetric], dataset_id: str) -> None:
@@ -153,6 +176,8 @@ def _check_ratio(metric: SemanticMetric, metrics: dict[str, SemanticMetric], dat
         raise CompilationError("a ratio metric names a numerator and a denominator that are not in the contract", code="ratio_unsupported")
     if num.aggregation == "ratio" or den.aggregation == "ratio":
         raise CompilationError("a ratio of ratios is not supported", code="ratio_unsupported")
+    if "per_entity" in (num.aggregation, den.aggregation):
+        raise CompilationError("a ratio of a two-level metric is not supported", code="ratio_unsupported")
     if num.dataset_id != dataset_id or den.dataset_id != dataset_id:
         raise CompilationError("a ratio metric's numerator and denominator must come from the intent dataset", code="ratio_unsupported")
     if not (set(num.required_filter_ids) == set(den.required_filter_ids) == set(metric.required_filter_ids)):
@@ -184,9 +209,9 @@ def _metric_sql(metric: SemanticMetric, fields: dict[str, SemanticField], d: SQL
 
 
 def _dimension_sql(
-    granularity: str | None, dimension: SemanticDimension, field: SemanticField, d: SQLDialect
+    granularity: str | None, dimension: SemanticDimension, field: SemanticField, d: SQLDialect, alias: str = "d0"
 ) -> str:
-    column = _column(field, d)
+    column = _column(field, d, alias)
     if granularity:
         if dimension.dimension_type != "temporal":
             raise CompilationError("time granularity requires a temporal dimension")
@@ -198,50 +223,50 @@ def _where_clause(
     intent: AnalyticalIntent,
     fields: dict[str, SemanticField],
     dimensions: dict[str, SemanticDimension],
-    dataset_id: str,
+    aliases: dict[str, str],
     required_filters: list[SemanticFilter],
     policy_values: dict[str, Any],
+    parameters: dict[str, Any],
     d: SQLDialect,
-) -> tuple[list[str], dict[str, Any]]:
+) -> list[str]:
+    """The WHERE clauses over the datasets in `aliases` (dataset id to table alias); values are added to `parameters`."""
     clauses: list[str] = []
-    parameters: dict[str, Any] = {}
     for filter_ in required_filters:
         field = fields.get(filter_.field_id)
-        if field is None or field.dataset_id != dataset_id:
+        if field is None or field.dataset_id not in aliases:
             raise CompilationError("required policy filter is outside the intent dataset")
         values = filter_.literal_value if filter_.value_source == "literal" else policy_values.get(filter_.id)
         if values is None:
             raise CompilationError(f"missing policy value for required filter {filter_.id}")
         if not isinstance(values, list):
             values = [values]
-        clauses.extend(_filter_parts(field, filter_.operator, values, parameters, d))
+        clauses.extend(_filter_parts(_column(field, d, aliases[field.dataset_id]), filter_.operator, values, parameters))
     for filter_ in intent.filters:
         field = fields[filter_.field_id]
-        if field.dataset_id != dataset_id:
+        if field.dataset_id not in aliases:
             raise CompilationError("this compiler supports filters from the intent dataset only")
-        clauses.extend(_filter_parts(field, filter_.operator, filter_.values, parameters, d))
+        clauses.extend(_filter_parts(_column(field, d, aliases[field.dataset_id]), filter_.operator, filter_.values, parameters))
     if intent.time_range:
         dimension = dimensions[intent.time_range.dimension_id]
         field = fields[dimension.field_id]
-        if field.dataset_id != dataset_id:
+        if field.dataset_id not in aliases:
             raise CompilationError("this compiler supports time ranges from the intent dataset only")
+        column = _column(field, d, aliases[field.dataset_id])
         parameter_index = len(parameters)
         if intent.time_range.start:
             key = f"p{parameter_index}"
-            clauses.append(f"{_column(field, d)} >= :{key}")
+            clauses.append(f"{column} >= :{key}")
             parameters[key] = intent.time_range.start
             parameter_index += 1
         if intent.time_range.end:
             key = f"p{parameter_index}"
             operator = "<=" if intent.time_range.inclusive_end else "<"
-            clauses.append(f"{_column(field, d)} {operator} :{key}")
+            clauses.append(f"{column} {operator} :{key}")
             parameters[key] = intent.time_range.end
-    return clauses, parameters
+    return clauses
 
 
-def _filter_parts(
-    field: SemanticField, operator_name: str, values: list[Any], parameters: dict[str, Any], d: SQLDialect
-) -> list[str]:
+def _filter_parts(column: str, operator_name: str, values: list[Any], parameters: dict[str, Any]) -> list[str]:
     operator = {
         "equals": "=",
         "not_equals": "!=",
@@ -250,7 +275,6 @@ def _filter_parts(
         "less_than": "<",
         "less_than_or_equal": "<=",
     }.get(operator_name)
-    column = _column(field, d)
     if operator:
         key = f"p{len(parameters)}"
         parameters[key] = values[0]
@@ -292,9 +316,8 @@ def _sort_index(sort: Any, intent: AnalyticalIntent) -> int:
     return target_ids.index(sort.target_id)
 
 
-def _column(field: SemanticField, d: SQLDialect) -> str:
-    return f"d0.{d.quote_identifier(field.physical_name)}"
-
+def _column(field: SemanticField, d: SQLDialect, alias: str = "d0") -> str:
+    return f"{alias}.{d.quote_identifier(field.physical_name)}"
 
 
 def _find_by_id(values: list[Any], identifier: str) -> Any:

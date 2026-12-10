@@ -105,6 +105,9 @@ class AgentToolSurface:
                 plan_fingerprint=args.plan_fingerprint,
                 note=args.note,
             )
+        elif tool == "analytics.fix_query":
+            fix = service.fix_query(identity, purpose=args.purpose, question=args.question, sql=args.sql)
+            return ToolResult(tool=tool, ok=True, fix=fix)
         else:
             return self._evidence(identity, args.purpose, args.run_id)
         return ToolResult(tool=tool, ok=True, run=run)

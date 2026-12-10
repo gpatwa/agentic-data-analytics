@@ -48,6 +48,7 @@ def test_the_catalogue_describes_every_tool_with_a_strict_schema():
         "analytics.clarify",
         "analytics.review",
         "analytics.evidence",
+        "analytics.fix_query",
     }
     for entry in entries.values():
         assert entry["arguments"]["additionalProperties"] is False, entry["name"]
@@ -64,7 +65,7 @@ def test_the_catalogue_digest_is_pinned_and_the_document_is_generated_from_it():
         "the tool schemas changed: regenerate with `python -m app.agent_tools.catalogue --write` and bump "
         "TOOL_CATALOG_VERSION"
     )
-    assert lock["catalog_version"] == contract.TOOL_CATALOG_VERSION == "agent-tools-v1"
+    assert lock["catalog_version"] == contract.TOOL_CATALOG_VERSION == "agent-tools-v2"
     assert catalogue_module.DOC.read_text() == catalogue_module.render_doc()
     assert contract.catalog_digest() == lock["schema_digest"]
     assert "analytics.review" in catalogue_module.DOC.read_text() and "Human only" in catalogue_module.DOC.read_text()

@@ -585,6 +585,30 @@ milestones:
       approved_at: 2026-12-09
       scope: "Policy (P2). A separate list answer type for people or accounts (for example an audience or a churn list) may be built: off by default per tenant, available only to a role allowed to see the listed identifiers, audited, row-limited, and never shown to the model (the model writes the query over ids it cannot see; values are filled in after the checks) (WP-G3). Does NOT approve enabling it for any tenant or deployment."
       record: "Asked which policy and threshold decisions to make, the owner selected \"P2 list answers\" (role-gated, audited, row-limited, never shown to the model) on 2026-12-09."
+    worker_pull_requests_merge:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "The coordinating session may merge the analytical-coverage worker pull requests (#211 to #215) into main once the coordinator has reviewed each and every check is green."
+      record: "Asked whether to review the five worker PRs and merge each into main once green, the owner replied \"Yes, review and merge\" on 2026-12-09."
+    standard_eval_alternative_readings_sold:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Evaluation scoring. For retail questions S05, S14 and S29 an answer is correct under either certified reading: the certified term sold (not a cancellation, quantity and price above zero) or the certified metric units sold. The report shows which reading matched. It does not change either definition."
+      record: "Asked whether to accept both readings (which moves the 2026-12-08 live run from 81/90 to 83/90 and its 95% lower bound from 78.9% to 83.3%, past the 80% bar), the owner chose \"Accept both readings\" on 2026-12-09."
+    fix_my_query_off_by_default:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Merge fix-my-query (WP-A3: route and agent tool analytics.fix_query). A person or an agent may run their own read-only SQL through every standard-path check over non-restricted columns, including row-level reads up to the 1,000-row cap. Off wherever standard answers are off, which is every deployment until the security review. Does NOT approve enabling it anywhere."
+      record: "Asked whether to merge fix-my-query on those terms, the owner chose \"Merge, off by default\" on 2026-12-09."
+    standard_sql_list_string_agg_in_with:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting, narrowing standard_sql_w2b_function_list. list and string_agg are allowed only inside a WITH step; a final result cell may never hold a packed list, so they cannot get round the result row cap. dense_rank is allowed as approved."
+      record: "Told that list and string_agg pack a whole column into one cell and get round the 1,000-row cap, the owner chose \"Allow only inside a WITH step\" on 2026-12-09."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
