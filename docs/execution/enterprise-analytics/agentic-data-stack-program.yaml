@@ -609,6 +609,12 @@ milestones:
       approved_at: 2026-12-09
       scope: "Security setting, narrowing standard_sql_w2b_function_list. list and string_agg are allowed only inside a WITH step; a final result cell may never hold a packed list, so they cannot get round the result row cap. dense_rank is allowed as approved."
       record: "Told that list and string_agg pack a whole column into one cell and get round the 1,000-row cap, the owner chose \"Allow only inside a WITH step\" on 2026-12-09."
+    worker_pull_requests_merge_218_219:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-10
+      scope: "Merge PR #218 (certified-path analysis operators, as-of history joins, joins in evidence; the served path still refuses intents with an analysis operator) and PR #219 (list answers, policy P2, enabled for no tenant) into main once green. Does NOT enable list answers anywhere or serve analysis operators."
+      record: "Asked whether to merge PR #218 and PR #219 once their checks pass, the owner replied \"Yes, merge both\"."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
