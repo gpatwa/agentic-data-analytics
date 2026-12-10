@@ -7,6 +7,9 @@ The query is built from **blocks**. A block is one aggregation over one fact tab
   compiler never picks one meaning of "by cuisine" over another.
   A join marked `inner` drops unmatched rows only in a query that needs that table. So when such rows exist, a grouped answer adds up to less than the
   ungrouped control total, and the runtime's result check blocks it.
+* **History (as of).** A join with `history` also matches on time: the version whose valid_from is at or before the row's event time and whose
+  valid_to is after it. It is used only when the join's profile shows no two versions of one key overlap, so it too never repeats a row; a row with
+  no version at its time is kept with no value, as any unmatched row is.
 * **Two fact tables (drill-across).** Never joined to each other, which would repeat the rows of both. Each is totalled in its own `WITH` block at the
   grouping the question asked for; the blocks are then matched on the grouping values:
 
@@ -333,7 +336,10 @@ def _only_path(root: str, target: str, contract: SemanticContract) -> list[_Step
         raise CompilationError(f"more than one join path from {root} to {target}", code="ambiguous_join")
     for step in found[0]:
         if step.join.history is not None:
-            raise CompilationError(f"join {step.join.id} reads history, which is not supported yet", code="unsafe_join")
+            if step.join.cardinality != "many_to_one":
+                raise CompilationError(f"join {step.join.id} reads history, which is only supported many-to-one", code="unsafe_join")
+            if step.join.evidence is None:
+                raise CompilationError(f"join {step.join.id} reads history and has no profile showing its versions do not overlap", code="unsafe_join")
         if step.join.evidence is not None and step.join.evidence_problems(step.join.evidence):
             raise CompilationError(f"the profiled data does not support the cardinality of join {step.join.id}", code="unsafe_join")
     return found[0]
@@ -345,10 +351,16 @@ def _from_clause(block: _Block, contract: SemanticContract, d: Any) -> list[str]
     aliases = block.aliases
     parts = [f"FROM {d.quote_dataset(datasets[block.root].physical_name)} AS d0"]
     for step in block.steps:
-        on = " AND ".join(
+        conditions = [
             f"{_column(fields[left], d, aliases[step.parent])} = {_column(fields[right], d, aliases[step.child])}"
             for left, right in zip(step.parent_field_ids, step.child_field_ids, strict=True)
-        )
+        ]
+        history = step.join.history
+        if history:  # a history join is only walked forward, so the event is on the parent and the validity on the child
+            event = _column(fields[history.event_field_id], d, aliases[step.parent])
+            conditions.append(f"{_column(fields[history.valid_from_field_id], d, aliases[step.child])} <= {event}")
+            conditions.append(f"{event} < {_column(fields[history.valid_to_field_id], d, aliases[step.child])}")
+        on = " AND ".join(conditions)
         keyword = "INNER JOIN" if step.join.join_type == "inner" else "LEFT JOIN"
         parts.append(f"{keyword} {d.quote_dataset(datasets[step.child].physical_name)} AS {aliases[step.child]} ON {on}")
     return parts

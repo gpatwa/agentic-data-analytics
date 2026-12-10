@@ -237,7 +237,8 @@ class SemanticMetric(_Worded):
 
 class SemanticJoinHistory(BaseModel):
     """v2: the joined table keeps history. A row of the `from` side matches the version that was valid at its event time (valid_from <= event < valid_to).
-    The compiler does not compile such a join yet, and refuses it."""
+    A version that is still current needs a far-future valid_to: a missing bound matches nothing. The compiler uses such a join only with
+    `evidence` showing that no two versions of one key overlap, since an event in both would be counted twice."""
 
     event_field_id: str = Field(min_length=1, max_length=255)
     valid_from_field_id: str = Field(min_length=1, max_length=255)
@@ -257,6 +258,14 @@ class SemanticJoinEvidence(BaseModel):
     to_rows: int = Field(ge=0)
     to_distinct_keys: int = Field(ge=0)
     to_null_key_rows: int = Field(default=0, ge=0)
+    overlapping_versions: int | None = Field(default=None, ge=0)  # a history join: pairs of rows of one key whose validity ranges overlap
+
+    @model_serializer(mode="wrap")
+    def _omit_unprofiled(self, handler):
+        data = handler(self)
+        if data.get("overlapping_versions") is None:
+            data.pop("overlapping_versions", None)
+        return data
 
     @model_validator(mode="after")
     def _counts_add_up(self) -> "SemanticJoinEvidence":
@@ -303,9 +312,15 @@ class SemanticJoin(BaseModel):
         """Why this evidence does not support the declared cardinality. Empty means it does.
 
         A side called "one" must hold each key once, or joining to it repeats rows and inflates every total. `many_to_many` claims no such side.
+        The to side of a history join holds a key once per version, so what it must show instead is that no two versions overlap.
         """
         problems = []
-        if self.cardinality in ("many_to_one", "one_to_one") and evidence.to_rows - evidence.to_null_key_rows > evidence.to_distinct_keys:
+        if self.history is not None:
+            if evidence.overlapping_versions is None:
+                problems.append("history_overlap_not_profiled")
+            elif evidence.overlapping_versions:
+                problems.append("overlapping_versions")
+        elif self.cardinality in ("many_to_one", "one_to_one") and evidence.to_rows - evidence.to_null_key_rows > evidence.to_distinct_keys:
             problems.append("duplicate_keys_on_to_side")
         if self.cardinality in ("one_to_many", "one_to_one") and evidence.from_rows - evidence.null_key_rows > evidence.from_distinct_keys:
             problems.append("duplicate_keys_on_from_side")

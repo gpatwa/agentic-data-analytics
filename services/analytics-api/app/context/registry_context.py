@@ -134,7 +134,8 @@ def certified_definitions(document: SemanticRegistryDocument) -> str:
 
 def certified_joins(document: SemanticRegistryDocument) -> tuple[CertifiedJoin, ...]:
     """The contract's approved joins in physical names, for the standard path's join guard and prompt. A join whose key is a restricted or
-    confidential column is left out: the standard path cannot name that column, so the join cannot be written."""
+    confidential column is left out: the standard path cannot name that column, so the join cannot be written. So is a history join: it is only
+    right with its date range, which the join guard does not check, and without it every version of a row would match."""
     if document.lifecycle != "certified":
         raise ValueError("joins are only built from a certified contract")
     contract = document.contract
@@ -144,7 +145,7 @@ def certified_joins(document: SemanticRegistryDocument) -> tuple[CertifiedJoin, 
     out = []
     for j in contract.joins:
         keys = [*j.from_field_ids, *j.to_field_ids]
-        if not j.approved or any(k in hidden or k not in fields for k in keys) or j.from_dataset_id not in tables or j.to_dataset_id not in tables:
+        if not j.approved or j.history or any(k in hidden or k not in fields for k in keys) or j.from_dataset_id not in tables or j.to_dataset_id not in tables:
             continue
         out.append(CertifiedJoin(tables[j.from_dataset_id].lower(), tuple(fields[k].physical_name.lower() for k in j.from_field_ids),
                                  tables[j.to_dataset_id].lower(), tuple(fields[k].physical_name.lower() for k in j.to_field_ids), j.cardinality))
