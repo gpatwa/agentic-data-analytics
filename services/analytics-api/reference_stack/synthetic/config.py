@@ -10,7 +10,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-GENERATOR_VERSION = "fd-1.0.0"
+GENERATOR_VERSION = "fd-1.1.0"  # 1.1.0 adds the star schema; every earlier value is unchanged
 TIERS = {"T": 2_000, "S": 10_000, "M": 1_000_000, "L": 50_000_000, "XL": 1_000_000_000}  # T is for the fastest tests only
 DEFECTS = ("D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10")
 
@@ -48,6 +48,19 @@ class Rates(BaseModel):
     promo: float = Field(default=0.2, ge=0, le=1)
     tip_card_or_wallet: float = Field(default=0.55, ge=0, le=1)
     tip_cash_true: float = Field(default=0.4, ge=0, le=1)  # tips really paid in cash, whether or not recorded
+
+
+class StarTraps(BaseModel):
+    """How many of each planted star-schema trap (see `star.py`). Fixed counts, not rates, so every tier has the same known answers."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    orders_without_payment: int = 7  # delivered orders whose charge is missing from star_payments
+    split_payments: int = 11  # charges recorded as two rows
+    duplicate_events: int = 13  # orders with a second order_placed event the same day
+
+
+STAR_TRAPS = StarTraps()  # not part of GeneratorConfig: the manifest records it under `star_traps`
 
 
 class GeneratorConfig(BaseModel):
