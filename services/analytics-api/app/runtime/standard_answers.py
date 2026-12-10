@@ -33,6 +33,9 @@ is refused or fails in a way that can be fixed, the model corrects it as above (
 not one read-only query, or meets any other security refusal, is refused without being sent to the model. It is off wherever standard
 answers are off, its result is labelled not certified, and it is not kept, so it cannot be certified.
 
+List answers (WP-G3, `app.runtime.list_answers`) are a separate request that reuses these checks over a copy of the data whose
+identifier columns hold surrogate keys. They are off unless a tenant's `TenantData.list_answers` is set; nothing here changes without it.
+
 Not built: durable storage of standard answers (they are kept in this process, like the rows of certified answers). The accuracy
 evals are S2 (`reference_stack/e2e_standard_eval.py`); "Verify and certify" is S3 (`app/runtime/certify_answer.py`), which reads the
 records kept here and needs a certifier who is not the asker. A deployment does not get this path unless it wires a writer: `build_pilot_runtime` does
@@ -126,6 +129,8 @@ class TenantData:
     joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
     self_join_keys: tuple[SelfJoinKey, ...] = ()  # the columns the contract lets a table join itself on (stage J1b)
     known_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # column -> its certified values; a filter on any other is refused (G3)
+    list_answers: Any = None  # a ListSettings (app.runtime.list_answers) turns list answers on for this tenant; None, the default, is off
+    note: str | None = None  # extra instructions for the model; set only on a list request
 
 
 @dataclass(frozen=True)
@@ -192,6 +197,8 @@ def build_prompt(question: str, data: TenantData, *, previous: Mapping[str, Any]
                   data.definitions]
     if data.vocabulary:
         lines += ["", "Business definitions (certified; use them as hints for meaning, not as SQL):", data.vocabulary]
+    if data.note:
+        lines += ["", data.note]
     if previous is not None:
         # Before the request, so the request stays the last line; the SQL is a JSON string, so it cannot add lines of its own.
         lines += ["", f"Your previous query was refused: {str(previous['reason'])[:1_000]}. Write a corrected query.",

@@ -38,6 +38,13 @@ class FixQueryRequest(BaseModel):
     sql: str = Field(min_length=1, max_length=10_000)
 
 
+class ListAnswerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: str = Field(min_length=1, max_length=255)
+    question: str = Field(min_length=3, max_length=2_000)
+
+
 class CertifyNames(BaseModel):
     metric_id: str | None = Field(default=None, min_length=2, max_length=63)
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -152,6 +159,16 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         """Run the caller's own read-only SQL, or a model's correction of it. Not certified; 403 where standard answers are off."""
         try:
             return runtime.service.fix_query(who, purpose=body.purpose, question=body.question, sql=body.sql)
+        except ServiceError as exc:
+            raise HTTPException(exc.status, exc.code) from exc
+
+    @router.post("/standard-answers/list")
+    def list_answer(body: ListAnswerRequest, who: AnalyticsIdentity = Depends(identity)):
+        """A list of people or accounts with their identifiers (WP-G3): allowed roles only, audited, not certified; 403 unless the tenant turned it on."""
+        from app.runtime.list_answers import answer_list
+
+        try:
+            return answer_list(runtime.service.standard, who, purpose=body.purpose, question=body.question)
         except ServiceError as exc:
             raise HTTPException(exc.status, exc.code) from exc
 
