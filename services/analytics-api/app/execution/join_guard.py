@@ -8,7 +8,8 @@ Two tables may be joined only on a join the certified contract states, and a sum
   equalities must be exactly that key, joined with AND. Each row then repeats, so a sum, an average or a non-distinct count is refused in
   that step and in any later step that reads its rows. COUNT(*), a distinct count, MIN and MAX are allowed.
 - WITH RECURSIVE needs a literal depth bound of at most 100: a column that starts at a literal, grows on every round and is filtered with
-  `depth < N`.
+  `depth < N`. In the recursive part, each join must match a column of the recursive name to a column of a table or WITH step with `=`,
+  so that a round is not multiplied by a whole table. A key with few distinct values still multiplies rows; the query time limit covers that.
 - Fan-out: when a query joins a table to another that has many rows for each of its rows, every row of the first is repeated. A sum, an
   average, a median or a non-distinct count over that table's columns, in the same query step, would count each row several times, so it is
   refused with the fix (aggregate the "many" table first in a WITH step and join the result). A distinct count, MIN and MAX are unaffected.
@@ -120,6 +121,7 @@ def _check_recursion(cte: exp.CTE) -> None:
     # A RIGHT, FULL, USING or NATURAL join can fill the depth column from the other table, so the bound would never be reached.
     if any(j.side.upper() in ("RIGHT", "FULL") or j.args.get("using") or j.method.upper() == "NATURAL" for j in member.args.get("joins") or []):
         raise refused
+    _check_recursive_joins(member, reference)
     projections = [*anchor.expressions, *member.expressions]
     if len(anchor.expressions) != len(member.expressions) or any(
             isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)) for p in projections):
@@ -154,6 +156,36 @@ def _check_recursion(cte: exp.CTE) -> None:
             if is_column(side, depth) and step is not None and step > 0:
                 return
     raise refused
+
+
+def _check_recursive_joins(member: exp.Select, reference: exp.Table) -> None:
+    """The depth bound limits the rounds, not the rows: a join that pairs every row with a whole table multiplies them on each round. So
+    every join in the recursive part must have, among the conditions joined with AND, `=` between a column of the recursive name and a column
+    of the other table. Both columns are written with their alias, so it is clear which side each belongs to."""
+    name = reference.name.lower()
+    refused = QueryRejected(
+        f"in the recursive part of WITH RECURSIVE, join only a table or WITH step, with JOIN ... ON an equality between its column and a "
+        f"column of {name}, each written with its alias (for example t.manager_id = {reference.alias_or_name.lower()}.id)")
+    joins = member.args.get("joins") or []
+    if member.args.get("laterals"):
+        raise refused
+    if not joins:
+        return
+    from_ = member.args.get("from_") or member.args.get("from")
+    sources = [from_.this, *(j.this for j in joins)]
+    if not all(isinstance(s, exp.Table) and isinstance(s.this, exp.Identifier) for s in sources):
+        raise refused  # a subquery, a series or a LATERAL source
+    own = reference.alias_or_name.lower()
+    for position, join in enumerate(joins, start=1):
+        # The other side of the equality: the table being joined, or, when the recursive name is the one being joined, an earlier table.
+        partners = {s.alias_or_name.lower() for s in (sources[:position] if join.this is reference else [join.this])} - {own}
+        for part in _conjuncts(join.args.get("on")):
+            if isinstance(part, exp.EQ) and isinstance(part.this, exp.Column) and isinstance(part.expression, exp.Column):
+                sides = {part.this.table.lower(), part.expression.table.lower()}
+                if own in sides and sides & partners:
+                    break
+        else:
+            raise refused
 
 
 def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str], joins: Sequence[CertifiedJoin],

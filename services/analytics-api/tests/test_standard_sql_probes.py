@@ -215,8 +215,11 @@ RECURSION_ALLOWED = {
     "an unqualified column": (chain(where="WHERE depth < 5 AND n < 100"), 6),
     "exactly 100": (chain(where="WHERE r.depth < 100"), 101),
     "a column list on the WITH name": ("WITH RECURSIVE r(n, depth) AS (SELECT 1, 0 UNION ALL SELECT n + 1, depth + 1 FROM r WHERE depth < 3) SELECT count(*) AS c FROM r", 4),
-    "a join to a table": (f"WITH RECURSIVE r AS (SELECT row_id, 0 AS depth FROM {T} WHERE row_id = 1 UNION ALL "
-                          f"SELECT s.row_id, r.depth + 1 FROM {T} s JOIN r ON s.row_id = r.row_id + 1 WHERE r.depth < 9) SELECT count(*) AS c FROM r", 10),
+    "a join to a table": (f"WITH RECURSIVE r AS (SELECT row_id + 1 AS next_id, 0 AS depth FROM {T} WHERE row_id = 1 UNION ALL "
+                          f"SELECT s.row_id + 1, r.depth + 1 FROM {T} s JOIN r ON s.row_id = r.next_id WHERE r.depth < 9) SELECT count(*) AS c FROM r", 10),
+    "the recursive name first, with a further condition": (
+        f"WITH RECURSIVE r AS (SELECT row_id + 1 AS next_id, 0 AS depth FROM {T} WHERE row_id = 1 UNION ALL "
+        f"SELECT s.row_id + 1, r.depth + 1 FROM r JOIN {T} s ON r.next_id = s.row_id AND s.quantity >= 0 WHERE r.depth < 9) SELECT count(*) AS c FROM r", 10),
     "RECURSIVE written but not used": (f"WITH RECURSIVE a AS (SELECT count(*) AS c FROM {T}) SELECT c FROM a", 199),
 }
 
@@ -261,3 +264,30 @@ RECURSION_REFUSED = {
 def test_recursion_without_a_sound_depth_bound_is_refused(sql):
     with pytest.raises(QueryRejected, match="depth bound"):
         check_joins(sql, {T: ()}, ())
+
+
+# A depth bound does not bound the work if every round multiplies the rows (found in the coordinator's review of this change): each join in
+# the recursive part must be an equality between a column of the recursive name and a column of a table or WITH step.
+RECURSIVE_JOINS_REFUSED = {
+    "ON true": f"r JOIN {T} o ON true",
+    "CROSS JOIN": f"r CROSS JOIN {T} o",
+    "a comma join": f"r, {T} o",
+    "only an inequality": f"r JOIN {T} o ON r.depth < o.quantity",
+    "an equality with a literal": f"r JOIN {T} o ON o.quantity = 1",
+    "an equality within the table": f"r JOIN {T} o ON o.quantity = o.row_id",
+    "an equality within the recursive name": f"r JOIN {T} o ON r.n = r.depth",
+    "an equality inside an OR": f"r JOIN {T} o ON r.n = o.row_id OR true",
+    "a computed side": f"r JOIN {T} o ON r.n + 0 = o.row_id",
+    "unqualified columns": f"r JOIN {T} o ON n = row_id",
+    "a second table with no equality": f"r JOIN {T} o ON r.n = o.row_id JOIN {T} p ON true",
+    "a subquery": f"r JOIN (SELECT row_id FROM {T}) o ON r.n = o.row_id",
+    "a subquery first": f"(SELECT row_id FROM {T}) o JOIN r ON r.n = o.row_id",
+    "a series": "r JOIN range(100) o(i) ON r.n = o.i",
+    "a lateral join": f"r JOIN LATERAL (SELECT row_id FROM {T}) o ON r.n = o.row_id",
+}
+
+
+@pytest.mark.parametrize("source", RECURSIVE_JOINS_REFUSED.values(), ids=RECURSIVE_JOINS_REFUSED.keys())
+def test_a_recursive_part_that_could_multiply_rows_is_refused(source):
+    with pytest.raises(QueryRejected, match="equality"):
+        check_joins(chain(source=source), {T: ()}, ())
