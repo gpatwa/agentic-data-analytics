@@ -22,6 +22,8 @@ The query is built from **blocks**. A block is one aggregation over one fact tab
   value" group to itself. A union of the group values is used rather than a FULL OUTER JOIN, which PostgreSQL cannot do on that condition. Every
   grouping and filter must be reachable from every fact, because applying one to a single side would silently compare different populations.
   With a minimum cohort, a group is returned only when it is large enough in every block.
+* **Weighted percentiles** are a block of their own too: the rows with their weights, then the running weight in value order, then the value at the
+  wanted position (interpolated between two values as `median` is).
 * **Two-level metrics** (`per_entity`): a first block aggregates per entity and grouping, a second aggregates those values. An entity whose rows fall in
   two groups counts in each, with only its rows in that group. A minimum cohort then counts entities, not rows.
 
@@ -77,11 +79,11 @@ class _Block:
 
 
 def needs_join_plan(intent: AnalyticalIntent, contract: SemanticContract) -> bool:
-    """True for a v2 contract when the query needs a second table or a two-level metric. A v1 contract never does: it compiles exactly as it always has."""
+    """True for a v2 contract when the query needs a second table, a two-level metric or a weighted percentile. A v1 contract never does: it compiles exactly as it always has."""
     if contract.contract_version == "v1":
         return False
     metrics = _selected_metrics(intent, contract)
-    if any(metric.per_entity for metric in metrics):
+    if any(metric.per_entity or metric.weighted_percentile for metric in metrics):
         return True
     fields = {f.id: f for f in contract.fields}
     named = _named_field_ids(intent, contract) | {f.field_id for f in _required_filters(intent, contract)}
@@ -101,6 +103,10 @@ def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contr
     for metric in metrics:
         if metric.aggregation == "ratio":
             _check_ratio(metric, metrics_by_id, metric.dataset_id)
+        if metric.weighted_percentile:
+            # A percentile returns one of the stored values (or a point between two), so a restricted value is never its measure or weight.
+            if "restricted" in {fields[i].classification for i in (metric.measure_field_id, metric.weighted_percentile.weight_field_id)}:
+                raise CompilationError("a restricted field cannot be used in a percentile", code="restricted_field")
         if metric.per_entity:
             if fields[metric.per_entity.entity_field_id].classification == "restricted":
                 raise CompilationError("a restricted field cannot be used as the entity of a metric", code="restricted_field")
@@ -140,6 +146,9 @@ def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contr
             with_items.append((entity_name, parts))
             outer = {"average": "AVG", "sum": "SUM", "min": "MIN", "max": "MAX", "median": "MEDIAN"}[per_entity.outer_aggregation]
             select = [f"SELECT {', '.join([*names, f'{outer}(ada_value) AS metric_{index}'])}", f"FROM {entity_name}"]
+        elif block.metrics[0][1].weighted_percentile:
+            index, metric = block.metrics[0]
+            select = _percentile_block(number, index, metric, fields, grouped, names, source, where, d, with_items)
         else:
             values = [f"{_metric_sql(metric, fields, d, metrics_by_id)} AS metric_{index}" for index, metric in block.metrics]
             select = [f"SELECT {', '.join([*grouped, *values])}", *source]
@@ -169,6 +178,35 @@ def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contr
         dialect=compiler.dialect,
         applied_join_ids=tuple(sorted({step.join.id for block in blocks for step in block.steps})),
     )
+
+
+def _percentile_block(
+    number: int, index: int, metric: SemanticMetric, fields: dict[str, Any], grouped: list[str], names: list[str], source: list[str], where: list[str], d: Any,
+    with_items: list[tuple[str, list[str]]],
+) -> list[str]:
+    """Adds the two blocks of a weighted percentile to `with_items` and returns the SELECT over the second (without its GROUP BY).
+
+    Written out `weight` times each and sorted, the rows sit at positions 0 to total-1. The percentile is at position p * (total - 1); the row at
+    position k is the first whose running weight passes k. Between two positions the two values are interpolated.
+    """
+    spec = metric.weighted_percentile
+    value, weight = _column(fields[metric.measure_field_id], d), _column(fields[spec.weight_field_id], d)
+    rows_name, running_name = f"ada_weighted_{number}", f"ada_running_{number}"
+    rows = [f"SELECT {', '.join([*grouped, f'{value} AS ada_value', f'{weight} AS ada_weight'])}", *source]
+    rows.append(f"WHERE {' AND '.join([*where, f'{value} IS NOT NULL', f'{weight} > 0'])}")
+    partition = f"PARTITION BY {', '.join(names)}" if names else ""
+    running = [
+        f"SELECT {', '.join([*names, 'ada_value'])}, "
+        f"SUM(ada_weight) OVER ({partition} ORDER BY ada_value ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ada_running, "
+        f"SUM(ada_weight) OVER ({partition}) AS ada_total",
+        f"FROM {rows_name}",
+    ]
+    with_items.extend([(rows_name, rows), (running_name, running)])
+    position = f"({float(spec.p)!r} * (ada_total - 1))"
+    low = f"MIN(CASE WHEN ada_running > FLOOR({position}) THEN ada_value END)"
+    high = f"MIN(CASE WHEN ada_running > CEIL({position}) THEN ada_value END)"
+    result = f"{low} + MAX({position} - FLOOR({position})) * ({high} - {low})"
+    return [f"SELECT {', '.join([*names, f'{result} AS metric_{index}'])}", f"FROM {running_name}"]
 
 
 def _combine(
@@ -213,7 +251,8 @@ def _named_field_ids(intent: AnalyticalIntent, contract: SemanticContract) -> se
 def _blocks(intent: AnalyticalIntent, contract: SemanticContract, metrics: list[SemanticMetric]) -> list[_Block]:
     grouped: dict[str, list[tuple[int, SemanticMetric]]] = {}
     for index, metric in enumerate(metrics):
-        key = f"entity:{index}" if metric.per_entity else f"plain:{metric.dataset_id}"
+        own_block = metric.per_entity or metric.weighted_percentile
+        key = f"own:{index}" if own_block else f"plain:{metric.dataset_id}"
         grouped.setdefault(key, []).append((index, metric))
     fields = {f.id: f for f in contract.fields}
     named = {fields[i].dataset_id for i in _named_field_ids(intent, contract)}

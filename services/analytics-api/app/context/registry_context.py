@@ -37,9 +37,12 @@ def certified_vocabulary(document: SemanticRegistryDocument) -> str:
         raise ValueError("vocabulary is only built from a certified contract")
     contract = document.contract
     fields = {f.id: f for f in contract.fields}
+    # Only when the contract has any, so a contract without them yields the same vocabulary as before.
+    transitions = [{"transition_id": t.id, "states": sorted({x.to_state for x in t.transitions})} for t in contract.state_transitions]
     return json.dumps(
         {
             "semantic_contract": {"contract_id": contract.id, "contract_version": contract.version},
+            **({"state_transitions": transitions} if transitions else {}),
             "datasets": [{"dataset_id": d.id, "description": d.description, **_words(d, display=False)} for d in contract.datasets],
             "metrics": [
                 {
