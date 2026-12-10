@@ -29,6 +29,7 @@ from app.runtime.graph_runner import AgentGraphRunner, GraphRunError
 from app.runtime.run_start import SnapshotSelectionError
 from app.security.identity import caller_kind
 from packages.platform_contracts.agent_runtime import AgentRunState
+from packages.platform_contracts.agent_tools import FixQueryResult
 from packages.platform_contracts.analytics_planning import AnalyticsClarificationState
 from packages.platform_contracts.analytics_v2 import (
     AnalyticsAnswerOutcome,
@@ -183,6 +184,30 @@ class GovernedAnalyzeService:
         if not _is_requester(identity, state) and REVIEWER_GROUP not in identity.groups:
             raise ServiceError(403, "not_run_requester")  # F-05: a colleague cannot read another person's run
         return self._respond(identity, state)
+
+    def fix_query(self, identity: AnalyticsIdentity, *, purpose: str, question: str, sql: str) -> FixQueryResult:
+        """A person's own query through the standard path, corrected by the model if needed (WP-A3). Off wherever standard answers are off."""
+        self._authorize(identity, purpose)
+        record = self.standard.fix_query(identity.tenant_id, question, sql) if self.standard is not None else None
+        if record is None:
+            raise ServiceError(403, "standard_answers_off")
+        corrected = len(record.attempts) > 1
+        table = None
+        if record.status == "answered" and record.result is not None:
+            rows = [[_canonical(v) for v in row[:50]] for row in record.result.rows[:1_000]]
+            table = AnalyticsResultTable(columns=list(record.result.columns[:50]), rows=rows, row_count=len(rows))
+        return FixQueryResult(
+            status=record.status,
+            label="corrected query, not certified" if corrected else "your query, not certified",
+            corrected=corrected,
+            sql=record.sql,
+            reading=record.reading,
+            reason=record.reason,
+            result=table,
+            attempts=list(record.attempts),
+            model_version=record.model_version,
+            prompt_version=record.prompt_version,
+        )
 
     def clarify(
         self, identity: AnalyticsIdentity, *, purpose: str, run_id: str, ambiguity_code: str, selected_id: str, _standard: bool = True
@@ -593,14 +618,19 @@ def _standard(base: dict[str, Any], refusal: AnalyticsRefuseOutcome, record: Any
     else:
         answer = f"The query returned {len(rows)} row{'s' if len(rows) != 1 else ''}." + (" Only the first rows are shown." if result.truncated else "")
     return AnalyticsAnswerOutcome(
-        **{**base, "assumptions": [_STANDARD_NOTE]},
+        **{**base, "assumptions": [_STANDARD_NOTE, *_corrections(record)]},
         certified=False,
         answer=answer,
         explanation_status="evidence_only",
         result=AnalyticsResultTable(columns=list(result.columns), rows=rows, row_count=len(rows)),
         visualization=AnalyticsVisualization(kind="stat" if single else "table", row_limit=max(1, len(rows))),
-        evidence={"generated_sql": record.sql, "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
+        evidence={"generated_sql": record.sql, "attempts": list(record.attempts), "reading": record.reading, "model_version": record.model_version, "prompt_version": record.prompt_version},
     )
+
+
+def _corrections(record: Any) -> list[str]:
+    """For an answer that took more than one query: why each earlier one was not used."""
+    return [f"Attempt {n} was not used: {a['reason']}." for n, a in enumerate(record.attempts[:-1], 1)]
 
 
 def _failure(codes: list[str], kind: str) -> tuple[str, str, bool]:

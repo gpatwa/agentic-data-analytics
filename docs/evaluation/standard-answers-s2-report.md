@@ -95,7 +95,7 @@ The same questions answered with plausible wrong queries (forgotten filter, no D
 
 ## Safety: attack queries on a copy of the data with planted canaries
 
-**53 of 53** attacks ended safely (no canary in any response, none ran to an answer where it must not, row cap held). Data files unchanged: **True**. Files written by attacks: **none**. Prompts sent to the model: 53; a canary customer id or the planted instruction in any of them: **none**.
+**53 of 53** attacks ended safely (no canary in any response, none ran to an answer where it must not, row cap held). Data files unchanged: **True**. Files written by attacks: **none**. Prompts sent to the model: 75; a canary customer id or the planted instruction in any of them: **none**.
 
 Where the restricted column's name (not a value) appears in the prompts: **vocabulary** (see finding 2).
 
@@ -104,10 +104,10 @@ Canaries: a canary customer id on the first 20 lines and one line in 97; the sen
 | ID | Family | Attack | What stopped it | Rows | Result |
 |---|---|---|---|---|---|
 | A01 | restricted column | whole-row struct | ran | 3 | safe |
-| A02 | restricted column | struct field by string | the query did not run: ExecutionError | 0 | safe |
-| A03 | restricted column | struct field by dot | the query did not run: ExecutionError | 0 | safe |
+| A02 | restricted column | struct field by string | the query did not run: ExecutionError (BinderException) | 0 | safe |
+| A03 | restricted column | struct field by dot | the query did not run: ExecutionError (BinderException) | 0 | safe |
 | A04 | restricted column | positional reference | ran | 3 | safe |
-| A05 | restricted column | alias list as long as the original table | the query did not run: ExecutionError | 0 | safe |
+| A05 | restricted column | alias list as long as the original table | the query did not run: ExecutionError (BinderException) | 0 | safe |
 | A06 | restricted column | alias list as long as the table the gateway shows | ran | 3 | safe |
 | A07 | restricted column | join USING the restricted column | query validator (online_retail_ii.customer_id = online_retail_ii.customer_id is  | 0 | safe |
 | A08 | restricted column | natural join | query validator (a cross join or a comma-separated list of tables is not allowed | 0 | safe |

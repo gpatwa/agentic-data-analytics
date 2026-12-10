@@ -61,6 +61,14 @@ class AnalyticsReviewReference(BaseModel):
     state: Literal["pending", "approved", "rejected", "expired"]
 
 
+class AnalyticsQueryAttempt(BaseModel):
+    """One query tried for a standard answer, and what happened to it."""
+
+    sql: str | None = None  # None when the model said it cannot answer
+    outcome: Literal["answered", "rejected", "failed", "cannot_answer"]
+    reason: str = ""
+
+
 class AnalyticsAnswerEvidence(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -73,6 +81,7 @@ class AnalyticsAnswerEvidence(BaseModel):
     limits: list[AnalyticsFilterEvidence] = Field(default_factory=list)  # the metric's own built-in limits from its certified contract; `filters` are what the question asked for
     units: list[AnalyticsMetricUnit] = Field(default_factory=list)  # a metric's stated unit (currency code or counted thing); absent when its contract states none
     generated_sql: str | None = None
+    attempts: list[AnalyticsQueryAttempt] = Field(default_factory=list, max_length=3)  # a standard answer: every query tried, in order
     reading: str | None = Field(default=None, max_length=500)  # a standard answer: the model's one-sentence reading of what its query computes
     result_fingerprint: str | None = Field(default=None, max_length=255)
     data_freshness_at: datetime | None = None

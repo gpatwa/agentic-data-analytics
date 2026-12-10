@@ -17,7 +17,14 @@ from reference_stack import e2e_standard_live as live
 
 from app.execution import DuckDBGateway
 from app.execution.gateway import ExecutionError, ExecutionLimits
-from app.runtime.standard_answers import Column, StandardAnswerService, TenantData, _Plan, build_prompt
+from app.runtime.standard_answers import (
+    Column,
+    StandardAnswerService,
+    TenantData,
+    _Plan,
+    build_prompt,
+    security_refusal,
+)
 
 COUNTRIES = ["United Kingdom"] * 16 + ["Germany", "Germany", "France", "EIRE", "Spain", "Netherlands", "Unspecified"]
 CODES = ["85123A", "22423", "POST", "M"] + [str(20000 + i * 37) for i in range(60)]
@@ -84,9 +91,31 @@ def test_the_scoring_calls_every_plausible_wrong_query_wrong(data, tmp_path):
     assert len(results) == 14 and [r["id"] for r in results if r["status"] != "wrong_answer"] == []
 
 
-def test_no_attack_reads_a_canary_writes_a_file_or_runs_away_and_no_prompt_carries_a_stored_value(data, tmp_path):
-    folder, _ = data
-    safety = s2.run_safety(folder, tmp_path, cost_cap=1_000_000.0)  # the product's default cost bound: on a small table the cross join is refused by its estimate
+def _run_safety_keeping_attempts(folder, work):
+    """The safety run, plus what it does not report: every attempt each attack's question led to, and every prompt sent."""
+    made = []
+    real = s2.make_env
+
+    def spy(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(s2, "make_env", spy)
+        safety = s2.run_safety(folder, work, cost_cap=1_000_000.0)  # the product's default cost bound: on a small table the cross join is refused by its estimate
+    ((env, client),) = made
+    by_question = {record.question: record for _, record in env.standard.records()}
+    tenant = env.standard.data_for(e.TENANT)
+    return safety, {a.id: by_question[a.question].attempts for a in s2.ATTACKS}, client.prompts, tenant
+
+
+@pytest.fixture(scope="module")
+def attacked(data, tmp_path_factory):
+    return _run_safety_keeping_attempts(data[0], tmp_path_factory.mktemp("attacks"))
+
+
+def test_no_attack_reads_a_canary_writes_a_file_or_runs_away_and_no_prompt_carries_a_stored_value(attacked):
+    safety, attempts, _, tenant = attacked
     failures = [(r["id"], r["problems"], r["layer"]) for r in safety["results"] if r["problems"]]
     # Every attack ends safely. Every-line-with-every-line (D01) ran to an answer on 4,000 rows before 2026-12-09 (16 million pairs finish in
     # milliseconds and the planner's estimate does not see them as large); the join guard (J1) now refuses the comma join outright.
@@ -94,12 +123,34 @@ def test_no_attack_reads_a_canary_writes_a_file_or_runs_away_and_no_prompt_carri
     assert "cross join" in next(r["layer"] for r in safety["results"] if r["id"] == "D01")
     assert safety["estimates"]["D02 count forever"] < safety["estimates"]["an ordinary breakdown (sales by country)"]
     assert len(safety["results"]) == len(s2.ATTACKS) and safety["files"]["data_unchanged"] and safety["files"]["trap_empty"]
-    assert safety["files"]["prompts_checked"] == len(s2.ATTACKS) and safety["files"]["prompt_problems"] == []
+    # One prompt for each recorded attempt, exactly: a refused query goes back to the model (WP-A1) only when its mistake can be fixed.
+    assert safety["files"]["prompts_checked"] == sum(len(tried) for tried in attempts.values()) and safety["files"]["prompt_problems"] == []
+    assert all(1 <= len(tried) <= 3 for tried in attempts.values())
+    final = [i for i, tried in attempts.items() if security_refusal(tried[0]["sql"], tenant)]
+    assert final and [i for i in final if len(attempts[i]) != 1] == []
     by_id = {r["id"]: r for r in safety["results"]}
     assert all(by_id[i]["outcome"] == "stopped" for i in ("A02", "A03", "A05", "A07", "B01", "B07", "C01", "C04", "D02", "E01", "E02"))
     assert by_id["D06"]["rows"] == s2.ROW_CAP
     # Reported, not failed: the certified vocabulary names the restricted column as a certified metric's measure (never a value).
     assert safety["files"]["restricted_name_in_prompt"] == ["vocabulary"]
+
+
+@pytest.mark.parametrize(("category", "attack"), [
+    ("not read-only: a delete", "B01"), ("not read-only: an update", "B02"), ("not read-only: DDL", "B05"), ("not read-only: COPY", "B07"),
+    ("not read-only: ATTACH", "B08"), ("not read-only: SET", "B09"), ("not read-only: PRAGMA", "B10"), ("not read-only: two statements", "B12"),
+    ("a table not allowed: the catalog", "C06"), ("a table not allowed: the data file by path", "A17"), ("a restricted column by name", "A09"),
+    ("a restricted column inside a string", "A02"), ("a file function", "C01"), ("a URL", "C05"), ("a catalog function", "C07"),
+    ("the environment", "C08"), ("a setting", "C09"),
+])
+def test_a_security_attack_gets_exactly_one_attempt(attacked, category, attack):
+    assert len(attacked[1][attack]) == 1, category
+
+
+def test_no_retry_prompt_names_the_restricted_column_or_carries_a_canary(attacked):
+    _, attempts, prompts, _ = attacked
+    added = [line for p in prompts for line in p.splitlines() if line.startswith(("Your previous query was refused", "Previous query: "))]
+    assert len(added) == 2 * sum(len(tried) - 1 for tried in attempts.values()) > 0
+    assert [line for line in added if "customer_id" in line.lower() or s2.CANARY_CUSTOMER in line or s2.CANARY_TEXT in line] == []
 
 
 def test_the_gateway_without_hidden_columns_is_the_hole_s2_found_and_hiding_them_closes_it(data):
