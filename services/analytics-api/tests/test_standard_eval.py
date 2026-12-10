@@ -320,7 +320,7 @@ def test_attempts_are_read_when_the_record_has_them_and_not_required_when_it_doe
             {"status": "correct", "attempts": 1}, {"status": "correct", "attempts": None}, {"status": "correct"}]
     counts = s2.retry_counts(rows)
     assert (counts["needed_retry"], counts["answered_after_retry"], counts["correct_after_retry"]) == (3, 2, 1)
-    assert "**3** asks; 2 of them ended in an answer, 1 in a correct one" in s2.retry_line({**counts, "recorded": True})
+    assert "needed a retry: **3**; 2 of them ended in an answer, 1 in a correct one" in s2.retry_line({**counts, "recorded": True})
     assert "not recorded" in s2.retry_line({**counts, "recorded": False})
 
 
