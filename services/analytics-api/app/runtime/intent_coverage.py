@@ -47,9 +47,28 @@ _SORT_STEMS = frozenset(stem(w) for w in SORT_WORDS)
 _GROUP_STEMS = frozenset(stem(w) for w in GROUPING_WORDS)
 _FILTER_STEMS = frozenset(stem(w) for w in FILTER_WORDS)
 
+# An analysis operator's own words (WP-E6), accounted only when the intent has that operator, as sort words are only with a sort. Generic words for
+# the calculation, never domain words: a state's name comes from the contract's certified state rule, passed in by the caller.
+OPERATOR_WORDS_VERSION = "operator-words-v1"
+OPERATOR_WORDS = {
+    "having": FILTER_WORDS | frozenset("only exceed exceeds exceeding".split()),
+    "top_n_within": SORT_WORDS | frozenset("within".split()),
+    "share_of_total": frozenset("share shares percent percentage proportion fraction portion total within".split()),
+    "running_total": frozenset("running cumulative cumulatively total totals so far to date".split()),
+    "rank": SORT_WORDS | frozenset("rank ranks ranked ranking position place within".split()),
+    "change_vs_previous": TIME_MODIFIERS | frozenset("change changes changed growth grew grow increase increased decrease decreased difference vs versus compared "
+                                                    "previous prior period over".split()),
+    "compare_snapshots": TIME_MODIFIERS | frozenset("compare compared comparison versus vs between against changed added removed new gone".split()),
+    "consecutive_periods": frozenset("consecutive row straight streak streaks run runs successive least minimum".split()),
+    "state_transition": frozenset("moved move moving transition transitions state states became become from each".split()),
+}
+_OPERATOR_STEMS = {operator: frozenset(stem(w) for w in words) for operator, words in OPERATOR_WORDS.items()}
 
-def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontology: OntologySnapshot) -> list[int]:
-    """Positions (in `tokens(question)`) of content words the intent does not account for. Empty means the question is fully covered."""
+
+def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontology: OntologySnapshot, *, operator_terms: tuple[str, ...] = ()) -> list[int]:
+    """Positions (in `tokens(question)`) of content words the intent does not account for. Empty means the question is fully covered.
+
+    `operator_terms`: certified phrases the intent's analysis operator stands for (a state rule's state names); used only with an operator."""
     toks = tokens(question or "")
     stems = [stem(t) for t in toks]
     terms = _terms(ontology)
@@ -88,9 +107,28 @@ def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontolo
         cover_stems(_SORT_STEMS)
     if intent.limit != DEFAULT_LIMIT:
         cover_stems(frozenset({"top", "first", "bottom", str(intent.limit)}))
+    if intent.analysis is not None:
+        _cover_analysis(intent, cover, cover_stems, toks, covered, operator_terms)
     for phrase in NEUTRAL_PHRASES:
         cover(phrase)
     return [i for i, s in enumerate(stems) if i not in covered and s not in _NEUTRAL_STEMS]
+
+
+def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str], covered: set[int], operator_terms: tuple[str, ...]) -> None:
+    """The operator's own words and the numbers and dates it was given."""
+    a = intent.analysis
+    cover_stems(_OPERATOR_STEMS[a.operator])
+    numbers = [a.value, a.n, a.min_run]
+    for number in (x for x in numbers if x is not None):
+        text = str(int(number)) if float(number).is_integer() else str(number)
+        for form in {text, f"{int(number):,}" if float(number).is_integer() else text}:
+            cover(" ".join(stem(t) for t in tokens(form)))
+    for moment in (a.first_period, a.second_period):
+        if moment is not None:
+            cover(" ".join(tokens(moment.date().isoformat())))
+            covered.update(i for i, t in enumerate(toks) if t == str(moment.year))
+    for phrase in operator_terms:
+        cover(" ".join(stem(t) for t in tokens(phrase)))
 
 
 def coverage_reference(question: str | None, positions: list[int]) -> str:

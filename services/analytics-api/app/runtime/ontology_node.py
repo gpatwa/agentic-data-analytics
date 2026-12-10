@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 
+from app.runtime.analysis_words import describe_analysis
 from app.runtime.intent_coverage import coverage_reference, unaccounted_positions
 from app.runtime.intent_echo import echo_problems
 from packages.platform_contracts.agent_runtime import EvidenceReference, NodeInput, NodeOutput, RunError
@@ -144,7 +145,9 @@ def interpretation_token(intent: AnalyticalIntent) -> str:
         {"c": [intent.semantic_contract.contract_id, intent.semantic_contract.contract_version], "d": intent.dataset_id,
          "m": [m.metric_id for m in intent.metrics], "g": [g.dimension_id for g in intent.group_by],
          "f": [f.model_dump(mode="json") for f in intent.filters], "t": intent.time_range.model_dump(mode="json") if intent.time_range else None,
-         "s": [s.model_dump(mode="json") for s in intent.sort], "l": intent.limit}, sort_keys=True, separators=(",", ":"))
+         "s": [s.model_dump(mode="json") for s in intent.sort], "l": intent.limit,
+         # an operator changes what the answer is, so a "yes" is bound to it too; left out when absent, so other readings keep their tokens
+         **({"a": intent.analysis.model_dump(mode="json")} if intent.analysis is not None else {})}, sort_keys=True, separators=(",", ":"))
     return "I:" + hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
@@ -186,6 +189,9 @@ def describe_interpretation(intent: AnalyticalIntent, contract: SemanticContract
     text = "I read this as: " + " and ".join(parts)
     if intent.group_by:
         text += ", grouped by " + ", ".join(label(dims.get(g.dimension_id), g.dimension_id) for g in intent.group_by)
+    calculation = describe_analysis(intent, contract)
+    if calculation:
+        text += f", then calculated as {calculation}"
     extras = []
     if intent.filters:
         extras.append("filtered by " + "; ".join(f"{f.field_id.split('.')[-1].replace('_', ' ')} {f.operator.replace('_', ' ')} {', '.join(str(v)[:40] for v in f.values)}" for f in intent.filters))
@@ -222,12 +228,12 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
             resolved = resolve_certified_intent(proposed, contract, ontology)
             if resolved.tenant_id != node_input.tenant_id:
                 raise IntentResolutionError("tenant_scope_mismatch")
-            if resolved.analysis is not None:
-                return _analysis_not_served(node_input)
+            # An analysis operator is served (WP-E6): it goes through the same echo, coverage and confirmation as any reading, and its result has a
+            # check of its own (`app/execution/analysis_checks.py`) that blocks the answer when it fails.
             echo = echo_problems(node_input.request_text, resolved, ontology) if echo_check else []
             coverage: list[int] = []
             if not echo and coverage_tenants and ("*" in coverage_tenants or node_input.tenant_id in coverage_tenants):
-                coverage = unaccounted_positions(node_input.request_text, resolved, ontology)
+                coverage = unaccounted_positions(node_input.request_text, resolved, ontology, operator_terms=operator_terms(resolved, contract))
         except IntentResolutionError as exc:
             if exc.candidates and exc.code == "ambiguous_semantic_alias":
                 previous = node_input.payload.get("clarification_state") or {}
@@ -366,17 +372,14 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
     return handle
 
 
-def _analysis_not_served(node_input: NodeInput) -> NodeOutput:
-    """The compiler can build analysis operators, but a served answer cannot carry one yet: the result checks only know a plain metric-by-grouping
-    result, and the confirmation and evidence text would leave the operator out. Until they do, such a question is refused like any other the
-    certified path does not cover, never answered with part of it unchecked or unsaid."""
-    return NodeOutput(
-        run_id=node_input.run_id,
-        node_id=node_input.node_id,
-        status="failed",
-        error=RunError(code="unsupported_request", message_reference="ontology:analysis_not_served"),
-        evidence=(_evidence(node_input, "analysis-not-served"),),
-    )
+def operator_terms(intent: AnalyticalIntent, contract: SemanticContract) -> tuple[str, ...]:
+    """The certified words an analysis operator stands for, for the coverage check: a state rule's state names ("churned", "resurrected")."""
+    if intent.analysis is None or intent.analysis.transition_id is None:
+        return ()
+    rule = next((t for t in contract.state_transitions if t.id == intent.analysis.transition_id), None)
+    if rule is None:
+        return ()
+    return tuple(sorted({state for line in rule.transitions for state in (line.from_state, line.to_state) if state}))
 
 
 def _normalize(value: str) -> str:
