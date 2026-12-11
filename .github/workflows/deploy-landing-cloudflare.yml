@@ -1,0 +1,79 @@
+name: Deploy Public Landing to Cloudflare
+
+# Manual only. Publishes apps/landing/dist as a Cloudflare Worker with static assets (apps/landing/wrangler.jsonc).
+# Needs, in the main-only `pilot-deploy` environment (set by the owner, never by an agent):
+#   secret   CLOUDFLARE_API_TOKEN   the "Edit Cloudflare Workers" token template, limited to this account and the koraiq.dev zone
+#   variable CLOUDFLARE_ACCOUNT_ID
+#   variable CLOUDFLARE_SITE_URL    canonical origin: https://analytics.koraiq.dev
+#
+#   mode deploy  build the landing bundle and publish it
+#   mode verify  only check that the token can sign in to the account
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: deploy publishes the landing page; verify only checks the token
+        required: true
+        type: choice
+        options:
+          - deploy
+          - verify
+        default: deploy
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and publish landing page
+    runs-on: ubuntu-latest
+    environment: pilot-deploy
+    env:
+      MODE: ${{ inputs.mode }}
+      SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL || 'https://analytics.koraiq.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check configuration
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test "$HAS_TOKEN" = "true" || { echo "CLOUDFLARE_API_TOKEN secret is not set in pilot-deploy"; exit 1; }
+          test -n "$ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID variable is not set"; exit 1; }
+      - name: Verify the token
+        if: env.MODE == 'verify'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: apps/landing
+          command: whoami
+      - uses: actions/setup-node@v4
+        if: env.MODE == 'deploy'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/landing/package-lock.json
+      - name: Install dependencies and the prerender browser
+        if: env.MODE == 'deploy'
+        working-directory: apps/landing
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Build landing bundle
+        if: env.MODE == 'deploy'
+        working-directory: apps/landing
+        run: |
+          VITE_SITE_URL="$SITE_URL" npm run build
+          test -f dist/welcome/index.html
+      - name: Deploy to Cloudflare
+        if: env.MODE == 'deploy'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: apps/landing
+          command: deploy

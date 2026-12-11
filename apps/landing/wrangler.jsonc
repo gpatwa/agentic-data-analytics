@@ -1,0 +1,17 @@
+// Cloudflare Workers static assets for the public landing page (no Worker code: assets only).
+// Deployed by .github/workflows/deploy-landing-cloudflare.yml after `npm run build`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "koraiq-analytics",
+  "compatibility_date": "2026-12-01",
+  // Served at the analytics subdomain of the KoraIQ parent domain. The koraiq.dev zone must be in the same Cloudflare
+  // account; on deploy Cloudflare creates the DNS record and certificate. (.dev is HSTS-preloaded, so HTTPS is enforced.)
+  "routes": [{ "pattern": "analytics.koraiq.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get index.html, so the app routes them (Azure's navigationFallback).
+    "not_found_handling": "single-page-application",
+    // Serve the prerendered dist/welcome/index.html at /welcome, not /welcome/.
+    "html_handling": "drop-trailing-slash"
+  }
+}

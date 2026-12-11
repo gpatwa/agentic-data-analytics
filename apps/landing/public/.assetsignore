@@ -1,0 +1,2 @@
+# Files in dist/ that Cloudflare must not publish (the Azure config is only for Azure Static Web Apps).
+staticwebapp.config.json

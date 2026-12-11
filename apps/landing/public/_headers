@@ -1,0 +1,7 @@
+# Cloudflare response headers. HSTS is left out until a custom domain is chosen.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
