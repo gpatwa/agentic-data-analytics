@@ -25,7 +25,7 @@
     <path d="M 22 8 L 26 22 L 22 36 L 18 22 Z" fill="#a5b4fc"/>
   </g>
 
-  <text x="160" y="135" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#e5e7eb" letter-spacing="-0.5">Compass</text>
+  <text x="160" y="135" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#e5e7eb" letter-spacing="-0.5">KoraIQ</text>
 
   <!-- Headline -->
   <text x="96" y="290" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="84" font-weight="700" fill="#f5f5f5" letter-spacing="-3">Agentic analytics</text>

@@ -29,7 +29,7 @@ export interface SEOMeta {
 }
 
 const DEFAULT_OG_IMAGE = '/compass-og.svg';
-const SITE_NAME = 'Compass';
+const SITE_NAME = 'KoraIQ';
 
 function setMeta(name: string, content: string, attr: 'name' | 'property' = 'name') {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`);

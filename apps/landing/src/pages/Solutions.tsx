@@ -23,10 +23,10 @@ export interface SolutionsContent {
 export const PERSONA_CONTENT: Record<string, SolutionsContent> = {
   data: {
     persona: 'Data leaders',
-    heroEyebrow: 'Compass for Data Teams',
+    heroEyebrow: 'KoraIQ for Data Teams',
     heroHeadline: 'Definitions your team owns, certified in Git.',
     heroSubhead:
-      'Compass answers only from the metric definitions your people certified, and shows the definitions and evidence behind every number.',
+      'KoraIQ answers only from the metric definitions your people certified, and shows the definitions and evidence behind every number.',
     wins: [
       {
         title: 'Certified definitions in Git',
@@ -40,16 +40,16 @@ export const PERSONA_CONTENT: Record<string, SolutionsContent> = {
       {
         title: 'AI drafts, your team certifies',
         description:
-          'In internal testing on synthetic data, Compass can draft definitions from a schema. Nothing runs until a person certifies it.',
+          'In internal testing on synthetic data, KoraIQ can draft definitions from a schema. Nothing runs until a person certifies it.',
       },
     ],
   },
   security: {
     persona: 'Security & Compliance',
-    heroEyebrow: 'Compass for Security',
+    heroEyebrow: 'KoraIQ for Security',
     heroHeadline: 'See who asked what, on which data, when, for every query.',
     heroSubhead:
-      'Tenant scope, purpose-bound access, a configurable minimum group size, and a tamper-evident, hash-chained evidence trail on every run. Compass is pilot-stage and has not completed a SOC 2 audit.',
+      'Tenant scope, purpose-bound access, a configurable minimum group size, and a tamper-evident, hash-chained evidence trail on every run. KoraIQ is pilot-stage and has not completed a SOC 2 audit.',
     wins: [
       {
         title: 'An evidence trail you can inspect',
@@ -107,7 +107,7 @@ export function SolutionsPage() {
         <div className="mt-8 flex items-center gap-3 flex-wrap">
           <Button asChild>
             <a href={APP_URL}>
-              Try Compass <ArrowRight className="w-4 h-4" />
+              Try KoraIQ <ArrowRight className="w-4 h-4" />
             </a>
           </Button>
           <Button asChild variant="outline">
@@ -136,7 +136,7 @@ export function SolutionsPage() {
         {/* Other personas */}
         <section className="mt-16">
           <div className="text-xs uppercase tracking-widest text-fg-muted mb-4">
-            Compass for other teams
+            KoraIQ for other teams
           </div>
           <div className="flex flex-wrap gap-2">
             {otherPersonas.map(([key, p]) => {

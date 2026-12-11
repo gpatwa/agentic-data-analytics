@@ -33,10 +33,10 @@ function PublicHeader() {
         aria-label="Primary"
         className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center gap-6"
       >
-        <Link to="/welcome" className="flex items-center gap-2 group" aria-label="Compass home">
+        <Link to="/welcome" className="flex items-center gap-2 group" aria-label="KoraIQ home">
           <img src="/compass-mark.svg" alt="" width={22} height={22} aria-hidden="true" />
           <span className="font-semibold tracking-tight text-fg group-hover:text-accent transition">
-            Compass
+            KoraIQ
           </span>
         </Link>
         <ul className="hidden md:flex items-center gap-1 text-sm">
@@ -99,9 +99,9 @@ function PublicFooter() {
     <footer className="border-t border-border/40 mt-24">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
         <div className="col-span-2 md:col-span-1">
-          <Link to="/welcome" className="flex items-center gap-2" aria-label="Compass home">
+          <Link to="/welcome" className="flex items-center gap-2" aria-label="KoraIQ home">
             <img src="/compass-mark.svg" alt="" width={20} height={20} aria-hidden="true" />
-            <span className="font-semibold">Compass</span>
+            <span className="font-semibold">KoraIQ</span>
           </Link>
           <p className="text-fg-muted mt-3 leading-relaxed">
             Ask. Verify. Act. The unified answer-and-action layer for enterprise data.
@@ -110,7 +110,7 @@ function PublicFooter() {
         <FooterColumn
           heading="Product"
           links={[
-            { label: 'Try Compass', href: APP_URL },
+            { label: 'Try KoraIQ', href: APP_URL },
             { label: 'How it works', href: '#how-it-works' },
             { label: 'Security', href: '#trust' },
             { label: 'Roadmap', href: '#roadmap' },
@@ -134,7 +134,7 @@ function PublicFooter() {
       </div>
       <div className="border-t border-border/40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-fg-muted">
-          <span>&copy; {year} Compass. All rights reserved.</span>
+          <span>&copy; {year} KoraIQ. All rights reserved.</span>
           <span>Pilot-stage · Tenant-isolated · Evidence trail on every answer</span>
         </div>
       </div>
