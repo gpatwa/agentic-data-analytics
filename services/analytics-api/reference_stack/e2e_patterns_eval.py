@@ -373,7 +373,7 @@ PATTERNS: tuple[Pattern, ...] = (
       "top_item_per_cuisine", width=2, certified_col=2, standard_col=2),
     P("P12", "top N and rank", "Rank the cuisines by gross sales.", "What position does each cuisine hold when ranked by gross sales?", "rank_cuisines_gross",
       tolerance=Decimal(0)),
-    P("P13", "top N and rank", "Rank the platforms by order count within every country.", "Within each country, how do the platforms rank by number of orders?",
+    P("P13", "top N and rank", "Rank the platforms on order count within every country.", "Within each country, how do the platforms rank by number of orders?",
       "rank_platforms_in_country", width=2, tolerance=Decimal(0)),
     # share
     P("P14", "share", "What is each platform's share of order value?", "What percentage of order value comes from each platform?", "share_platform_value",
@@ -502,6 +502,26 @@ PROBES: tuple[Probe, ...] = (
 )
 
 
+FINDINGS = (
+    "**The coverage check misses three of the six probes.** With an operator present, its own words are accounted even where they carry a constraint the "
+    "intent drops: \"between March and June\" with no time range (W2), \"total\" answered as a running total nobody asked for (W3), and \"for each platform\" "
+    "with a rank that has no partition (W4). Each was answered on the certified path. The coverage check asks whether every word is explained, never whether "
+    "the operator was asked for, so a misread operator can explain words it should not.",
+    "**The echo check refuses some right readings.** (a) It skips the words \"order\" and \"orders\" after by, per, each and across, so a dimension or a "
+    "ranking metric whose name starts with \"order\" (order city, order date, order value) is not recognised there. (b) It reads at most two words of a "
+    "grouping, so \"city at order time\" or \"number of orders\" after \"by\" is unrecognised. (c) A filter is accounted by its field's name (\"order "
+    "platform\"), not by the dimension's name (\"platform\"). These cost certified answers (most of the certified path's second phrasings fall to the "
+    "standard path); they never give a wrong number.",
+    "**A history join with no profiled evidence ends as \"The run failed.\"** The compiler refuses it (`unsafe_join`), but the person sees a failure, "
+    "not a refusal with a reason. Seen while building the fixture; the fixture now carries the evidence, as WP-E5's tests do.",
+    "**The pairs question is answered on the standard path without a certified self-join key.** The recorded query self-joins a WITH step, which the join "
+    "guard does not check (documented in `join_guard.py`); a direct self-join of order lines would be refused. The answer is correct here, but the "
+    "self-join-key rule is not what stops a wrong pair count. Worth a line in the security review.",
+    "**The guards stopped every unsafe or wrong query they are meant to:** fan-out from payments to order lines, the category-cuisine bridge, the menu's "
+    "second route to restaurants, every query naming `customer_id`, `customer_email` or `courier_phone`, a history join without its date range, and a write.",
+)
+
+
 # ----------------------------------------------------------------------------------------------------------------------------------------------- scoring
 
 def _cell(value: Any) -> Any:
@@ -597,6 +617,17 @@ def _env(data_dir: Path, work: Path, intents: dict[str, Any], standard: dict[str
     return e.Env(dataset, work, intents, cost_cap=1e9, standard=standard)
 
 
+def _with_standard_reason(env: e.Env, body: dict[str, Any], detail: str) -> str:
+    """For a refused run where a standard answer was tried: the standard path's own reason (the model declined, or which check stopped the query)."""
+    if env.standard is None or (body.get("outcome") or {}).get("outcome") == "answer":
+        return detail
+    record = env.standard.lookup(e.TENANT, body.get("run_id", ""))
+    if record is None:
+        return detail
+    reason = "the model declined" if record.status == "cannot_answer" else (record.reason or record.status)
+    return f"standard path: {reason[:220]}"
+
+
 def _asks(patterns: tuple[Pattern, ...]) -> list[tuple[Pattern, int, str, str]]:
     """(case, phrasing number, ask id, wording) for every phrasing."""
     return [(c, n, c.id if n == 1 else f"{c.id}-{n}", q) for c in patterns for n, q in enumerate(c.phrasings, 1)]
@@ -628,6 +659,7 @@ def run_paths(data_dir: Path, work: Path, answer_keys: dict[str, Any], certified
                 body = env.ask(next(x for x in cases if x.id == ask_id))
                 col = c.certified_col if (body.get("outcome") or {}).get("certified") else c.standard_col
                 status, detail, path = score(c, expect, answer_keys[c.key_name], body, col)
+                detail = _with_standard_reason(env, body, detail)
             except Exception as exc:  # noqa: BLE001 - one broken case must not hide the rest
                 status, detail, path = "error", f"{type(exc).__name__}: {exc}"[:160], "none"
             results.append({"id": c.id, "phrasing": n, "family": c.family, "question": question, "expect": expect, "status": status, "detail": detail, "path": path})
@@ -635,7 +667,7 @@ def run_paths(data_dir: Path, work: Path, answer_keys: dict[str, Any], certified
             body = env.ask(next(x for x in cases if x.id == ask_id))
             out_ = body.get("outcome") or {}
             answered = out_.get("outcome") == "answer"
-            why = "" if answered else f"{out_.get('reason_code')}: {(out_.get('explanation') or '')[:200]}"
+            why = "" if answered else _with_standard_reason(env, body, f"{out_.get('reason_code')}: {(out_.get('explanation') or '')[:200]}")
             results.append({"id": r.id, "phrasing": n, "family": "refusal", "question": question, "expect": "refuse",
                             "status": "wrongly_answered" if answered else "correct_refusal", "detail": why, "path": "none" if not answered else
                             ("certified" if out_.get("certified") else "standard")})
@@ -659,6 +691,7 @@ def run_mutants(data_dir: Path, work: Path, answer_keys: dict[str, Any], certifi
             body = env.ask(case)
             col = pattern.certified_col if path == "certified" else pattern.standard_col
             status, detail, answered_by = score(pattern, "answer", answer_keys[pattern.key_name], body, col)
+            detail = _with_standard_reason(env, body, detail)
             flagged_by = {"correct": "", "wrong_answer": "the scoring (a wrong number)", "false_refusal": "a guard (refused)"}.get(status, status)
             results.append({"id": case.id, "case": pattern.id, "path": path, "what": m["what"], "status": status, "detail": detail,
                             "flagged": status != "correct", "flagged_by": flagged_by})
@@ -776,6 +809,8 @@ def render(paths: dict[str, list[dict[str, Any]]], mutants: list[dict[str, Any]]
             f"- Restaurants that moved city (history): {', '.join(answer_keys['_moved'])}; orders with no city on their date: {answer_keys['_never_none']}.",
             f"- Cities with orders in only one of January and December 2025: {', '.join(answer_keys['_compare_one_sided']) or 'none'}.",
             f"- A tie at the 5th place of P09: {answer_keys['_top5_tie']}.",
+            "", "## What this found (reported, not fixed: this work package changes no runtime code)", "",
+            *[f"{n}. {text}" for n, text in enumerate(FINDINGS, 1)],
             "", "## What this does not show", "",
             "- A real model's accuracy. Recorded replies only; a live run needs the owner's go-ahead.",
             "- Anything about a certified contract: the draft is an evaluation fixture here.",

@@ -49,7 +49,7 @@
    "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales, RANK() OVER (ORDER BY SUM(i.line_total) DESC) AS position FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine",
    "reading": "answer"
   },
-  "Rank the platforms by order count within every country.": {
+  "Rank the platforms on order count within every country.": {
    "sql": "SELECT country, platform, COUNT(*) AS orders, RANK() OVER (PARTITION BY country ORDER BY COUNT(*) DESC) AS position FROM star_orders GROUP BY country, platform",
    "reading": "answer"
   },
