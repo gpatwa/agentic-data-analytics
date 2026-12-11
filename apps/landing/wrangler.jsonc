@@ -2,7 +2,7 @@
 // Deployed by .github/workflows/deploy-landing-cloudflare.yml after `npm run build`.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "compass-landing",
+  "name": "cairn-analytics",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",

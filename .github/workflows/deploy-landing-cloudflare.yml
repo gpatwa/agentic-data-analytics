@@ -4,7 +4,7 @@ name: Deploy Public Landing to Cloudflare
 # Needs, in the main-only `pilot-deploy` environment (set by the owner, never by an agent):
 #   secret   CLOUDFLARE_API_TOKEN   scope: Account > Workers Scripts: Edit
 #   variable CLOUDFLARE_ACCOUNT_ID
-#   variable CLOUDFLARE_SITE_URL    canonical origin, e.g. https://compass-landing.<subdomain>.workers.dev
+#   variable CLOUDFLARE_SITE_URL    canonical origin, e.g. https://cairn-analytics.<subdomain>.workers.dev (or analytics.<cairn domain>)
 #
 #   mode deploy  build the landing bundle and publish it
 #   mode verify  only check that the token can sign in to the account
