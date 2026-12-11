@@ -19,6 +19,9 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.compiler.restricted_keys import (
+    is_restricted_dimension,  # the compiler's own rule, so the check and the compiler never disagree
+)
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.semantic import SemanticContract
 
@@ -44,6 +47,11 @@ OPERATOR_CHECKS: dict[str, str] = {
     "consecutive_periods": "each run is at least the minimum length, its length is the number of periods from its first to its last, and two "
                            "runs of the same entity are separated by at least one missing period. Not checkable from the result alone: that "
                            "every period inside a run had a row.",
+    "consecutive_periods:people": "each count of people with a run is a whole number, not negative. Not checkable from the result alone: the "
+                                  "counts themselves, since the people are not in the result.",
+    "cohort_retention": "each offset is a whole number of periods, not negative; each share is above 0 and at most 1; every cohort has its "
+                        "own period (offset 0) at a share of exactly 1; and each (cohort, offset) appears once. Not checkable from the result "
+                        "alone: the shares of later periods, since the people are not in the result.",
     "state_transition": "each count is a positive whole number, each (from, to) pair appears once, and each new state is one the certified "
                         "mapping allows for its old state. Not checkable from the result alone: the counts themselves.",
 }
@@ -55,6 +63,22 @@ _REL_TOLERANCE = Decimal("1e-9")
 _SHARE_SUM_TOLERANCE = Decimal("1e-6")
 _STATUSES = {"added", "removed", "changed", "unchanged"}
 _NEEDS_EVERY_GROUP = ("rank", "top_n_within", "share_of_total", "running_total", "change_vs_previous")
+
+
+def check_name(intent: AnalyticalIntent, contract: SemanticContract) -> str:
+    """The key of the operator's check in `OPERATOR_CHECKS`: an operator over a hidden restricted entity has a check of its own."""
+    operator = intent.analysis.operator
+    return f"{operator}:people" if operator == "consecutive_periods" and _hidden_entity(intent, contract) else operator
+
+
+def _hidden_entity(intent: AnalyticalIntent, contract: SemanticContract) -> bool:
+    return is_restricted_dimension(contract, intent.analysis.entity_dimension_id)
+
+
+def _outer(intent: AnalyticalIntent) -> list[str]:
+    """The groupings apart from the operator's period and entity, as result columns."""
+    a = intent.analysis
+    return [f"dimension_{i}" for i, g in enumerate(intent.group_by) if g.dimension_id not in (a.order_dimension_id, a.entity_dimension_id)]
 
 
 def analysis_columns(intent: AnalyticalIntent, contract: SemanticContract) -> tuple[str, ...]:
@@ -76,15 +100,23 @@ def analysis_columns(intent: AnalyticalIntent, contract: SemanticContract) -> tu
     if operator == "compare_snapshots":
         return (*_others(intent, analysis.order_dimension_id), "analysis_0", "analysis_1", "analysis_2", "analysis_3")
     if operator == "consecutive_periods":
+        if _hidden_entity(intent, contract):
+            return (*_outer(intent), "analysis_0")
         return (*_others(intent, analysis.order_dimension_id), "analysis_0", "analysis_1", "analysis_2")
+    if operator == "cohort_retention":
+        return (*_outer(intent), "analysis_0", "analysis_1", "analysis_2")
     if operator == "state_transition":
         return ("analysis_0", "analysis_1", "analysis_2")
     raise ValueError(f"no result check for operator {operator}")
 
 
-def key_columns(intent: AnalyticalIntent) -> tuple[str, ...]:
+def key_columns(intent: AnalyticalIntent, contract: SemanticContract | None = None) -> tuple[str, ...]:
     """The columns that name one row of the operator's result: no two rows may share them."""
     analysis = intent.analysis
+    if analysis.operator == "cohort_retention":
+        return (*_outer(intent), "analysis_0", "analysis_1")
+    if analysis.operator == "consecutive_periods" and contract is not None and _hidden_entity(intent, contract):
+        return tuple(_outer(intent))
     if analysis.operator in ("compare_snapshots",):
         return tuple(_others(intent, analysis.order_dimension_id))
     if analysis.operator == "consecutive_periods":
@@ -107,8 +139,9 @@ def check_analysis(columns: Sequence[str], rows: Sequence[Sequence[Any]], intent
     table = [dict(zip(columns, row, strict=True)) for row in rows]
     if not complete and operator in _NEEDS_EVERY_GROUP:
         warn("analysis_check_partial", f"the result stops at the row limit, so only the {operator} checks that hold for part of a result ran")
-    _CHECKS[operator](table, intent, contract, complete, block)
-    return f"analysis:{operator}"
+    name = check_name(intent, contract)
+    _CHECKS[name](table, intent, contract, complete, block)
+    return f"analysis:{name}"
 
 
 # ---- operators --------------------------------------------------------------------------------------------------------------------------------
@@ -271,6 +304,33 @@ def _consecutive_periods(rows, intent, contract, complete, block) -> None:
                 return
 
 
+def _people_with_a_run(rows, intent, contract, complete, block) -> None:
+    for row in rows:
+        if not _whole(row["analysis_0"]) or int(row["analysis_0"]) < 0:
+            block("analysis_run_wrong", "a count of people with a run is not a whole number of at least 0")
+            return
+
+
+def _cohort_retention(rows, intent, contract, complete, block) -> None:
+    outer = _outer(intent)
+    for row in rows:
+        offset, share = row["analysis_1"], _num(row["analysis_2"])
+        if row["analysis_0"] is None or not _whole(offset) or int(offset) < 0:
+            block("analysis_retention_wrong", "a cohort has no period, or an offset that is not a whole number of periods of at least 0")
+            return
+        if share is None or not share.is_finite() or not Decimal(0) < share <= Decimal(1) + _ABS_TOLERANCE:
+            block("analysis_retention_wrong", "a retained share is not above 0 and at most 1")
+            return
+        if int(offset) == 0 and abs(share - 1) > _ABS_TOLERANCE:
+            block("analysis_retention_wrong", "a cohort's own period does not hold the whole cohort")
+            return
+    if complete:
+        cohorts = {tuple(row[c] for c in [*outer, "analysis_0"]) for row in rows}
+        starts = {tuple(row[c] for c in [*outer, "analysis_0"]) for row in rows if _whole(row["analysis_1"]) and int(row["analysis_1"]) == 0}
+        if cohorts != starts:
+            block("analysis_retention_wrong", "a cohort has later periods but not its own")
+
+
 def _state_transition(rows, intent, contract, complete, block) -> None:
     rule = next(t for t in contract.state_transitions if t.id == intent.analysis.transition_id)
     allowed: dict[Any, set[Any]] = defaultdict(set)
@@ -299,6 +359,8 @@ _CHECKS = {
     "change_vs_previous": _change_vs_previous,
     "compare_snapshots": _compare_snapshots,
     "consecutive_periods": _consecutive_periods,
+    "consecutive_periods:people": _people_with_a_run,
+    "cohort_retention": _cohort_retention,
     "state_transition": _state_transition,
 }
 

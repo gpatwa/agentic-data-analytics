@@ -58,6 +58,7 @@ class ExecutionResult:
     truncation_reason: TruncationReason | None = None
     estimated_cost_units: float = 0.0
     elapsed_ms: int = 0
+    suppressed_groups: int = 0  # groups left out for having fewer than the minimum number of people (app/compiler/restricted_keys.py)
 
     @property
     def row_count(self) -> int:

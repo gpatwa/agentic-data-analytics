@@ -14,6 +14,11 @@ every group. Columns an operator adds are named `analysis_i`.
 `state_transition` is the exception: it reads two tables entity by entity, so it has its own blocks (`_state_transition`) built from the same
 certified filters.
 
+Restricted ids (policy P1, `app/compiler/restricted_keys.py`): the entity of `consecutive_periods` or `cohort_retention` may be a restricted id. It is
+grouped by inside `ada_base` and never returned: `consecutive_periods` then gives how many people had a run, not who, and every output group carries
+the hidden count of its people, so the executor can leave out a group of fewer than ten. An operator over a per-person metric whose entity is
+restricted is refused, since the count could not follow the value through the operator.
+
 A deployment's minimum group size is applied inside `ada_base`. Operators whose number depends on every group being there (a share, a running
 total, a change, a run of periods) are refused with one, because a suppressed group would silently change it.
 """
@@ -31,6 +36,12 @@ from app.compiler.postgres import (
     _column,
     _required_filters,
     _where_clause,
+)
+from app.compiler.restricted_keys import (
+    PARTITION_KEY_OPERATORS,
+    is_restricted_dimension,
+    people_count,
+    restricted_field_ids,
 )
 from packages.platform_contracts.analytics_intent import AnalyticalIntent, IntentAnalysis
 from packages.platform_contracts.semantic import SemanticContract
@@ -62,6 +73,11 @@ class _Query:
     @property
     def base_columns(self) -> list[str]:
         return [*self.dimensions, *(f"metric_{i}" for i in range(len(self.intent.metrics)))]
+
+    @property
+    def hidden_entity(self) -> bool:
+        """Whether the operator's entity is a restricted id, which it may group by but never return."""
+        return is_restricted_dimension(self.contract, self.analysis.entity_dimension_id)
 
     @property
     def metric(self) -> str:
@@ -97,7 +113,13 @@ def compile_analysis(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, con
         raise CompilationError(f"{operator} is not supported with a minimum group size", code="analysis_unsupported")
     if operator == "state_transition":
         return _state_transition(compiler, intent, contract, policy_values or {})
-    base = compiler._compile(intent.model_copy(update={"analysis": None, "sort": [], "limit": 1}), contract, policy_values)
+    restricted = restricted_field_ids(contract)
+    metrics = {m.id: m for m in contract.metrics}
+    if any(metrics[m.metric_id].per_entity and metrics[m.metric_id].per_entity.entity_field_id in restricted for m in intent.metrics):
+        raise CompilationError("an analysis over a per-person metric whose person is a restricted id is not supported", code="restricted_field")
+    hidden = operator in PARTITION_KEY_OPERATORS and is_restricted_dimension(contract, intent.analysis.entity_dimension_id)
+    partition_keys = frozenset({intent.analysis.entity_dimension_id}) if hidden else frozenset()
+    base = compiler._compile(intent.model_copy(update={"analysis": None, "sort": [], "limit": 1}), contract, policy_values, partition_keys=partition_keys)
     query = _Query(intent, contract, dict(base.parameters), compiler)
     query.columns = {("dimension", g.dimension_id): f"dimension_{i}" for i, g in enumerate(intent.group_by)}
     query.columns.update({("metric", m.metric_id): f"metric_{i}" for i, m in enumerate(intent.metrics)})
@@ -244,6 +266,8 @@ def _consecutive_periods(q: _Query) -> _Shape:
         f"WHERE {period} IS NOT NULL AND {entity} IS NOT NULL",
     ]
     numbered = [f"SELECT {', '.join([*keys, period])}, SUM(ada_starts) OVER ({partition} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ada_run", "FROM ada_flagged"]
+    if q.hidden_entity:
+        return _people_with_a_run(q, period, entity, [("ada_flagged", flagged), ("ada_numbered", numbered)])
     select = [
         f"SELECT {', '.join(keys)}, MIN({period}) AS analysis_0, MAX({period}) AS analysis_1, COUNT(*) AS analysis_2",
         "FROM ada_numbered",
@@ -252,6 +276,60 @@ def _consecutive_periods(q: _Query) -> _Shape:
     ]
     q.columns = {key: column for key, column in q.columns.items() if key[0] == "dimension" and column != period}
     return _Shape(select, [*keys, "analysis_0"], [("ada_flagged", flagged), ("ada_numbered", numbered)])
+
+
+def _people_with_a_run(q: _Query, period: str, entity: str, blocks: list[tuple[str, list[str]]]) -> _Shape:
+    """`consecutive_periods` over a restricted entity: for each group of the other groupings, how many people had at least one run of `min_run`
+    periods, never who. The hidden count is everyone in the group with a row in a period, so the minimum applies to the group the number describes."""
+    outer = [c for c in q.others(period) if c != entity]
+    by = f"GROUP BY {', '.join(outer)}" if outer else ""
+    blocks = [
+        *blocks,
+        ("ada_runs", [f"SELECT {', '.join([*outer, entity])}", "FROM ada_numbered", f"GROUP BY {', '.join([*outer, entity, 'ada_run'])}",
+                      f"HAVING COUNT(*) >= {int(q.analysis.min_run)}"]),
+        ("ada_group", [f"SELECT {', '.join([*outer, people_count(entity)])}", "FROM ada_base", f"WHERE {period} IS NOT NULL AND {entity} IS NOT NULL", by]),
+        ("ada_counted", [f"SELECT {', '.join([*outer, f'COUNT(DISTINCT {entity}) AS ada_count'])}", "FROM ada_runs", by]),
+    ]
+    match = " AND ".join(f"c.{c} IS NOT DISTINCT FROM g.{c}" for c in outer) or "1 = 1"
+    select = [f"SELECT {', '.join([*(f'g.{c} AS {c}' for c in outer), 'COALESCE(c.ada_count, 0) AS analysis_0', 'g.ada_people AS ada_people'])}",
+              "FROM ada_group AS g", f"LEFT JOIN ada_counted AS c ON {match}"]
+    q.columns = {key: column for key, column in q.columns.items() if key[0] == "dimension" and column in outer}
+    return _Shape(select, outer, [(name, [line for line in lines if line]) for name, lines in blocks])
+
+
+_PERIOD_PARTS = {"year": (("YEAR", 1),), "quarter": (("YEAR", 4), ("QUARTER", 1)), "month": (("YEAR", 12), ("MONTH", 1))}
+
+
+def _cohort_retention(q: _Query) -> _Shape:
+    """Each entity's cohort is its first period with a row, within each group of the other groupings; for every cohort and offset (whole periods
+    after the cohort, 0 being the cohort itself) the share of the cohort with a row in that period. An offset in which nobody was active has no row."""
+    period = q.dimension(q.analysis.order_dimension_id)
+    entity = q.dimension(q.analysis.entity_dimension_id)
+    outer = [c for c in q.others(period) if c != entity]
+    grain = next(g.time_granularity for g in q.intent.group_by if g.dimension_id == q.analysis.order_dimension_id)
+    if grain not in _PERIOD_PARTS:
+        raise CompilationError("cohort retention counts whole months, quarters or years", code="analysis_unsupported")
+    offset = " + ".join(f"(EXTRACT({part} FROM a.{period}) - EXTRACT({part} FROM c.ada_cohort)) * {scale}" for part, scale in _PERIOD_PARTS[grain])
+    same = " AND ".join([f"a.{entity} = c.{entity}", *(f"a.{c} IS NOT DISTINCT FROM c.{c}" for c in outer)])
+    sized = " AND ".join(["s.ada_cohort = r.ada_cohort", *(f"s.{c} IS NOT DISTINCT FROM r.{c}" for c in outer)])
+    outer_c = [f"c.{c}" for c in outer]
+    blocks = [
+        ("ada_active", [f"SELECT DISTINCT {', '.join([*outer, entity, period])}", "FROM ada_base", f"WHERE {period} IS NOT NULL AND {entity} IS NOT NULL"]),
+        ("ada_cohorts", [f"SELECT {', '.join([*outer, entity])}, MIN({period}) AS ada_cohort", "FROM ada_active", f"GROUP BY {', '.join([*outer, entity])}"]),
+        ("ada_sizes", [f"SELECT {', '.join([*outer, 'ada_cohort', f'COUNT(DISTINCT {entity}) AS ada_size'])}", "FROM ada_cohorts",
+                       f"GROUP BY {', '.join([*outer, 'ada_cohort'])}"]),
+        ("ada_retained", [
+            f"SELECT {', '.join([*outer_c, 'c.ada_cohort AS ada_cohort', f'CAST({offset} AS INTEGER) AS ada_offset', f'COUNT(DISTINCT a.{entity}) AS ada_count'])}",
+            "FROM ada_active AS a", f"JOIN ada_cohorts AS c ON {same}",
+            f"GROUP BY {', '.join([*outer_c, 'c.ada_cohort', f'CAST({offset} AS INTEGER)'])}",
+        ]),
+    ]
+    columns = [*(f"r.{c} AS {c}" for c in outer), "r.ada_cohort AS analysis_0", "r.ada_offset AS analysis_1", "r.ada_count * 1.0 / s.ada_size AS analysis_2"]
+    if q.hidden_entity:
+        columns.append("s.ada_size AS ada_people")  # the cohort's people: hidden, and the cohort's rows are left out under the minimum
+    select = [f"SELECT {', '.join(columns)}", "FROM ada_retained AS r", f"JOIN ada_sizes AS s ON {sized}"]
+    q.columns = {key: column for key, column in q.columns.items() if key[0] == "dimension" and column in outer}
+    return _Shape(select, [*outer, "analysis_0", "analysis_1"], blocks)
 
 
 def _state_transition(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contract: SemanticContract, policy_values: dict[str, Any]) -> CompiledQuery:
@@ -334,4 +412,5 @@ _OPERATORS = {
     "change_vs_previous": _change_vs_previous,
     "compare_snapshots": _compare_snapshots,
     "consecutive_periods": _consecutive_periods,
+    "cohort_retention": _cohort_retention,
 }

@@ -86,8 +86,9 @@ ANALYSIS_PARAMETERS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "compare_snapshots": (frozenset({"metric_id", "order_dimension_id", "first_period", "second_period"}), frozenset()),
     "consecutive_periods": (frozenset({"entity_dimension_id", "order_dimension_id", "min_run"}), frozenset()),
     "state_transition": (frozenset({"transition_id"}), frozenset()),
+    "cohort_retention": (frozenset({"entity_dimension_id", "order_dimension_id"}), frozenset()),
 }
-_PERIODIC = ("change_vs_previous", "compare_snapshots", "consecutive_periods")  # the order dimension is a time grouping with a grain
+_PERIODIC = ("change_vs_previous", "compare_snapshots", "consecutive_periods", "cohort_retention")  # the order dimension is a time grouping with a grain
 
 
 class IntentAnalysis(IntentModel):
@@ -103,12 +104,15 @@ class IntentAnalysis(IntentModel):
     - `compare_snapshots`: the metric in the period holding `first_period` against the one holding `second_period`, for each combination of the other
       groupings, with the groups only one of them has.
     - `consecutive_periods`: the runs of at least `min_run` periods in a row in which an entity has any row. Several rows in one period count once.
+    - `cohort_retention`: each entity's cohort is the first period in which it has any row; for each cohort and each later period (as an offset of
+      whole periods from the cohort, 0 being the cohort's own), the share of the cohort with any row in that period. Months, quarters or years.
     - `state_transition`: how many entities moved from each state to each state under the contract's certified mapping `transition_id`. The intent's one
       metric is the distinct count of the entities with events; its filters and time range say which events count.
     """
 
     operator: Literal[
-        "having", "top_n_within", "share_of_total", "running_total", "rank", "change_vs_previous", "compare_snapshots", "consecutive_periods", "state_transition"
+        "having", "top_n_within", "share_of_total", "running_total", "rank", "change_vs_previous", "compare_snapshots", "consecutive_periods", "state_transition",
+        "cohort_retention",
     ]
     metric_id: str | None = Field(default=None, min_length=1, max_length=255)
     comparison: Literal["equals", "not_equals", "greater_than", "greater_than_or_equal", "less_than", "less_than_or_equal"] | None = None
@@ -238,8 +242,12 @@ def _check_analysis(analysis: IntentAnalysis, metric_ids: list[str], group_by: l
             raise ValueError("compare_snapshots compares one metric")
         if analysis.first_period == analysis.second_period:
             raise ValueError("compare_snapshots needs two different periods")
-    if analysis.operator == "consecutive_periods" and analysis.entity_dimension_id == analysis.order_dimension_id:
-        raise ValueError("consecutive_periods needs an entity apart from the time it is followed over")
+    if analysis.operator in ("consecutive_periods", "cohort_retention") and analysis.entity_dimension_id == analysis.order_dimension_id:
+        raise ValueError(f"{analysis.operator} needs an entity apart from the time it is followed over")
+    if analysis.operator == "cohort_retention":
+        grain = next(g for g in group_by if g.dimension_id == analysis.order_dimension_id).time_granularity
+        if grain not in ("month", "quarter", "year"):
+            raise ValueError("cohort_retention counts whole months, quarters or years")
 
 
 def _require_selected_ids(kind: str, selected_ids: list[str], available: list[BaseModel]) -> None:

@@ -56,7 +56,9 @@ def certified_vocabulary(document: SemanticRegistryDocument) -> str:
                 if m.certification == "certified"
             ],
             "dimensions": [
-                {"dimension_id": d.id, "dataset_id": d.dataset_id, "type": d.dimension_type, **_words(d)}
+                {"dimension_id": d.id, "dataset_id": d.dataset_id, "type": d.dimension_type, **_words(d),
+                 # Policy P1 (WP-G2): a restricted id only as an operator's hidden entity. Only when the contract has one, so others are unchanged.
+                 **({"entity_only": True} if fields.get(d.field_id) is not None and fields[d.field_id].classification == "restricted" else {})}
                 for d in contract.dimensions
             ],
             "filterable_fields": [
@@ -295,7 +297,8 @@ class SnapshotSearch:
             if certified_only and not asset.certified:
                 continue
             text = " ".join(
-                [asset.display_name, asset.physical_name, asset.description or "", *(c.name for c in asset.columns)]
+                # A restricted column's physical name is never put in a prompt (WP-G2); it is no word a person would search for either.
+                [asset.display_name, asset.physical_name, asset.description or "", *(c.name for c in asset.columns if c.classification != "restricted")]
             )
             score = len(terms & set(re.findall(r"[a-z0-9]+", text.lower())))
             scored.append((score, asset, text))

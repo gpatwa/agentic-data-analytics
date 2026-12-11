@@ -31,6 +31,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
+from app.compiler.restricted_keys import suppress_small_groups
 from app.execution.gateway import ExecutionError, ExecutionLimits
 from app.security import caller_kind
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
@@ -519,7 +520,8 @@ class CertifyService:
         gateway = self.certified_gateway(tenant)
         try:
             compiled = self.adapter.compile(draft.intent, SemanticRegistryDocument.model_validate(draft.document).contract)
-            rows = gateway.execute(_Plan(gateway.dialect, compiled.sql, compiled.parameters), limits=limits).rows
+            # Shown to the certifier in the check's detail, so small groups and the hidden count are dropped as for any answer (WP-G2).
+            rows = suppress_small_groups(gateway.execute(_Plan(gateway.dialect, compiled.sql, compiled.parameters), limits=limits)).rows
             dims = len(t.groups)
             reordered = tuple(tuple(row[i] if kind == "dimension" else row[dims] for kind, i in t.select) for row in rows)
             same = same_rows(reordered, verified, ordered=ordered) and len(verified) < MAX_ROWS

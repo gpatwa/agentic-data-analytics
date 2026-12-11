@@ -299,7 +299,8 @@ WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent
 
 ## Lane G: policy features (approved 2026-12-09) and later work
 
-### WP-G2: restricted ids as grouping keys (P1) · Sonnet · policy approved (`restricted_ids_as_partition_keys`)
+### WP-G2: restricted ids as grouping keys (P1) · Sonnet · policy approved (`restricted_ids_as_partition_keys`) · BUILT, in review (2026-12-10)
+**Status (2026-12-10):** built and in review, not merged. `app/compiler/restricted_keys.py` holds the policy entry, the minimum of 10 and the executor's suppression step. Allowed: a restricted id as the entity of a `per_entity` metric asked on its own, of `consecutive_periods` (which then returns how many people had a run, never who), and of the new `cohort_retention` operator (months, quarters or years). Each output group carries a hidden `COUNT(DISTINCT key)`; the executor drops groups under 10 and the column, and the answer says how many groups were left out ("fewer than 10 people"). Still refused: grouping by, filtering on, sorting by or selecting a restricted field; any other operator over it; an operator over a per-person metric; a per-person metric beside another metric. Not built: funnels (no funnel operator exists yet). Tests: `tests/test_restricted_partition_keys.py`.
 **Starts after:** WP-E3 and WP-E4, since it applies inside certified operators. **Do:**
 1. **Allow a restricted field as a partition key only:**
    - as a `per_entity` entity (WP-E1/E2), for example orders per customer, averaged;
