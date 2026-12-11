@@ -51,6 +51,11 @@ jobs:
           test -f dist/sitemap.xml && test -f dist/robots.txt
           grep -q 'id="hero-heading"' dist/welcome/index.html
           grep -q 'application/ld+json' dist/welcome/index.html
+          # The prerender runs on a local preview server; its address must never reach the canonical or preview tags.
+          if grep -q -E '127\.0\.0\.1|localhost' dist/welcome/index.html; then echo "local address baked into the built page"; exit 1; fi
+          grep -q 'rel="canonical" href="https://compass.example.com/welcome"' dist/welcome/index.html
+          grep -q 'property="og:image" content="https://compass.example.com/' dist/welcome/index.html
+          test -f dist/llms.txt
           if grep -q 'SOC 2 Type II\|GDPR-ready\|aggregateRating' dist/welcome/index.html; then echo "unsubstantiated claim in landing"; exit 1; fi
           if grep -q -i 'automatically builds your ontology\|self-learning\|autonomous' dist/welcome/index.html; then echo "auto-ontology claim not yet unlocked (docs/AUTO_ONTOLOGY_NARRATIVE.md)"; exit 1; fi
           if grep -q -i 'resolution intelligence\|search discovery' dist/welcome/index.html; then echo "sibling products belong on their own sites, not this product's landing (CLAUDE.md)"; exit 1; fi
