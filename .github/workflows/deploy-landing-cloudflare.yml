@@ -2,9 +2,9 @@ name: Deploy Public Landing to Cloudflare
 
 # Manual only. Publishes apps/landing/dist as a Cloudflare Worker with static assets (apps/landing/wrangler.jsonc).
 # Needs, in the main-only `pilot-deploy` environment (set by the owner, never by an agent):
-#   secret   CLOUDFLARE_API_TOKEN   scope: Account > Workers Scripts: Edit
+#   secret   CLOUDFLARE_API_TOKEN   the "Edit Cloudflare Workers" token template, limited to this account and the koraiq.dev zone
 #   variable CLOUDFLARE_ACCOUNT_ID
-#   variable CLOUDFLARE_SITE_URL    canonical origin, e.g. https://cairn-analytics.<subdomain>.workers.dev (or analytics.<cairn domain>)
+#   variable CLOUDFLARE_SITE_URL    canonical origin: https://analytics.koraiq.dev
 #
 #   mode deploy  build the landing bundle and publish it
 #   mode verify  only check that the token can sign in to the account
@@ -30,7 +30,7 @@ jobs:
     environment: pilot-deploy
     env:
       MODE: ${{ inputs.mode }}
-      SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL }}
+      SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL || 'https://analytics.koraiq.dev' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check configuration
@@ -41,9 +41,6 @@ jobs:
           set -euo pipefail
           test "$HAS_TOKEN" = "true" || { echo "CLOUDFLARE_API_TOKEN secret is not set in pilot-deploy"; exit 1; }
           test -n "$ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID variable is not set"; exit 1; }
-          if [ "$MODE" = "deploy" ]; then
-            test -n "$SITE_URL" || { echo "CLOUDFLARE_SITE_URL variable is not set"; exit 1; }
-          fi
       - name: Verify the token
         if: env.MODE == 'verify'
         uses: cloudflare/wrangler-action@v3
