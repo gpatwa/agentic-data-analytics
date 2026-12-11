@@ -448,6 +448,15 @@ class GovernedAnalyzeService:
                 explanation="This ratio needs a calculation the analytics cannot do yet (its two sides need different conditions).",
                 remediation="Ask for the two numbers separately, or ask the data owner to add a ratio over the same conditions.",
             )
+        if any(e.code == "compile_failed" and e.message_reference.endswith(":unsafe_join") for e in state.errors):
+            # WP-E7: the compiler refused a join (no approved path, or a history join with no profiled evidence). A refusal, never "the run failed".
+            return AnalyticsRefuseOutcome(
+                **base,
+                reason_code="unsupported_request",
+                explanation="This question needs tables joined in a way the certified definitions do not support yet (no approved join, or a "
+                "history join whose versions have not been checked against the data), so nothing was answered.",
+                remediation="Ask the data owner to approve and profile the join, or ask without the field that needs it.",
+            )
         if kind == "refused":
             return _refusal(base, [error.message_reference for error in state.errors if error.code == "policy_denied"])
         if kind == "review_required":

@@ -233,7 +233,8 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
             echo = echo_problems(node_input.request_text, resolved, ontology) if echo_check else []
             coverage: list[int] = []
             if not echo and coverage_tenants and ("*" in coverage_tenants or node_input.tenant_id in coverage_tenants):
-                coverage = unaccounted_positions(node_input.request_text, resolved, ontology, operator_terms=operator_terms(resolved, contract))
+                coverage = unaccounted_positions(node_input.request_text, resolved, ontology, operator_terms=operator_terms(resolved, contract),
+                                                 field_dimensions=field_dimensions(contract))
         except IntentResolutionError as exc:
             if exc.candidates and exc.code == "ambiguous_semantic_alias":
                 previous = node_input.payload.get("clarification_state") or {}
@@ -370,6 +371,14 @@ def ontology_resolution_node(contracts, ontologies, *, echo_check: bool = True, 
         )
 
     return handle
+
+
+def field_dimensions(contract: SemanticContract) -> dict[str, tuple[str, ...]]:
+    """field id -> the contract's dimensions that read it, so the coverage check accounts a filter by its dimension's certified names (WP-E7)."""
+    out: dict[str, list[str]] = {}
+    for dimension in contract.dimensions:
+        out.setdefault(dimension.field_id, []).append(dimension.id)
+    return {field: tuple(ids) for field, ids in out.items()}
 
 
 def operator_terms(intent: AnalyticalIntent, contract: SemanticContract) -> tuple[str, ...]:

@@ -82,10 +82,13 @@ def test_every_planted_wrong_answer_is_flagged(result):
     assert sum(m["flagged_by"].startswith("the scoring") for m in mutants) >= 10  # most are caught by the number, not only by a guard
 
 
-def test_the_coverage_probe_is_reported_and_its_controls_are_caught(result):
+def test_every_coverage_probe_is_caught(result):
+    """WP-E7: every probe is refused on the certified path (WP-F1 caught 3 of 6: W2-W4 were answered with a constraint dropped)."""
     probes = {p["id"]: p for p in result["probes"]}
     assert set(probes) == {p.id for p in pe.PROBES}
-    assert probes["W5"]["caught"] and probes["W6"]["caught"]  # controls: the constraint is in words no operator accounts for
+    assert all(p["caught"] for p in probes.values()), [p for p in probes.values() if not p["caught"]]
+    assert result["summary"]["probes_caught"] == len(pe.PROBES) == 6
+    assert result["summary"]["certified"]["correct"] >= 33  # WP-F1: 31; WP-E7's echo fixes add P05 and P13 second phrasings, and lose none
     for p in probes.values():
         assert f"| {p['id']} | {p['word']} |" in result["report"]
 
