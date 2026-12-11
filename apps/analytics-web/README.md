@@ -1,4 +1,4 @@
-# Compass Analytics Web
+# KoraIQ Analytics Web
 
 Independent React product for the commerce analytics workflow.
 

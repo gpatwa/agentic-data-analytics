@@ -4,7 +4,7 @@ import type { ConnectConfig, ProductSetupView, RegisterInput, RegistrationView, 
 const BASE = '/product-run';
 
 export const draftRegistrationScript = (cfg: ConnectConfig, input: ScriptInput) => call<ScriptView>(cfg, 'POST', `${BASE}/registration-script`, input);
-export const registerCompass = (cfg: ConnectConfig, input: RegisterInput) => call<RegistrationView>(cfg, 'POST', `${BASE}/registrations`, input);
+export const registerKoraIQ = (cfg: ConnectConfig, input: RegisterInput) => call<RegistrationView>(cfg, 'POST', `${BASE}/registrations`, input);
 export const listRegistrations = (cfg: ConnectConfig) => call<RegistrationView[]>(cfg, 'GET', `${BASE}/registrations`);
 export const planSetup = (cfg: ConnectConfig, registrationId: string, tables: TableRef[]) =>
   call<ProductSetupView>(cfg, 'POST', `${BASE}/setups`, { registration_id: registrationId, tables });

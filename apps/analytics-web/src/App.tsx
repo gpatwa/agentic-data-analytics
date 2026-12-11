@@ -86,7 +86,7 @@ export function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark"><BarChart3 size={18} /></div>
-          <div><strong>Compass</strong><span>Analytics</span></div>
+          <div><strong>KoraIQ</strong><span>Analytics</span></div>
         </div>
         <nav aria-label="Analytics navigation">
           <button className={view === 'workspace' ? 'nav-item active' : 'nav-item'} title="Workspace" onClick={() => setView('workspace')}><LayoutDashboard size={17} />Workspace</button>

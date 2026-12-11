@@ -76,9 +76,9 @@ export function tablesFromKeys(all: TableRef[], keys: string[]): TableRef[] {
 /** The text the admin runs once. The header carries the digest and says plainly what the setup role can read. */
 export function registrationScriptText(script: ScriptView): string {
   return [
-    '-- Compass registration (run once, as ACCOUNTADMIN)',
+    '-- KoraIQ registration (run once, as ACCOUNTADMIN)',
     `-- Digest ${script.digest}`,
-    '-- This lets Compass set up read-only access later, only when one of your named users signs in and approves.',
+    '-- This lets KoraIQ set up read-only access later, only when one of your named users signs in and approves.',
     '-- The setup role can read the tables you named while signed in as it. Run the removal script to undo all of this.',
     '',
     ...script.statements.map((statement) => `${statement};`),
@@ -112,6 +112,6 @@ export function describeRun(run: RunView): RunOutcome {
     return { tone: 'warn', title: 'Set up, but the connection test did not pass', detail: `Not passed: ${failed || 'a check'}. The connection is switched off until it passes.` };
   }
   const copy = describeError(run.code ?? 'unknown');
-  const left = run.leftovers.length ? ` Compass could not remove: ${run.leftovers.join(', ')}. Your admin should drop these.` : '';
+  const left = run.leftovers.length ? ` KoraIQ could not remove: ${run.leftovers.join(', ')}. Your admin should drop these.` : '';
   return { tone: 'bad', title: copy.title, detail: `${copy.action}${left}` };
 }

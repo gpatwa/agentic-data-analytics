@@ -68,7 +68,7 @@ export function DatabricksWorkspace({ cfg, ready, canManage, token, busy: openin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  // While the admin runs the file, ask Compass every few seconds what happened. It stops when the file is spent, expired or the screen is closed.
+  // While the admin runs the file, ask KoraIQ every few seconds what happened. It stops when the file is spent, expired or the screen is closed.
   useEffect(() => {
     if (!view || !file || (status && status.state !== 'waiting')) return undefined;
     const timer = setInterval(() => {
