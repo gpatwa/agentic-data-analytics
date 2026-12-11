@@ -173,7 +173,7 @@ class ProductRunService:
         summary = (
             f"Create one read-only role ({names.role}) and one service user with a key you can revoke, for {len(scope.tables)} table(s) "
             f"inside the ceiling you allowed at registration.",
-            "Compass runs this as your setup role, once, after you sign in on Snowflake's own page. It cannot grant anything outside the ceiling.",
+            "KoraIQ runs this as your setup role, once, after you sign in on Snowflake's own page. It cannot grant anything outside the ceiling.",
             "The new role cannot write, change or delete anything and cannot read any other table.",
         )
         script = SetupScript(statements, teardown, summary, digest_statements(statements))

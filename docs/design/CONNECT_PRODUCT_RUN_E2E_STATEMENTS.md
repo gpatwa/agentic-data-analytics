@@ -52,13 +52,13 @@ DESCRIBE SECURITY INTEGRATION COMPASS_REG_OAUTH_A1B2C3D4;
 
 ### What the admin is told for that script
 
-- Register Compass once, so it can set up read-only access for you later without you running a script each time.
-- Creates a sign-in for Compass (OAuth) that works only when one of your named users signs in and approves. It issues no long-lived tokens: each sign-in lasts 10 minutes and cannot be refreshed. Admin roles (ACCOUNTADMIN, SECURITYADMIN, ORGADMIN) cannot use it.
+- Register KoraIQ once, so it can set up read-only access for you later without you running a script each time.
+- Creates a sign-in for KoraIQ (OAuth) that works only when one of your named users signs in and approves. It issues no long-lived tokens: each sign-in lasts 10 minutes and cannot be refreshed. Admin roles (ACCOUNTADMIN, SECURITYADMIN, ORGADMIN) cannot use it.
 - Creates a setup role that can only create read-only roles and users and pass on read access to the 2 table(s) in 1 schema(s) of COMPASS_E2E_DB_A1B2C3D4 that you name here. That is the ceiling: it can never grant more.
-- While signed in as the setup role, Compass can read those tables as well. Compass uses it only during a setup you approve.
-- Allows the setup role to be used by 1 user(s) you name, and the sign-in only from 1 Compass network address(es).
-- Adds a small warehouse capped at 1 credit(s) that suspends after 60 seconds; every connection Compass sets up uses it.
-- To remove all of this later, run the removal script. After the last statement runs, give Compass the client id it shows (not a secret).
+- While signed in as the setup role, KoraIQ can read those tables as well. KoraIQ uses it only during a setup you approve.
+- Allows the setup role to be used by 1 user(s) you name, and the sign-in only from 1 KoraIQ network address(es).
+- Adds a small warehouse capped at 1 credit(s) that suspends after 60 seconds; every connection KoraIQ sets up uses it.
+- To remove all of this later, run the removal script. After the last statement runs, give KoraIQ the client id it shows (not a secret).
 - Sandbox only: the sign-in comes back to an address on the developer's own machine over plain http. A real deployment never does this.
 
 ### Read-backs for the verifier (G1, read only)
