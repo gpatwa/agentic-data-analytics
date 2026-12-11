@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 
+import { SITE_URL } from '../config';
+
 /**
  * Set page-level SEO meta tags client-side.
  *
@@ -16,7 +18,7 @@ import { useEffect } from 'react';
 export interface SEOMeta {
   title: string;
   description: string;
-  /** Path-only canonical (e.g. "/welcome"). Origin is inferred at runtime. */
+  /** Path-only canonical (e.g. "/welcome"). The origin is the site's public address (VITE_SITE_URL), never the address the page was rendered at. */
   canonicalPath?: string;
   /** Absolute URL or path to OG image. Defaults to /compass-og.svg. */
   ogImage?: string;
@@ -55,10 +57,10 @@ export function useSEO(meta: SEOMeta) {
   const jsonLdKey = JSON.stringify(meta.jsonLd ?? null);
 
   useEffect(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const canonical = meta.canonicalPath
-      ? origin + meta.canonicalPath
-      : (typeof window !== 'undefined' ? window.location.href : '');
+    // The prerender runs on a local preview server, so window.location would bake 127.0.0.1 into the canonical and preview tags.
+    const origin = SITE_URL.replace(/\/$/, '');
+    const path = meta.canonicalPath ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
+    const canonical = origin + path;
     const ogImage = meta.ogImage ?? DEFAULT_OG_IMAGE;
     const ogImageAbs = ogImage.startsWith('http') ? ogImage : origin + ogImage;
     const ogType = meta.ogType ?? 'website';
