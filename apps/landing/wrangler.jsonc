@@ -1,0 +1,14 @@
+// Cloudflare Workers static assets for the public landing page (no Worker code: assets only).
+// Deployed by .github/workflows/deploy-landing-cloudflare.yml after `npm run build`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "compass-landing",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get index.html, so the app routes them (Azure's navigationFallback).
+    "not_found_handling": "single-page-application",
+    // Serve the prerendered dist/welcome/index.html at /welcome, not /welcome/.
+    "html_handling": "drop-trailing-slash"
+  }
+}
