@@ -109,6 +109,7 @@ class FetchRequest(_Msg):
 class FetchResponse(_Msg):
     columns: tuple[str, ...]
     rows: tuple[tuple[Scalar, ...], ...]
+    suppressed_groups: int = Field(default=0, ge=0)  # groups left out for having fewer than 10 people (WP-G2): the stated reason's number
 
 
 class Envelope(_Msg):

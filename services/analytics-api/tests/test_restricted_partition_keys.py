@@ -313,3 +313,50 @@ def test_cohort_retention_over_an_entity_that_is_not_restricted_carries_no_peopl
     with pytest.raises(ValueError, match="whole months, quarters or years"):
         _intent(reply(["order_count"], ["region", {"dimension_id": "order_date", "time_granularity": "week"}],
                       {"operator": "cohort_retention", "entity_dimension_id": "region", "order_dimension_id": "order_date"}))
+
+
+# ---- the customer-data-plane agent applies the same suppression -------------------------------------------------------------------------------
+
+
+def test_the_data_plane_agent_stores_and_serves_no_small_group_and_no_hidden_count(shop, tmp_path):
+    """The agent runs a plan inside the customer's network and releases rows only to the requester. A per-person metric by region (20, 10 and 9
+    customers): the stored and fetched result has no 9-person group and no `ada_people` column, and says one group was left out."""
+    from reference_stack.fakes import ContractsProvider
+    from test_ads064_data_plane import CREDENTIAL, DP_SECRET, KEY, LIMITS, Clock, _issuer_token
+
+    from app.data_plane import ConnectionSpec, ControlPlaneClient, DataPlaneAgent, Scanner, VpcBoundary
+    from app.data_plane.boundary import CONTROL_IN
+    from app.execution import DuckDBGateway
+    from app.security import IdentityResolver, InMemoryGroupDirectory, OIDCVerifier
+    from app.security.secrets import InMemorySecretProvider
+
+    _, dataset, draft = shop
+    document = draft.model_copy(update={"lifecycle": "certified"})  # a test-only copy; nothing is certified
+    directory = InMemoryGroupDirectory()
+    directory.set_user("tenant-a", "requester", ("analyst",))
+    clock = Clock()
+    agent = DataPlaneAgent(
+        connections={"warehouse-a": ConnectionSpec("tenant-a", "duckdb", "warehouse", lambda _: DuckDBGateway(dataset.sources, allowed_root=dataset.sources["orders"].parent))},
+        secrets_provider=InMemorySecretProvider({("tenant-a", "warehouse"): (CREDENTIAL, "v1")}),
+        contracts=ContractsProvider(document),
+        compilers={"duckdb": DuckDBCompilerAdapter()},
+        client_resolver=IdentityResolver(OIDCVerifier("https://dp.example", "data-plane", {"dp-key": DP_SECRET}, algorithms=("HS256",)), directory=directory),
+        channel_key=KEY,
+        clock=clock,
+    )
+    boundary = VpcBoundary(agent, channel_key=KEY, scanner=Scanner(), clock=clock)
+    client = ControlPlaneClient(boundary, tenant_id="tenant-a", connection_alias="warehouse-a")
+    intent = _intent(CASES["per_customer"][1])
+    plan = DuckDBCompilerAdapter().compile(intent, document.contract)
+    assert "ada_people" in plan.sql  # the hidden count is in the query, so the agent is what must drop it
+    response = client.execute(run_id="run-g2", purpose="analytics", user_id="requester", plan=plan, intent=intent.model_dump(mode="json"),
+                              contract_ref="shop@draft-1", limits=LIMITS)
+    assert response.status == "ok", response.error_code
+    assert response.columns == ("dimension_0", "metric_0") and response.row_count == 2
+    assert response.validation.status in ("valid", "valid_with_warnings") and "shape_mismatch" not in response.validation.issue_codes
+    fetched = boundary.fetch(response.delivery.handle_id, _issuer_token())
+    assert fetched.columns == ("dimension_0", "metric_0")
+    assert {row[0] for row in fetched.rows} == {"North", "East"}  # 20 and exactly 10 shown; South, with 9, is not
+    assert fetched.suppressed_groups == 1
+    # The compiled SQL sent to the data plane names physical columns by design; what comes back to the control plane never does.
+    assert PHYSICAL not in boundary.log.text(CONTROL_IN) and "ada_people" not in boundary.log.text(CONTROL_IN)
