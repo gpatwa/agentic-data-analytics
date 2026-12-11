@@ -286,7 +286,8 @@ WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent
 
 ## Lane F: question sets
 
-### WP-F1: multi-table and pattern question sets (J4) · Sonnet · not gated offline; a live run needs the owner's go-ahead
+### WP-F1: multi-table and pattern question sets (J4) · Sonnet · not gated offline; a live run needs the owner's go-ahead · BUILT OFFLINE, in review
+**Status (2026-12-10):** built offline, not merged, no live run. `reference_stack/e2e_patterns_eval.py`, `e2e_recorded/patterns_*.json`, `tests/test_patterns_eval.py`, report `docs/evaluation/pattern-question-sets-f1-report.md`. 39 questions in 14 families, 12 refusals, 20 planted wrong answers (all flagged), 6 coverage-word probes (3 caught). Recorded replies, not a model.
 **Do:** `reference_stack/e2e_patterns_eval.py`, modelled on `e2e_standard_eval.py`, over WP-D1's data.
 1. **About 40 questions**, at least one per pattern family in the research doc's table: joins, top N, share, running, change, streaks, sessions, cohorts (aggregate-level only, until P1), pairs (after B2), date spine (after B1), percentiles, de-duplication, as-of. Each has 2 phrasings and a plain-Python key.
 2. **12 refusal questions**, including many-to-many, a person-level list (until P2) and a restricted id.

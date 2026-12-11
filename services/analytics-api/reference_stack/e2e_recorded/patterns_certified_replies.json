@@ -1,0 +1,999 @@
+{
+ "notes": "WP-F1 certified-path replies: the typed intent a careful reader of the star draft contract would write for each question, by question id. Written by Claude Code as the stand-in model, not a live model. A question with no entry gets 'unsupported' (the pattern is not covered). `mutants`: deliberately wrong intents; `probes`: intents that drop a constraint carried by an operator word.",
+ "replies": {
+  "P01": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "category"
+    }
+   ],
+   "limit": 1000
+  },
+  "P02": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    }
+   ],
+   "limit": 1000
+  },
+  "P03": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "items_sold"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "restaurant_name"
+    }
+   ],
+   "limit": 1000
+  },
+  "P04": {
+   "dataset_id": "payments",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "amount_charged"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "platform"
+    }
+   ],
+   "limit": 1000
+  },
+  "P05": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    }
+   ],
+   "limit": 1000,
+   "filters": [
+    {
+     "field_id": "orders.platform",
+     "operator": "equals",
+     "values": [
+      "app"
+     ]
+    }
+   ]
+  },
+  "P07": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "week_start",
+     "time_granularity": "week"
+    }
+   ],
+   "limit": 1000
+  },
+  "P08": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "items_sold"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "reordered"
+    }
+   ],
+   "limit": 1000
+  },
+  "P09": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "restaurant_name"
+    }
+   ],
+   "limit": 5,
+   "sort": [
+    {
+     "target_kind": "metric",
+     "target_id": "order_value",
+     "direction": "desc"
+    }
+   ]
+  },
+  "P10": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    },
+    {
+     "dimension_id": "category"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "top_n_within",
+    "metric_id": "gross_sales",
+    "partition_dimension_id": "order_city",
+    "n": 2
+   }
+  },
+  "P11": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "items_sold"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    },
+    {
+     "dimension_id": "item_name"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "top_n_within",
+    "metric_id": "items_sold",
+    "partition_dimension_id": "cuisine",
+    "n": 1
+   }
+  },
+  "P12": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "rank",
+    "metric_id": "gross_sales"
+   }
+  },
+  "P13": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "country"
+    },
+    {
+     "dimension_id": "platform"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "rank",
+    "metric_id": "order_count",
+    "partition_dimension_id": "country"
+   }
+  },
+  "P14": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "platform"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "share_of_total",
+    "metric_id": "order_value"
+   }
+  },
+  "P15": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    },
+    {
+     "dimension_id": "category"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "share_of_total",
+    "metric_id": "gross_sales",
+    "partition_dimension_id": "cuisine"
+   }
+  },
+  "P16": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "running_total",
+    "metric_id": "order_value",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "P17": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "platform"
+    },
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "running_total",
+    "metric_id": "order_count",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "P18": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_hour"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "running_total",
+    "metric_id": "order_count",
+    "order_dimension_id": "order_hour"
+   }
+  },
+  "P19": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "change_vs_previous",
+    "metric_id": "order_value",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "P20": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "platform"
+    },
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "change_vs_previous",
+    "metric_id": "order_count",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "P21": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    },
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "compare_snapshots",
+    "metric_id": "order_count",
+    "order_dimension_id": "order_date",
+    "first_period": "2025-01-01T00:00:00",
+    "second_period": "2025-12-01T00:00:00"
+   }
+  },
+  "P22": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "having",
+    "metric_id": "order_value",
+    "comparison": "greater_than",
+    "value": 100000
+   }
+  },
+  "P23": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "items_sold"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "category"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "having",
+    "metric_id": "items_sold",
+    "comparison": "greater_than",
+    "value": 2000
+   }
+  },
+  "P24": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    },
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "day"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "consecutive_periods",
+    "entity_dimension_id": "order_city",
+    "order_dimension_id": "order_date",
+    "min_run": 5
+   }
+  },
+  "P27": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_number"
+    }
+   ],
+   "limit": 1000
+  },
+  "P35": {
+   "dataset_id": "order_events",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "orders_with_events"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "event_type"
+    }
+   ],
+   "limit": 1000
+  },
+  "P38": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "city_at_order_time"
+    }
+   ],
+   "limit": 1000
+  },
+  "P39": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "items_sold"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "city_at_order_time"
+    }
+   ],
+   "limit": 1000,
+   "time_range": {
+    "dimension_id": "order_date",
+    "start": "2025-06-01T00:00:00",
+    "end": "2025-06-30T00:00:00",
+    "inclusive_end": true
+   }
+  },
+  "R01": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "cuisine"
+    }
+   ],
+   "limit": 1000
+  },
+  "R04": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [],
+   "limit": 1000,
+   "filters": [
+    {
+     "field_id": "orders.customer_id",
+     "operator": "equals",
+     "values": [
+      "C000123"
+     ]
+    }
+   ]
+  },
+  "R08": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "restaurant_name"
+    }
+   ],
+   "limit": 1000
+  }
+ },
+ "mutants": {
+  "MC1": {
+   "case": "P38",
+   "what": "missing as-of: today's city (order_city) instead of the city on the order date",
+   "intent": {
+    "dataset_id": "orders",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "order_value"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "order_city"
+     }
+    ],
+    "limit": 1000
+   }
+  },
+  "MC2": {
+   "case": "P24",
+   "what": "off-by-one streak: runs of 4 days or more instead of 5",
+   "intent": {
+    "dataset_id": "orders",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "order_count"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "order_city"
+     },
+     {
+      "dimension_id": "order_date",
+      "time_granularity": "day"
+     }
+    ],
+    "limit": 1000,
+    "analysis": {
+     "operator": "consecutive_periods",
+     "entity_dimension_id": "order_city",
+     "order_dimension_id": "order_date",
+     "min_run": 4
+    }
+   }
+  },
+  "MC3": {
+   "case": "P10",
+   "what": "top 1 per city instead of top 2",
+   "intent": {
+    "dataset_id": "order_items",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "gross_sales"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "order_city"
+     },
+     {
+      "dimension_id": "category"
+     }
+    ],
+    "limit": 1000,
+    "analysis": {
+     "operator": "top_n_within",
+     "metric_id": "gross_sales",
+     "partition_dimension_id": "order_city",
+     "n": 1
+    }
+   }
+  },
+  "MC4": {
+   "case": "P22",
+   "what": "boundary: greater than or equal to 10000 instead of greater than 100000",
+   "intent": {
+    "dataset_id": "orders",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "order_value"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "order_city"
+     }
+    ],
+    "limit": 1000,
+    "analysis": {
+     "operator": "having",
+     "metric_id": "order_value",
+     "comparison": "greater_than_or_equal",
+     "value": 10000
+    }
+   }
+  },
+  "MC5": {
+   "case": "P15",
+   "what": "share of the grand total instead of within each cuisine",
+   "intent": {
+    "dataset_id": "order_items",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "gross_sales"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "cuisine"
+     },
+     {
+      "dimension_id": "category"
+     }
+    ],
+    "limit": 1000,
+    "analysis": {
+     "operator": "share_of_total",
+     "metric_id": "gross_sales"
+    }
+   }
+  },
+  "MC6": {
+   "case": "P39",
+   "what": "as-of with no month: every month instead of June 2025",
+   "intent": {
+    "dataset_id": "order_items",
+    "semantic_contract": {
+     "contract_id": "food-delivery-star",
+     "contract_version": "draft-1"
+    },
+    "metrics": [
+     {
+      "metric_id": "items_sold"
+     }
+    ],
+    "group_by": [
+     {
+      "dimension_id": "city_at_order_time"
+     }
+    ],
+    "limit": 1000
+   }
+  }
+ },
+ "probes": {
+  "W1": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_count"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    },
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "compare_snapshots",
+    "metric_id": "order_count",
+    "order_dimension_id": "order_date",
+    "first_period": "2025-01-01T00:00:00",
+    "second_period": "2025-12-01T00:00:00"
+   }
+  },
+  "W2": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "change_vs_previous",
+    "metric_id": "order_value",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "W3": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "running_total",
+    "metric_id": "order_value",
+    "order_dimension_id": "order_date"
+   }
+  },
+  "W4": {
+   "dataset_id": "order_items",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "gross_sales"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_city"
+    },
+    {
+     "dimension_id": "platform"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "rank",
+    "metric_id": "gross_sales"
+   }
+  },
+  "W5": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "platform"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "share_of_total",
+    "metric_id": "order_value"
+   }
+  },
+  "W6": {
+   "dataset_id": "orders",
+   "semantic_contract": {
+    "contract_id": "food-delivery-star",
+    "contract_version": "draft-1"
+   },
+   "metrics": [
+    {
+     "metric_id": "order_value"
+    }
+   ],
+   "group_by": [
+    {
+     "dimension_id": "order_date",
+     "time_granularity": "month"
+    }
+   ],
+   "limit": 1000,
+   "analysis": {
+    "operator": "running_total",
+    "metric_id": "order_value",
+    "order_dimension_id": "order_date"
+   }
+  }
+ }
+}
