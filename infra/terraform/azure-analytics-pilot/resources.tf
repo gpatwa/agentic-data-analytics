@@ -247,15 +247,8 @@ resource "azuread_service_principal" "api" {
   app_role_assignment_required = true
 }
 
-# ---- the public landing page (static, Free tier) ----
-resource "azurerm_static_web_app" "landing" {
-  name                = "${local.name}-landing"
-  resource_group_name = azurerm_resource_group.rg.name
-  location            = "eastus2"
-  sku_tier            = "Free"
-  sku_size            = "Free"
-  tags                = local.tags
-}
+# The public landing page is no longer here: it is served from Cloudflare at https://analytics.koraiq.dev
+# (apps/landing/wrangler.jsonc, .github/workflows/deploy-landing-cloudflare.yml).
 
 # ---- the web app (static, Free tier) ----
 resource "azurerm_static_web_app" "web" {
