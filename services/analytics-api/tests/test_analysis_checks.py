@@ -256,8 +256,11 @@ def test_every_operator_has_a_check_and_a_description():
     from app.execution.analysis_checks import _CHECKS
     from packages.platform_contracts.analytics_intent import ANALYSIS_PARAMETERS
 
-    assert set(_CHECKS) == set(OPERATOR_CHECKS) == set(ANALYSIS_PARAMETERS)
-    assert all("Not checkable" in OPERATOR_CHECKS[o] for o in ("having", "top_n_within", "compare_snapshots", "consecutive_periods", "state_transition"))
+    assert set(_CHECKS) == set(OPERATOR_CHECKS)
+    assert {name.split(":")[0] for name in _CHECKS} == set(ANALYSIS_PARAMETERS)  # a variant (op:people, WP-G2) is only ever of a real operator
+    assert set(_CHECKS) - set(ANALYSIS_PARAMETERS) == {"consecutive_periods:people"}
+    assert all("Not checkable" in OPERATOR_CHECKS[o] for o in ("having", "top_n_within", "compare_snapshots", "consecutive_periods", "state_transition",
+                                                               "consecutive_periods:people", "cohort_retention"))
 
 
 def test_a_failed_operator_check_stops_the_answer_end_to_end(tmp_path, monkeypatch):

@@ -69,7 +69,11 @@ class PostgreSQLCompiler:
         intent: AnalyticalIntent,
         contract: SemanticContract,
         policy_values: dict[str, Any] | None = None,
+        *,
+        partition_keys: frozenset[str] = frozenset(),
     ) -> CompiledQuery:
+        """`partition_keys`: dimension ids the analysis compiler uses only as an operator's hidden entity (`app/compiler/restricted_keys.py`); they may
+        then be restricted, since the operator never returns them. Nothing else passes it."""
         intent.validate_against(contract)
         if intent.analysis:
             from app.compiler.analysis import compile_analysis  # builds on this compiler's own output
@@ -81,7 +85,7 @@ class PostgreSQLCompiler:
         )
 
         if needs_join_plan(intent, contract):
-            return compile_joined(self, intent, contract, policy_values or {})
+            return compile_joined(self, intent, contract, policy_values or {}, partition_keys=partition_keys)
         dataset = _find_by_id(contract.datasets, intent.dataset_id)
         selected_metrics = [_find_by_id(contract.metrics, metric.metric_id) for metric in intent.metrics]
         selected_dimensions = [_find_by_id(contract.dimensions, group.dimension_id) for group in intent.group_by]
@@ -97,7 +101,7 @@ class PostgreSQLCompiler:
             if metric.aggregation == "ratio":
                 _check_ratio(metric, metrics_by_id, dataset.id)
         grain_keys = {key for metric in selected_metrics for key in metric.grain.key_field_ids}
-        _check_access(intent, contract, selected_dimensions, grain_keys, self.min_cohort)
+        _check_access(intent, contract, selected_dimensions, grain_keys, self.min_cohort, partition_keys)
         dimensions = [
             _dimension_sql(group.time_granularity, dimension, selected_fields[dimension.field_id], self.sql_dialect)
             for group, dimension in zip(intent.group_by, selected_dimensions, strict=True)
@@ -139,20 +143,23 @@ class PostgreSQLCompiler:
 
 
 def _check_access(
-    intent: AnalyticalIntent, contract: SemanticContract, selected_dimensions: list[SemanticDimension], grain_keys: set[str], min_cohort: int | None
+    intent: AnalyticalIntent, contract: SemanticContract, selected_dimensions: list[SemanticDimension], grain_keys: set[str], min_cohort: int | None,
+    partition_keys: frozenset[str] = frozenset(),
 ) -> None:
     # A restricted field is never offered to a model, but hiding it from a prompt is not enforcement: an intent from any source is checked here. A restricted field may be the
-    # measure of a certified aggregate (a distinct count), never a filter or a grouping.
+    # measure of a certified aggregate (a distinct count), never a filter or a grouping. The one exception is policy P1 (restricted_keys.py): an
+    # analysis operator's hidden entity, in `partition_keys`, which the operator groups by inside its query and never returns.
     restricted = {field.id for field in contract.fields if field.classification == "restricted"}
     if any(filter_.field_id in restricted for filter_ in intent.filters):
         raise CompilationError("a restricted field cannot be used in a filter", code="restricted_field")
-    if any(dimension.field_id in restricted for dimension in selected_dimensions):
+    shown = [dimension for dimension in selected_dimensions if dimension.id not in partition_keys]
+    if any(dimension.field_id in restricted for dimension in shown):
         raise CompilationError("a restricted field cannot be used as a grouping", code="restricted_field")
     # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
     for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
         if dimension.dimension_type == "temporal" and not group.time_granularity:
             raise CompilationError("temporal grouping requires a time granularity")
-    if any(dimension.field_id in grain_keys for dimension in selected_dimensions):
+    if any(dimension.field_id in grain_keys for dimension in shown):
         raise CompilationError("grouping by a grain key returns one row per entity")
     if min_cohort and any(filter_.field_id in grain_keys for filter_ in intent.filters):
         # With a minimum cohort, a filter on the entity key would isolate single entities or enable exact differencing.

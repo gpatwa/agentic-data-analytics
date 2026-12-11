@@ -553,7 +553,7 @@ def analysis_evidence(contracts: Any, intent: dict[str, Any] | None) -> tuple[st
     missing contract gives None too: the evidence then shows less, never a description worked out from anything but the certified contract."""
     if not (intent or {}).get("analysis"):
         return None
-    from app.execution.analysis_checks import OPERATOR_CHECKS
+    from app.execution.analysis_checks import OPERATOR_CHECKS, check_name
     from app.runtime.analysis_words import describe_analysis
     from packages.platform_contracts.analytics_intent import AnalyticalIntent
 
@@ -564,7 +564,7 @@ def analysis_evidence(contracts: Any, intent: dict[str, Any] | None) -> tuple[st
     except (KeyError, LookupError, AttributeError, ValueError):
         return None
     words = describe_analysis(parsed, contract)
-    return (words, OPERATOR_CHECKS[parsed.analysis.operator][:500]) if words else None
+    return (words, OPERATOR_CHECKS[check_name(parsed, contract)][:500]) if words else None
 
 
 def applied_joins(plans: Any, state: AgentRunState) -> tuple[str, ...]:
@@ -595,6 +595,16 @@ def _applied_filters(intent: dict[str, Any] | None) -> list[dict[str, Any]]:
     return rows
 
 
+def _suppressed_note(result: Any) -> list[str]:
+    """The stated reason for groups left out under policy P1 (`app/compiler/restricted_keys.py`): how many, never their counts."""
+    from app.compiler.restricted_keys import SUPPRESSED_REASON
+
+    dropped = getattr(result, "suppressed_groups", 0)
+    if not dropped:
+        return []
+    return [f"{dropped} group{'s are' if dropped != 1 else ' is'} not shown: {SUPPRESSED_REASON}."]
+
+
 def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial) -> AnalyticsAnswerOutcome:
     explanation, result = material.explanation, material.result
     viz = explanation.visualization
@@ -603,7 +613,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
     )
     contract = ((state.intent or {}).get("semantic_contract") or {}).get("contract_version")
     return AnalyticsAnswerOutcome(
-        **{**base, "assumptions": [*base.get("assumptions", []), *_empty_match_note(state.intent, result)]},
+        **{**base, "assumptions": [*base.get("assumptions", []), *_empty_match_note(state.intent, result), *_suppressed_note(result)]},
         answer=answer,
         explanation_status=explanation.status,
         claims=[AnalyticsClaim(text=c.text, cites=list(c.cites)) for c in explanation.claims],

@@ -455,7 +455,13 @@ def test_restricted_fields_and_one_row_per_entity_stay_refused_across_a_join():
         raw["metrics"].append({"id": "orders_per_customer", "dataset_id": "orders", "aggregation": "per_entity", "grain": {"kind": "row", "key_field_ids": ["orders.order_id"]},
                                "per_entity": {"entity_field_id": "orders.customer_id", "inner_aggregation": "count", "outer_aggregation": "average"}, "owner_ids": ["team"]})
 
-    refused(intent("orders_per_customer", dataset="orders"), "restricted_field", contract(per_customer))
+    # Policy P1 (restricted_ids_as_partition_keys, WP-G2) allows a restricted id as the hidden entity of a per-person metric asked on its own: the id
+    # is grouped by inside the query, never selected, and the query carries the hidden people count the executor suppresses small groups by.
+    # Asked beside another metric, where the count could not follow the value, it stays refused.
+    sql = DuckDBCompilerAdapter().compile(intent("orders_per_customer", ["status"], dataset="orders"), contract(per_customer)).sql
+    final = sql.split("\n)\n", 1)[1]  # the SELECT after the per-person block: what the query returns
+    assert final.startswith("SELECT dimension_0, AVG(ada_value) AS metric_0, COUNT(DISTINCT ada_entity) AS ada_people") and "customer_id" not in final
+    refused(intent(["orders_per_customer", "order_count"], dataset="orders"), "restricted_field", contract(per_customer))
 
     def order_grain(raw):
         raw["metrics"][0]["grain"] = {"kind": "order", "key_field_ids": ["order_items.order_id"]}

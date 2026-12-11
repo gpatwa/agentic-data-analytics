@@ -52,6 +52,7 @@ from app.compiler.postgres import (
     _required_filters,
     _where_clause,
 )
+from app.compiler.restricted_keys import people_count
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.semantic import SemanticContract, SemanticFilter, SemanticJoin, SemanticMetric
 
@@ -93,7 +94,9 @@ def needs_join_plan(intent: AnalyticalIntent, contract: SemanticContract) -> boo
     return bool(({metric.dataset_id for metric in metrics} | {fields[i].dataset_id for i in named}) - {intent.dataset_id})
 
 
-def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contract: SemanticContract, policy_values: dict[str, Any]) -> CompiledQuery:
+def compile_joined(
+    compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contract: SemanticContract, policy_values: dict[str, Any], *, partition_keys: frozenset[str] = frozenset()
+) -> CompiledQuery:
     metrics = _selected_metrics(intent, contract)
     metrics_by_id = {m.id: m for m in contract.metrics}
     dimensions_by_id = {d.id: d for d in contract.dimensions}
@@ -111,13 +114,15 @@ def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contr
             if "restricted" in {fields[i].classification for i in (metric.measure_field_id, metric.weighted_percentile.weight_field_id)}:
                 raise CompilationError("a restricted field cannot be used in a percentile", code="restricted_field")
         if metric.per_entity:
-            if fields[metric.per_entity.entity_field_id].classification == "restricted":
-                raise CompilationError("a restricted field cannot be used as the entity of a metric", code="restricted_field")
+            # Policy P1 (restricted_keys.py): a restricted entity is grouped by inside the metric and never returned; each group must then hold at
+            # least the minimum of people, so the query carries the hidden count, and is refused where that count cannot follow the value.
+            if fields[metric.per_entity.entity_field_id].classification == "restricted" and len(metrics) > 1:
+                raise CompilationError("a per-person metric over a restricted id is asked on its own", code="restricted_field")
             if metric.per_entity.outer_aggregation == "median" and d.name == "postgres":
                 raise CompilationError("a median of per-entity values is not supported on PostgreSQL")
     grain_keys = {key for metric in metrics for key in metric.grain.key_field_ids}
     grain_keys |= {metric.per_entity.entity_field_id for metric in metrics if metric.per_entity}
-    _check_access(intent, contract, selected_dimensions, _same_keys(grain_keys, contract), compiler.min_cohort)
+    _check_access(intent, contract, selected_dimensions, _same_keys(grain_keys, contract), compiler.min_cohort, partition_keys)
 
     blocks = _blocks(intent, contract, metrics)
     _check_policies_on_joined_data(intent, contract, blocks)
@@ -141,14 +146,17 @@ def compile_joined(compiler: PostgreSQLCompiler, intent: AnalyticalIntent, contr
         if per_entity:
             index, metric = block.metrics[0]
             entity = _column(fields[per_entity.entity_field_id], d)
+            hidden = fields[per_entity.entity_field_id].classification == "restricted"
             inner = metric.model_copy(update={"aggregation": per_entity.inner_aggregation, "per_entity": None})
             entity_name = f"ada_entity_{number}"
-            parts = [f"SELECT {', '.join([*grouped, f'{_metric_sql(inner, fields, d)} AS ada_value'])}", *source]
+            values = [*grouped, f"{_metric_sql(inner, fields, d)} AS ada_value", *([f"{entity} AS ada_entity"] if hidden else [])]
+            parts = [f"SELECT {', '.join(values)}", *source]
             parts.append(f"WHERE {' AND '.join([*where, f'{entity} IS NOT NULL'])}")
             parts.append(f"GROUP BY {', '.join([*ordinals, entity])}")
             with_items.append((entity_name, parts))
             outer = {"average": "AVG", "sum": "SUM", "min": "MIN", "max": "MAX", "median": "MEDIAN"}[per_entity.outer_aggregation]
-            select = [f"SELECT {', '.join([*names, f'{outer}(ada_value) AS metric_{index}'])}", f"FROM {entity_name}"]
+            people = [people_count("ada_entity")] if hidden else []
+            select = [f"SELECT {', '.join([*names, f'{outer}(ada_value) AS metric_{index}', *people])}", f"FROM {entity_name}"]
         elif block.metrics[0][1].weighted_percentile:
             index, metric = block.metrics[0]
             select = _percentile_block(number, index, metric, fields, grouped, names, source, where, d, with_items)

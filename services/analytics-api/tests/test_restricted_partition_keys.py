@@ -1,0 +1,315 @@
+"""WP-G2, policy P1 (`restricted_ids_as_partition_keys`): a restricted person id as an operator's hidden entity, never shown, at least 10 people a group.
+
+Each question goes through the governed runtime end to end on DuckDB with the local stand-in model (`reference_stack/e2e_duckdb.py`): recorded intent,
+echo and coverage, policy and cost, the compiler, the read-only gateway, the executor's suppression of small groups, the result checks and the
+evidence. Expected values are worked out in plain Python from the same synthetic rows, never through the compiler.
+
+The synthetic shop: 39 customers. Customer ids are held in a column whose physical name (`shopper_key`) is never the id or the display name, so a
+leak of the physical name is visible. Regions and first months are chosen so one group has 20 people, one exactly 10 and one 9:
+
+    North: 20 customers, first order in January;  East: 10, first in February;  South: 9, first in March.
+
+The contract is an evaluation fixture (the harness sets it certified in a temporary copy only); nothing here certifies a contract.
+"""
+
+from __future__ import annotations
+
+import random
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
+
+import duckdb
+import pytest
+from reference_stack import e2e_duckdb as e
+
+from app.compiler.adapter import DuckDBCompilerAdapter
+from app.compiler.postgres import CompilationError
+from app.compiler.restricted_keys import MIN_PEOPLE_PER_GROUP, POLICY_ENTRY, SUPPRESSED_REASON, suppress_small_groups
+from app.execution.gateway import ExecutionResult
+from packages.platform_contracts.analytics_intent import AnalyticalIntent
+from packages.platform_contracts.semantic import SemanticRegistryDocument
+
+PHYSICAL = "shopper_key"
+CONTRACT = {"contract_id": "shop", "contract_version": "draft-1"}
+GROUPS = {"North": (20, 1), "East": (10, 2), "South": (9, 3)}  # region: (customers, first month)
+MONTH = {"dimension_id": "order_date", "time_granularity": "month"}
+
+
+def _orders() -> list[tuple]:
+    """(order id, customer, order time, region). A customer orders in its first month, then in each later month up to June with chance 0.6, one or
+    two orders a month."""
+    pick = random.Random(20261210)
+    rows, n = [], 0
+    for region, (count, first) in GROUPS.items():
+        for i in range(count):
+            customer = f"{region[0]}{i:02d}"
+            for month in range(first, 7):
+                if month != first and pick.random() >= 0.6:
+                    continue
+                for day in range(1, 2 + pick.randrange(2)):
+                    n += 1
+                    rows.append((f"o{n}", customer, datetime(2024, month, day * 10), region))
+    return rows
+
+
+ORDERS = _orders()
+
+
+def contract() -> dict:
+    owner = ["team"]
+    fields = [
+        {"id": "orders.order_id", "dataset_id": "order_lines", "physical_name": "order_id", "data_type": "string"},
+        {"id": "orders.customer", "dataset_id": "order_lines", "physical_name": PHYSICAL, "data_type": "string", "classification": "restricted"},
+        {"id": "orders.order_ts", "dataset_id": "order_lines", "physical_name": "order_ts", "data_type": "timestamp"},
+        {"id": "orders.region", "dataset_id": "order_lines", "physical_name": "region", "data_type": "string"},
+    ]
+    return {
+        "contract_version": "v2", "id": "shop", "tenant_id": "tenant-a", "domain": "shop", "version": "draft-1",
+        "owners": [{"id": "team", "display_name": "Team", "owner_type": "team"}],
+        "datasets": [{"id": "order_lines", "display_name": "order lines", "source_asset_id": "orders", "physical_name": "orders", "description": "order lines",
+                      "owner_ids": owner}],
+        "fields": fields,
+        "dimensions": [
+            {"id": "customer", "dataset_id": "order_lines", "field_id": "orders.customer", "dimension_type": "categorical", "display_name": "Customer", "owner_ids": owner},
+            {"id": "order_date", "dataset_id": "order_lines", "field_id": "orders.order_ts", "dimension_type": "temporal", "display_name": "Day", "owner_ids": owner},
+            {"id": "region", "dataset_id": "order_lines", "field_id": "orders.region", "dimension_type": "categorical", "display_name": "Region", "owner_ids": owner},
+        ],
+        "metrics": [
+            {"id": "order_count", "dataset_id": "order_lines", "aggregation": "count", "display_name": "Orders", "grain": {"kind": "row", "key_field_ids": ["orders.order_id"]},
+             "certification": "certified", "owner_ids": owner},
+            {"id": "purchase_frequency", "dataset_id": "order_lines", "aggregation": "per_entity", "display_name": "Purchase frequency",
+             "grain": {"kind": "row", "key_field_ids": ["orders.order_id"]}, "certification": "certified", "owner_ids": owner,
+             "per_entity": {"entity_field_id": "orders.customer", "inner_aggregation": "count", "outer_aggregation": "average"}},
+        ],
+    }
+
+
+def reply(metrics, group_by, analysis=None, **extra):
+    return {"dataset_id": "order_lines", "semantic_contract": CONTRACT, "metrics": [{"metric_id": m} for m in metrics],
+            "group_by": [g if isinstance(g, dict) else {"dimension_id": g} for g in group_by], **({"analysis": analysis} if analysis else {}),
+            "limit": 1000, **extra}
+
+
+CASES = {
+    "retention": ("What share of each customer cohort still orders each month after the first month?",
+                  reply(["order_count"], ["customer", MONTH], {"operator": "cohort_retention", "entity_dimension_id": "customer", "order_dimension_id": "order_date"})),
+    "per_customer": ("What is the purchase frequency by region?", reply(["purchase_frequency"], ["region"])),
+    "streaks": ("How many customers had orders in at least 2 consecutive months by region?",
+                reply(["order_count"], ["region", "customer", MONTH],
+                      {"operator": "consecutive_periods", "entity_dimension_id": "customer", "order_dimension_id": "order_date", "min_run": 2})),
+    "group_by_customer": ("What are the orders by customer?", reply(["order_count"], ["customer"])),
+}
+
+
+@pytest.fixture(scope="module")
+def shop(tmp_path_factory):
+    directory = tmp_path_factory.mktemp("shop")
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE orders (order_id VARCHAR, {PHYSICAL} VARCHAR, order_ts TIMESTAMP, region VARCHAR)")
+    con.executemany("INSERT INTO orders VALUES (?, ?, ?, ?)", ORDERS)
+    path = directory / "orders.parquet"
+    con.execute(f"COPY orders TO '{path.as_posix()}' (FORMAT PARQUET)")
+    document = SemanticRegistryDocument.model_validate({"lifecycle": "draft", "contract": contract()})
+    cases = tuple(e.Case(case_id, question, "answer") for case_id, (question, _) in CASES.items())
+    dataset = e.Dataset("shop", document, {"orders": path}, cases, certified_by_owner=False)
+    env = e.Env(dataset, directory / "work", {case_id: r for case_id, (_, r) in CASES.items()}, cost_cap=1e9)
+    return env, dataset, document
+
+
+def _ask(shop, case_id):
+    env, dataset, _ = shop
+    return env.ask(next(c for c in dataset.cases if c.id == case_id))["outcome"]
+
+
+def _active() -> dict[str, set[int]]:
+    """Customer -> the months (1..6) with any order."""
+    months: dict[str, set[int]] = defaultdict(set)
+    for _, customer, ts, _ in ORDERS:
+        months[customer].add(ts.month)
+    return months
+
+
+def _region(customer: str) -> str:
+    return next(r for r in GROUPS if r[0] == customer[0])
+
+
+def _close(a, b) -> bool:
+    return abs(Decimal(str(a)) - Decimal(str(b))) < Decimal("1e-9")
+
+
+# ---- what is allowed --------------------------------------------------------------------------------------------------------------------------
+
+
+def test_retention_by_month_equals_the_plain_python_key_and_the_cohort_of_9_is_left_out(shop):
+    outcome = _ask(shop, "retention")
+    assert outcome["outcome"] == "answer", outcome
+    assert outcome["result"]["columns"] == ["analysis_0", "analysis_1", "analysis_2"]  # cohort, offset, share: no customer, no count
+    cohorts: dict[int, set[str]] = defaultdict(set)
+    active = _active()
+    for customer, months in active.items():
+        cohorts[min(months)].add(customer)
+    key = {}
+    for start, people in cohorts.items():
+        if len(people) < MIN_PEOPLE_PER_GROUP:
+            continue
+        for month in range(start, 7):
+            still = sum(1 for c in people if month in active[c])
+            if still:
+                key[(start, month - start)] = Decimal(still) / Decimal(len(people))
+    assert {len(p) for p in cohorts.values()} == {20, 10, 9}
+    got = {(int(str(row[0])[5:7]), int(row[1])): row[2] for row in outcome["result"]["rows"]}
+    assert set(got) == set(key) and all(_close(got[k], key[k]) for k in key)
+    assert {start for start, _ in got} == {1, 2}  # January (20) and February (exactly 10) are shown; March (9) is not
+    assert any(SUPPRESSED_REASON in note for note in outcome["assumptions"]), outcome["assumptions"]
+
+
+def test_per_customer_metric_by_region_shows_the_group_of_10_and_suppresses_the_group_of_9(shop):
+    outcome = _ask(shop, "per_customer")
+    assert outcome["outcome"] == "answer", outcome
+    orders: dict[str, int] = defaultdict(int)
+    for _, customer, _, _ in ORDERS:
+        orders[customer] += 1
+    key: dict[str, list[int]] = defaultdict(list)
+    for customer, n in orders.items():
+        key[_region(customer)].append(n)
+    got = {row[0]: row[1] for row in outcome["result"]["rows"]}
+    assert set(got) == {"North", "East"}  # 20 and exactly 10 shown; South, with 9, is left out
+    assert all(_close(got[r], Decimal(sum(key[r])) / len(key[r])) for r in got)
+    assert outcome["result"]["columns"] == ["dimension_0", "metric_0"]
+    assert any(SUPPRESSED_REASON in note for note in outcome["assumptions"])
+
+
+def test_consecutive_months_over_a_restricted_id_counts_people_and_never_lists_them(shop):
+    outcome = _ask(shop, "streaks")
+    assert outcome["outcome"] == "answer", outcome
+    assert outcome["result"]["columns"] == ["dimension_0", "analysis_0"]
+    key: dict[str, int] = defaultdict(int)
+    for customer, months in _active().items():
+        if any(m in months and m + 1 in months for m in range(1, 6)):
+            key[_region(customer)] += 1
+    got = {row[0]: int(row[1]) for row in outcome["result"]["rows"]}
+    assert got == {r: key.get(r, 0) for r in ("North", "East")}
+    assert "counted, never shown" in outcome["evidence"]["analysis"]
+
+
+# ---- what stays refused -----------------------------------------------------------------------------------------------------------------------
+
+
+def test_grouping_by_the_customer_is_still_refused(shop):
+    outcome = _ask(shop, "group_by_customer")
+    assert outcome["outcome"] == "refuse" and outcome["reason_code"] == "policy_restricted", outcome
+
+
+def _intent(raw):
+    return AnalyticalIntent.model_validate({**raw, "query_id": "q", "tenant_id": "tenant-a"})
+
+
+@pytest.mark.parametrize("raw", [
+    reply(["order_count"], ["customer"]),  # a plain grouping
+    reply(["order_count"], ["region"], filters=[{"field_id": "orders.customer", "operator": "equals", "values": ["N01"]}]),  # a filter
+    reply(["order_count"], ["customer", "region"], {"operator": "rank", "metric_id": "order_count"}),  # an operator that would return it
+    reply(["order_count"], ["customer", MONTH], {"operator": "share_of_total", "metric_id": "order_count", "partition_dimension_id": "customer"}),
+    reply(["purchase_frequency"], ["region"], {"operator": "rank", "metric_id": "purchase_frequency"}),  # an operator over a per-person metric
+    reply(["purchase_frequency", "order_count"], ["region"]),  # a per-person metric beside another, where the count cannot follow
+], ids=["group", "filter", "rank", "share-partition", "rank-per-person", "two-metrics"])
+def test_every_other_use_of_the_restricted_id_is_refused(raw):
+    from packages.platform_contracts.semantic import SemanticContract
+
+    with pytest.raises(CompilationError) as error:
+        DuckDBCompilerAdapter().compile(_intent(raw), SemanticContract.model_validate(contract()))
+    assert error.value.code == "restricted_field"
+
+
+def test_sorting_by_the_hidden_entity_is_refused():
+    from packages.platform_contracts.semantic import SemanticContract
+
+    raw = reply(["order_count"], ["customer", MONTH], {"operator": "cohort_retention", "entity_dimension_id": "customer", "order_dimension_id": "order_date"},
+                sort=[{"target_kind": "dimension", "target_id": "customer"}])
+    with pytest.raises(CompilationError, match="does not return customer"):
+        DuckDBCompilerAdapter().compile(_intent(raw), SemanticContract.model_validate(contract()))
+
+
+def test_the_standard_path_still_cannot_name_the_restricted_column(shop):
+    from app.runtime.standard_answers import check_columns, restricted_columns
+
+    _, _, document = shop
+    hidden = restricted_columns([document])
+    assert PHYSICAL in hidden
+    with pytest.raises(Exception):
+        check_columns(f"SELECT {PHYSICAL}, COUNT(*) FROM orders GROUP BY 1", hidden)
+
+
+# ---- the key never leaks ----------------------------------------------------------------------------------------------------------------------
+
+
+def test_prompts_evidence_and_results_never_hold_the_physical_name(shop):
+    env, _, _ = shop
+    outcomes = [_ask(shop, case_id) for case_id in ("retention", "per_customer", "streaks")]
+    assert env.prompts, "no prompt was captured, so this would prove nothing"
+    for case_id, prompt in env.prompts.items():
+        assert PHYSICAL not in prompt, case_id
+    assert '"dimension_id":"customer"' in env.prompts["retention"] and '"entity_only":true' in env.prompts["retention"]
+    for outcome in outcomes:
+        text = repr(outcome)
+        assert PHYSICAL not in text
+        assert not any(c[0] in "NES" and c[1:].isdigit() and len(c) == 3 for row in outcome["result"]["rows"] for c in map(str, row)), "a customer id was returned"
+    assert "customer" in outcomes[0]["evidence"]["analysis"]  # the display name, lower-cased, is what the evidence names
+
+
+# ---- the suppression step itself --------------------------------------------------------------------------------------------------------------
+
+
+def test_the_executor_drops_groups_under_ten_and_the_count_column():
+    result = ExecutionResult("duckdb", ("dimension_0", "metric_0", "ada_people"), (("a", 1, 9), ("b", 2, 10), ("c", 3, None)), 0)
+    kept = suppress_small_groups(result)
+    assert kept.columns == ("dimension_0", "metric_0") and kept.rows == (("b", 2),) and kept.suppressed_groups == 2
+    plain = ExecutionResult("duckdb", ("dimension_0",), (("a",),), 0)
+    assert suppress_small_groups(plain) is plain
+    assert MIN_PEOPLE_PER_GROUP == 10 and POLICY_ENTRY == "restricted_ids_as_partition_keys"
+
+
+# ---- the operator checks catch a wrong result -------------------------------------------------------------------------------------------------
+
+
+def _check(raw, columns, rows):
+    from app.execution.analysis_checks import check_analysis
+    from packages.platform_contracts.semantic import SemanticContract
+
+    blocked: list[str] = []
+    name = check_analysis(columns, rows, _intent(raw), SemanticContract.model_validate(contract()), complete=True,
+                          block=lambda code, _: blocked.append(code), warn=lambda *_: None)
+    return name, blocked
+
+
+RETENTION = reply(["order_count"], ["customer", MONTH], {"operator": "cohort_retention", "entity_dimension_id": "customer", "order_dimension_id": "order_date"})
+STREAKS = CASES["streaks"][1]
+JAN, FEB = datetime(2024, 1, 1), datetime(2024, 2, 1)
+
+
+@pytest.mark.parametrize("rows", [
+    [(JAN, 0, 1), (JAN, 1, 1.2)],  # a share above 1
+    [(JAN, 0, 0.9), (JAN, 1, 0.5)],  # the cohort's own month not at 1
+    [(JAN, 0, 1), (FEB, 1, 0.5)],  # a cohort (February) with a later month but not its own
+    [(JAN, -1, 1)],  # a negative offset
+    [(JAN, 0, 1), (JAN, 2, 0)],  # a zero share: an offset in which nobody was active has no row
+])
+def test_a_wrong_retention_result_fails_its_check(rows):
+    assert _check(RETENTION, ("analysis_0", "analysis_1", "analysis_2"), rows) == ("analysis:cohort_retention", ["analysis_retention_wrong"])
+
+
+def test_a_right_retention_result_and_people_counts_pass_and_a_wrong_count_fails():
+    assert _check(RETENTION, ("analysis_0", "analysis_1", "analysis_2"), [(JAN, 0, 1), (JAN, 2, 0.25), (FEB, 0, 1)])[1] == []
+    assert _check(STREAKS, ("dimension_0", "analysis_0"), [("North", 4), ("East", 0)]) == ("analysis:consecutive_periods:people", [])
+    assert _check(STREAKS, ("dimension_0", "analysis_0"), [("North", 1.5)])[1] == ["analysis_run_wrong"]
+
+
+def test_cohort_retention_over_an_entity_that_is_not_restricted_carries_no_people_count():
+    from packages.platform_contracts.semantic import SemanticContract
+
+    raw = reply(["order_count"], ["region", MONTH], {"operator": "cohort_retention", "entity_dimension_id": "region", "order_dimension_id": "order_date"})
+    sql = DuckDBCompilerAdapter().compile(_intent(raw), SemanticContract.model_validate(contract())).sql
+    assert "ada_people" not in sql and PHYSICAL not in sql
+    with pytest.raises(ValueError, match="whole months, quarters or years"):
+        _intent(reply(["order_count"], ["region", {"dimension_id": "order_date", "time_granularity": "week"}],
+                      {"operator": "cohort_retention", "entity_dimension_id": "region", "order_dimension_id": "order_date"}))

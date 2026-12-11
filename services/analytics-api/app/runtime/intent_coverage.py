@@ -60,6 +60,8 @@ OPERATOR_WORDS = {
                                                     "previous prior period over".split()),
     "compare_snapshots": TIME_MODIFIERS | frozenset("compare compared comparison versus vs between against changed added removed new gone".split()),
     "consecutive_periods": frozenset("consecutive row straight streak streaks run runs successive least minimum".split()),
+    "cohort_retention": TIME_MODIFIERS | frozenset("cohort cohorts retention retained retain retaining still active came back return returned returning "
+                                                  "first since after share percent each".split()),
     "state_transition": frozenset("moved move moving transition transitions state states became become from each".split()),
 }
 _OPERATOR_STEMS = {operator: frozenset(stem(w) for w in words) for operator, words in OPERATOR_WORDS.items()}

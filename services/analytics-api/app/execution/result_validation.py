@@ -18,6 +18,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
+from app.compiler.restricted_keys import suppress_small_groups
 from app.execution.analysis_checks import analysis_columns, check_analysis, key_columns, reconciles_with_control
 from app.execution.gateway import ExecutionGateway, ExecutionLimits, ExecutionResult
 from packages.platform_contracts.analytics_intent import AnalyticalIntent, IntentSort
@@ -104,7 +105,7 @@ def run_control_totals(
     included), otherwise the totals would describe a different population.
     """
     plan = compile_plan(control_intent(intent), contract)
-    result = gateway.execute(plan, limits=limits)
+    result = suppress_small_groups(gateway.execute(plan, limits=limits))  # a per-person metric's total, too, covers at least the minimum of people
     if result.row_count == 0:
         raise ControlCohortEmpty("the whole cohort is below the minimum size")
     if result.row_count != 1 or len(result.rows[0]) != len(intent.metrics):
@@ -169,7 +170,7 @@ def validate_result(
         metrics = _metric_specs(intent, contract)
         invalid_metrics = _check_metric_values(result, group_count, metrics, block)
         checks.append("grain")
-        if min_cohort and result.row_count == 0 and not result.truncated:
+        if (min_cohort or result.suppressed_groups) and result.row_count == 0 and not result.truncated:
             block("cohort_too_small", "every group or the whole cohort is below the minimum size")
         else:
             _check_grain(result, group_count, block)
@@ -186,7 +187,7 @@ def validate_result(
             block,
             warn,
             skip=invalid_metrics,
-            suppression=bool(min_cohort),
+            suppression=bool(min_cohort or result.suppressed_groups),
         )
 
     if any(aggregation == "weighted_percentile" for _, aggregation in _metric_specs(intent, contract)):
@@ -213,10 +214,12 @@ def _validate_analysis(result, intent, contract, control_totals, require_control
     )
     invalid_metrics = _check_metric_values(result, group_count, metrics, block) if keeps_base else set()
     checks.append("grain")
-    if min_cohort and result.row_count == 0 and not result.truncated and reconciles_with_control(intent):
+    if result.suppressed_groups and result.row_count == 0 and not result.truncated:
+        block("cohort_too_small", "every group has fewer people than the minimum")
+    elif min_cohort and result.row_count == 0 and not result.truncated and reconciles_with_control(intent):
         block("cohort_too_small", "every group or the whole cohort is below the minimum size")
     else:
-        keys = [result.columns.index(name) for name in key_columns(intent)]
+        keys = [result.columns.index(name) for name in key_columns(intent, contract)]
         seen = [tuple(_canonical(row[i]) for i in keys) for row in result.rows]
         if len(set(seen)) != len(seen):
             block("duplicate_group_keys", "the same group appears more than once")
@@ -225,7 +228,7 @@ def _validate_analysis(result, intent, contract, control_totals, require_control
     if reconciles_with_control(intent):
         checks.append("reconciliation")
         _check_reconciliation(result, intent, group_count, metrics, control_totals, require_control_totals, block, warn,
-                              skip=invalid_metrics, suppression=bool(min_cohort))
+                              skip=invalid_metrics, suppression=bool(min_cohort or result.suppressed_groups))
     else:
         checks.append("reconciliation:not_applicable")  # the operator keeps some groups or reshapes them; its own check stands in
     complete = not result.truncated and result.row_count < intent.limit

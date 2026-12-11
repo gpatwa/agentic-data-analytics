@@ -11,8 +11,8 @@ from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.context_snapshot import ContextPack
 
 # Bumped when the text a model is shown changes. v1 is the pinned released baseline alone; v2 added the first analysis operators, v3 the ones
-# that compare periods and states.
-INTENT_PROMPT_VERSION = "v3"
+# that compare periods and states, v4 cohort retention and entity-only dimensions (WP-G2).
+INTENT_PROMPT_VERSION = "v4"
 _ANALYSIS_HELP = (
     "Leave `analysis` out for a plain total or breakdown. When the request needs a calculation over the grouped totals, set `analysis` to exactly one "
     "operator, with only its own parameters; every metric and dimension it names must also be in metrics and group_by. "
@@ -25,6 +25,10 @@ _ANALYSIS_HELP = (
     "compare_snapshots (metric_id, order_dimension_id with a time_granularity, first_period, second_period as timestamps): one period against another, "
     "including what appeared or disappeared. "
     "consecutive_periods (entity_dimension_id, order_dimension_id with a time_granularity, min_run): streaks of periods in a row. "
+    "cohort_retention (entity_dimension_id, order_dimension_id with a month, quarter or year time_granularity): of those who started in each period, "
+    "the share still active each period after. "
+    "A dimension marked entity_only may be used only as the entity_dimension_id of consecutive_periods or cohort_retention (and must also be in "
+    "group_by); never as a plain grouping, a filter or a sort. "
     "state_transition (transition_id; no group_by; the metric is the distinct count of the entities): only with a transition_id listed in the "
     "vocabulary's state_transitions."
 )

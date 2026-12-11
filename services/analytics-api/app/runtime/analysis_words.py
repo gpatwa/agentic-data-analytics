@@ -6,6 +6,7 @@ by a model call. Example: "each product's share of the total sales amount within
 
 from __future__ import annotations
 
+from app.compiler.restricted_keys import SUPPRESSED_REASON, is_restricted_dimension
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.semantic import SemanticContract
 
@@ -76,9 +77,24 @@ def describe_analysis(intent: AnalyticalIntent, contract: SemanticContract) -> s
         g = grain(a.order_dimension_id)
         text = (f"{metric()} in the {g} of {a.first_period.date().isoformat()} compared with the {g} of {a.second_period.date().isoformat()}"
                 + (f", for each {groups(a.order_dimension_id)}, including those found in only one of the two" if len(intent.group_by) > 1 else ""))
+    elif operator == "consecutive_periods" and is_restricted_dimension(contract, a.entity_dimension_id):
+        g = grain(a.order_dimension_id)
+        others = [dim(x.dimension_id) for x in intent.group_by if x.dimension_id not in (a.order_dimension_id, a.entity_dimension_id)]
+        text = f"how many {dim(a.entity_dimension_id)}s had a run of at least {a.min_run} {g}s in a row with any row"
+        text += f", for each {' and '.join(others)}" if others else ""
+        text += f" (each {dim(a.entity_dimension_id)} is counted, never shown; a group of {SUPPRESSED_REASON} is left out)"
     elif operator == "consecutive_periods":
         g = grain(a.order_dimension_id)
         text = f"the runs of at least {a.min_run} {g}s in a row in which each {dim(a.entity_dimension_id)} has any row"
+    elif operator == "cohort_retention":
+        g = grain(a.order_dimension_id)
+        others = [dim(x.dimension_id) for x in intent.group_by if x.dimension_id not in (a.order_dimension_id, a.entity_dimension_id)]
+        who = dim(a.entity_dimension_id)
+        text = (f"{who}s grouped into cohorts by the {g} of their first row, and for each cohort the share still with a row each {g} after "
+                f"(offset 0 is the cohort's own {g}; a {g} in which nobody in the cohort had a row is left out)")
+        text += f", for each {' and '.join(others)}" if others else ""
+        if is_restricted_dimension(contract, a.entity_dimension_id):
+            text += f"; each {who} is counted, never shown, and a cohort of {SUPPRESSED_REASON} is left out"
     elif operator == "state_transition":
         text = f"how many moved from each state to each state, under the certified rule {a.transition_id.replace('_', ' ')}"
     else:
