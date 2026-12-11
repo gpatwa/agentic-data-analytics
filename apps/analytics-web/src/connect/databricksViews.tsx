@@ -9,12 +9,12 @@ export function DatabricksStage() {
     <section className="gv-card cn-stage" aria-label="Where this stands" data-view="dbx-stage">
       <h2>Connect Databricks: your admin creates a read-only identity</h2>
       <p className="cn-stage-note" role="note">
-        This is in internal testing. The registration script ran on one test Databricks workspace; this screen and the way Compass stores the secret
+        This is in internal testing. The registration script ran on one test Databricks workspace; this screen and the way KoraIQ stores the secret
         have only run against fakes, and none of it has had a security review.
       </p>
       <p className="cn-small">
-        Your admin runs one file that creates a read-only service principal for exactly the tables you name and hands its secret straight to Compass, so
-        nothing is copied or pasted. Compass holds no admin credential, and never sees anyone&apos;s password.
+        Your admin runs one file that creates a read-only service principal for exactly the tables you name and hands its secret straight to KoraIQ, so
+        nothing is copied or pasted. KoraIQ holds no admin credential, and never sees anyone&apos;s password.
       </p>
     </section>
   );
@@ -81,7 +81,7 @@ export function DbxConnectedSummary(p: DbxConnectedSummaryProps) {
   return (
     <section className="gv-card" data-view="dbx-connected" aria-label="Connected">
       <h2>Step 4 of 4: Connected</h2>
-      <p>Compass can read the tables you named, and nothing else:</p>
+      <p>KoraIQ can read the tables you named, and nothing else:</p>
       <ul>{(p.checks.length ? p.checks.map((c) => c.table) : p.tables).map((t) => <li key={t}>Can read {t}</li>)}</ul>
       <h3>What to do next</h3>
       <ol className="cn-steps">
@@ -108,9 +108,9 @@ export interface DbxDetailsFormProps {
 
 export function DbxDetailsForm(p: DbxDetailsFormProps) {
   return (
-    <section className="gv-card" data-view="dbx-details" aria-label="What Compass may read">
-      <h2>Step 2 of 4: What may Compass read?</h2>
-      <p className="cn-small">Name one workspace, one catalog and the exact tables Compass may read, and the SQL warehouse it may use. Nothing is created yet.</p>
+    <section className="gv-card" data-view="dbx-details" aria-label="What KoraIQ may read">
+      <h2>Step 2 of 4: What may KoraIQ read?</h2>
+      <p className="cn-small">Name one workspace, one catalog and the exact tables KoraIQ may read, and the SQL warehouse it may use. Nothing is created yet.</p>
       <div className="cn-form">
         <label>Workspace hostname
           <input value={p.host} placeholder="e.g. dbc-1234abcd-5678.cloud.databricks.com" onChange={(e) => p.onChange('host', e.target.value)} />
@@ -121,7 +121,7 @@ export function DbxDetailsForm(p: DbxDetailsFormProps) {
         <label>Tables, one per line as SCHEMA.TABLE
           <textarea rows={4} value={p.tablesText} placeholder={'e.g. myschema.mytable (replace with your own tables)'} onChange={(e) => p.onChange('tablesText', e.target.value)} />
         </label>
-        <label>SQL warehouse Compass may use (by name)
+        <label>SQL warehouse KoraIQ may use (by name)
           <input value={p.warehouse} placeholder="e.g. the name shown under SQL Warehouses" onChange={(e) => p.onChange('warehouse', e.target.value)} />
         </label>
       </div>
@@ -184,7 +184,7 @@ export function DbxTrackChooser({ track, onChoose }: { track: Track; onChoose: (
       </div>
       <p className="cn-small">
         {track === 'enrol'
-          ? 'Your admin runs one file under their own Databricks sign-in. It creates the identity and sends its secret straight to Compass: nobody copies or sees the secret.'
+          ? 'Your admin runs one file under their own Databricks sign-in. It creates the identity and sends its secret straight to KoraIQ: nobody copies or sees the secret.'
           : 'Your admin runs the script below, then you paste the identity\'s application id and secret here once.'}
       </p>
     </section>
@@ -211,7 +211,7 @@ export function DbxEnrolPanel(p: DbxEnrolPanelProps) {
   return (
     <section className="gv-card" data-view="dbx-enrol" aria-label="The file your admin runs">
       <h2>Step 3 of 4: Run one file</h2>
-      <p>Your admin runs one file in a terminal, signed in to Databricks as themselves. It sets everything up and tells Compass; nobody copies a secret.</p>
+      <p>Your admin runs one file in a terminal, signed in to Databricks as themselves. It sets everything up and tells KoraIQ; nobody copies a secret.</p>
       <div className="cn-chosen" data-testid="chosen" role="group" aria-label="What you chose">
         <strong>You chose</strong>
         <dl>
@@ -223,9 +223,9 @@ export function DbxEnrolPanel(p: DbxEnrolPanelProps) {
         <p className="cn-small">The file is built from exactly these. If anything is wrong, press Back and change it before you get the file.</p>
       </div>
       <ul className="cn-small">
-        <li>It creates one read-only service principal. It can read only the {p.view.tables.length} table(s) you named in catalog {p.view.catalog} (USE CATALOG, USE SCHEMA and SELECT: no write, no grant option) and may use the SQL warehouse &apos;{p.view.warehouse_name}&apos;, which Compass never edits.</li>
+        <li>It creates one read-only service principal. It can read only the {p.view.tables.length} table(s) you named in catalog {p.view.catalog} (USE CATALOG, USE SCHEMA and SELECT: no write, no grant option) and may use the SQL warehouse &apos;{p.view.warehouse_name}&apos;, which KoraIQ never edits.</li>
         <li>The file is plain Python you can read first. It prints only short codes and writes nothing to disk. If any step fails it removes everything it created.</li>
-        <li>It works once, for 30 minutes. Compass holds no admin credential. To remove it later, run the same file with <code>--remove</code>, or use Remove after it is connected.</li>
+        <li>It works once, for 30 minutes. KoraIQ holds no admin credential. To remove it later, run the same file with <code>--remove</code>, or use Remove after it is connected.</li>
       </ul>
       <ol className="cn-steps cn-journey-steps">
         <li>
@@ -274,8 +274,8 @@ export function DbxEnrolPanel(p: DbxEnrolPanelProps) {
 export function DbxRemovedNote({ removal, applicationId }: { removal: DbxRemoval; applicationId: string }) {
   const command = removeCommand(applicationId);
   return (
-    <section className="gv-card" data-view="dbx-removed" aria-label="Access removed from Compass">
-      <h2>Compass can no longer connect</h2>
+    <section className="gv-card" data-view="dbx-removed" aria-label="Access removed from KoraIQ">
+      <h2>KoraIQ can no longer connect</h2>
       <p>{removal.note}</p>
       {command ? <p>To remove the identity and its grants from Databricks, your admin runs <code data-testid="remove-command">{command}</code> with the enrol file, or the removal script.</p>
         : <p>Your admin removes the identity and its grants with the removal script.</p>}
@@ -295,10 +295,10 @@ export interface DbxCredentialsProps {
 
 export function DbxCredentialsForm(p: DbxCredentialsProps) {
   return (
-    <section className="gv-card" data-view="dbx-credentials" aria-label="Give Compass the identity">
-      <h2>3. Give Compass the identity, once</h2>
+    <section className="gv-card" data-view="dbx-credentials" aria-label="Give KoraIQ the identity">
+      <h2>3. Give KoraIQ the identity, once</h2>
       <p className="cn-small">
-        The secret is sent once, stored in Compass&apos;s secret store and never shown again. If the check below fails, it is deleted.
+        The secret is sent once, stored in KoraIQ&apos;s secret store and never shown again. If the check below fails, it is deleted.
         You can also give it a new secret later by running the script&apos;s secret step again.
       </p>
       <div className="cn-form">
@@ -327,7 +327,7 @@ export function DbxResultPanel({ result, errorCode }: { result: DbxResult | null
     <section className="gv-card" data-view="dbx-result" aria-label="Connection check">
       <h2>{result.ok ? 'Connected and checked' : 'Not connected'}</h2>
       {result.ok ? (
-        <p>Compass read each table you named. It was not tested against anything your admin should <em>not</em> have granted; the script&apos;s own read-back does that.</p>
+        <p>KoraIQ read each table you named. It was not tested against anything your admin should <em>not</em> have granted; the script&apos;s own read-back does that.</p>
       ) : (
         <>
           <ErrorNotice code={result.code ?? 'connection_test_failed'} />
@@ -361,8 +361,8 @@ export function DbxRotatePanel(p: DbxRotatePanelProps) {
     <section className="gv-card" data-view="dbx-rotate" aria-label="Rotate the secret with one file">
       <h2>Rotate the secret for {p.host}</h2>
       <ul className="cn-small">
-        <li>Your admin runs one file under their own Databricks sign-in. It makes a new secret, sends it straight to Compass, and no one copies it.</li>
-        <li>Compass checks it can read every table with the new secret. Only then does the file delete the older secrets. If the check fails, the new secret is deleted and the connection is as it was.</li>
+        <li>Your admin runs one file under their own Databricks sign-in. It makes a new secret, sends it straight to KoraIQ, and no one copies it.</li>
+        <li>KoraIQ checks it can read every table with the new secret. Only then does the file delete the older secrets. If the check fails, the new secret is deleted and the connection is as it was.</li>
         <li>It works once, for 30 minutes.</li>
       </ul>
       {!p.file && <button onClick={p.onIssue} disabled={p.busy}>Get the file</button>}
@@ -420,10 +420,10 @@ export function DbxConnections(p: DbxConnectionsProps) {
             <div className="cn-warm" data-warm-up={c.warm_up}>
               <label>
                 <input type="checkbox" checked={c.warm_up} disabled={p.busy || p.canManage === false} onChange={(e) => p.onWarmUp?.(c.connection_id, e.target.checked)} />
-                {' '}Warm this warehouse when someone opens Compass
+                {' '}Warm this warehouse when someone opens KoraIQ
               </label>
               <p className="cn-small">
-                When this is on, opening Compass after a quiet period runs a few short read-only queries on your warehouse, and starts it if it was stopped. That uses warehouse time
+                When this is on, opening KoraIQ after a quiet period runs a few short read-only queries on your warehouse, and starts it if it was stopped. That uses warehouse time
                 on your account. It is off unless you turn it on, and it adds no access: the queries use this connection's own read-only access.
               </p>
             </div>
@@ -446,7 +446,7 @@ export function DbxConnections(p: DbxConnectionsProps) {
           )}
           {p.confirming === c.connection_id && (
             <div role="alertdialog" aria-label="Confirm removal">
-              <p>Compass will stop using this connection and delete its secret now. Your admin removes the principal and grants with the removal script.</p>
+              <p>KoraIQ will stop using this connection and delete its secret now. Your admin removes the principal and grants with the removal script.</p>
               <button onClick={() => p.onRemove(c.connection_id)} disabled={p.busy}>Yes, remove it</button>
               <button onClick={() => p.onAskRemove(null)}>Keep it</button>
             </div>

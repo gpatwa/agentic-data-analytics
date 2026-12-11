@@ -19,7 +19,7 @@ import {
 import type { ProductSetupView, RunView, ScriptView } from './types';
 
 const script: ScriptView = {
-  reg_suffix: 'a1b2c3d4', summary: ['Register Compass once.'], statements: ['CREATE ROLE R', 'GRANT SELECT ON TABLE "A"."B"."C" TO ROLE R WITH GRANT OPTION'],
+  reg_suffix: 'a1b2c3d4', summary: ['Register KoraIQ once.'], statements: ['CREATE ROLE R', 'GRANT SELECT ON TABLE "A"."B"."C" TO ROLE R WITH GRANT OPTION'],
   teardown: ['DROP ROLE R'], digest: 'ab12cd34'.repeat(8),
 };
 const setup = (status: ProductSetupView['status']): ProductSetupView => ({
@@ -104,7 +104,7 @@ test('a finished run is described honestly', () => {
   const wrong = describeRun(run({ ok: false, code: 'wrong_account', connection_status: 'removed', created: [] }));
   assert.equal(wrong.tone, 'bad');
   assert.match(wrong.title, /different Snowflake account/);
-  assert.match(describeRun(run({ ok: false, code: 'setup_step_3:RuntimeError', leftovers: ['role R'] })).detail, /Compass could not remove: role R/);
+  assert.match(describeRun(run({ ok: false, code: 'setup_step_3:RuntimeError', leftovers: ['role R'] })).detail, /KoraIQ could not remove: role R/);
 });
 
 test('error lookup ignores a detail after a colon and a step number, and falls back to quoting the code', () => {

@@ -64,7 +64,7 @@ export function validateDetails(input: DetailsInput): string[] {
 /** The text an admin runs. The header carries the digest so the screen, the file and the record can be compared. */
 export function scriptText(setup: SetupView): string {
   return [
-    `-- Compass Connect setup for ${setup.host}`,
+    `-- KoraIQ Connect setup for ${setup.host}`,
     `-- Digest ${setup.digest}`,
     '-- Run once, as ACCOUNTADMIN or a role that can create roles, users, warehouses and resource monitors.',
     '-- It creates one read-only role and one service user. It changes nothing else.',
@@ -75,7 +75,7 @@ export function scriptText(setup: SetupView): string {
 }
 
 export function teardownText(statements: string[], digest: string, host: string): string {
-  return [`-- Compass Connect removal for ${host}`, `-- Digest ${digest}`, '', ...statements.map((statement) => `${statement};`), ''].join('\n');
+  return [`-- KoraIQ Connect removal for ${host}`, `-- Digest ${digest}`, '', ...statements.map((statement) => `${statement};`), ''].join('\n');
 }
 
 export const scriptFilename = (setup: SetupView) => `compass-connect-${setup.account}-${setup.digest.slice(0, 8)}.sql`;
