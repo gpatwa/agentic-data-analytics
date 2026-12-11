@@ -627,6 +627,12 @@ milestones:
       approved_at: 2026-12-11
       scope: "Merge PR #224 (WP-G2, policy P1: a restricted person id only as the hidden entity of a per-person metric, consecutive_periods or the new cohort_retention operator; groups under 10 people dropped with a stated reason on the served, data-plane and certifier paths; restricted column names removed from prompts) and PR #225 (WP-F1: offline pattern question sets, recorded replies, report; no runtime change) into main once green. Not decided by this approval: whether the 10-person floor for streaks should count only the people with a streak (as built, everyone in the group counts). Does NOT certify any contract, change the minimum group size, or enable standard answers, fix-my-query or list answers anywhere."
       record: "Shown the coordinator's review (PR #224 full suite 3,786 passed, 0 failed, 13 of 13 checks; PR #225 3,772 passed, 0 failed, 10 of 10 checks), the owner replied \"Yes, merge both\"."
+    worker_pull_requests_merge_232:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Merge PR #232 (WP-E7: coverage and echo hardening from the F1 findings; compare_snapshots no longer accounts new, added, removed or gone; a history join without profiled evidence is a typed refusal) into main once green. Does NOT certify any contract, loosen any guard test (P09's second phrasing stays refused), or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review of PR #232 (full suite 3,817 passed, 0 failed; all GitHub checks green), the owner replied \"Yes, merge it\" on 2026-12-11; asked whether to record that approval here, the owner replied \"Yes, record the #232 approval\"."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
