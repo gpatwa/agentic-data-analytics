@@ -621,6 +621,12 @@ milestones:
       approved_at: 2026-12-10
       scope: "Merge PR #221 (WP-E6: serve the nine analysis operators on the certified path, with a plain-Python result check per operator that blocks a failed answer and the operator in plain words in confirmation and evidence; removes the ontology:analysis_not_served refusal) into main once green. Does NOT certify any contract, change any guard, or enable standard answers, fix-my-query or list answers anywhere."
       record: "Shown the coordinator's review of PR #221 (full suite 3,764 passed, 0 failed; ruff clean; 13 of 13 checks green), the owner replied \"Yes, merge it\"."
+    worker_pull_requests_merge_224_225:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Merge PR #224 (WP-G2, policy P1: a restricted person id only as the hidden entity of a per-person metric, consecutive_periods or the new cohort_retention operator; groups under 10 people dropped with a stated reason on the served, data-plane and certifier paths; restricted column names removed from prompts) and PR #225 (WP-F1: offline pattern question sets, recorded replies, report; no runtime change) into main once green. Not decided by this approval: whether the 10-person floor for streaks should count only the people with a streak (as built, everyone in the group counts). Does NOT certify any contract, change the minimum group size, or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review (PR #224 full suite 3,786 passed, 0 failed, 13 of 13 checks; PR #225 3,772 passed, 0 failed, 10 of 10 checks), the owner replied \"Yes, merge both\"."
     duckdb_warehouse_complete:
       status: approved
       approved_by: user
