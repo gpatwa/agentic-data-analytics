@@ -53,6 +53,7 @@ _FILTER_STEMS = frozenset(stem(w) for w in FILTER_WORDS)
 # are no longer an operator's words: a time range or compare_snapshots' own periods must account them. "within", "for each", "in each" and "per"
 # before a grouped dimension are accounted for a partitioning operator only when that dimension is its partition. "total" counts for a running total
 # or a share only when the question also says running/cumulative or share/percent; "over" for a change only in "month over month" or "over the previous".
+# "new", "added", "removed" and "gone" are no longer compare_snapshots' words: "which cities are new" selects rows, and the operator returns them all.
 OPERATOR_WORDS_VERSION = "operator-words-v2"
 _CALENDAR = frozenset(
     """january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec
@@ -67,7 +68,7 @@ OPERATOR_WORDS = {
     "rank": SORT_WORDS | frozenset("rank ranks ranked ranking position place".split()),
     "change_vs_previous": _RELATIVE_TIME | frozenset("change changes changed growth grew grow increase increased decrease decreased difference vs versus compared "
                                                      "period".split()),
-    "compare_snapshots": frozenset("compare compared comparison versus vs between against changed added removed new gone from".split()),
+    "compare_snapshots": frozenset("compare compared comparison versus vs between against changed from".split()),
     "consecutive_periods": frozenset("consecutive row straight streak streaks run runs successive least minimum".split()),
     "cohort_retention": _RELATIVE_TIME | frozenset("cohort cohorts retention retained retain retaining still active came back return returned returning "
                                                    "first share percent each".split()),

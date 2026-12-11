@@ -40,7 +40,7 @@ Workers in different lanes touch different files, so lanes run in parallel. WPs 
 | **B, SQL checks** (gates approved) | `app/execution/validation.py`, `app/execution/join_guard.py`, `tests/test_standard_sql_probes.py`, `tests/test_join_guard.py` | WP-B1 W2b functions → WP-B2 J1b self-joins and recursion cap |
 | **C, evaluation** | `reference_stack/e2e_standard_eval.py`, `reference_stack/e2e_standard_live.py`, `reference_stack/e2e_recorded/*` | WP-C1 G4 evaluation upgrade |
 | **D, data** | `reference_stack/synthetic/*`, new `reference_stack/synthetic_star_contract.py` | WP-D1 synthetic star schema → WP-D2 licence check (Haiku, research only) |
-| **E, certified path** | `packages/platform_contracts/semantic.py`, `packages/platform_contracts/analytics_intent.py`, `app/compiler/*`, `app/runtime/intent_node.py` | WP-E1 J2 contract v-next → WP-E2 J3 compiler joins → WP-E3 W1a operators → WP-E4 W1b operators → WP-E5 J6 as-of history → WP-E6 serve the operators |
+| **E, certified path** | `packages/platform_contracts/semantic.py`, `packages/platform_contracts/analytics_intent.py`, `app/compiler/*`, `app/runtime/intent_node.py` | WP-E1 J2 contract v-next → WP-E2 J3 compiler joins → WP-E3 W1a operators → WP-E4 W1b operators → WP-E5 J6 as-of history → WP-E6 serve the operators → WP-E7 coverage and echo hardening |
 | **F, question sets** | new `reference_stack/e2e_patterns_eval.py`, `reference_stack/e2e_recorded/patterns_*.json` | WP-F1 J4 multi-table and pattern question sets (after D1, B1, E2 and E3) |
 | **G, policy features and later** | as named | WP-G2 P1 restricted ids as keys (after E3, E4); WP-G3 P2 list answers (after A1); WP-G1 and WP-G4 need a design or the owner first |
 
@@ -270,7 +270,7 @@ Offline S2 is unchanged (30/30).
 ### WP-E5: as-of history joins (J6) · Sonnet · not gated (build)
 **Do:** a join with `history` compiles to a range join: the event time is at or after valid_from and before valid_to. Test it on WP-D1's restaurant city change: sales by city as of the order date, against sales by current city.
 
-### WP-E6: serve the analysis operators on the certified path · Opus · not gated (build) · IN PROGRESS
+### WP-E6: serve the analysis operators on the certified path · Opus · not gated (build) · MERGED (PR 221)
 WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent with an `analysis` (`ontology:analysis_not_served`). The reason: the result checks only reconcile a plain metric-by-grouping result, and the confirmation and evidence text leave the operator out.
 
 **Do:**
@@ -282,12 +282,19 @@ WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent
 
 **Acceptance tests:** per operator, a DuckDB end-to-end run through the certified path (recorded intents, local fake provider) checked against an independent DuckDB statement; per operator, a deliberately wrong result fails its check; the confirmation and evidence text appear; the control query for an analysis intent drops the analysis.
 
+### WP-E7: coverage and echo hardening from F1 · Opus · not gated (build) · IN REVIEW (2026-12-11)
+The fix lane for WP-F1's findings. Only stricter on coverage; the echo check accepts a reading it refused only where the words are a certified name.
+1. **Coverage (`operator-words-v2`, `app/runtime/intent_coverage.py`):** calendar names and "between" are accounted only by a time range or compare_snapshots' own periods; "total" counts for a running total or a share only with a running or share word; "within / for each / in each / per <grouped dimension>" is accounted for rank, share and top-N only when that dimension is the partition, and refused otherwise; "over" counts for a change only in "month over month" or "over the previous". Probes: 6 of 6 caught (WP-F1: 3).
+2. **Echo (`app/runtime/intent_echo.py`):** a grouping phrase that is word for word a certified name of a grouped dimension, or of a rank's metric, is read in full (up to four words, "order" kept); a filter is also accounted by its dimension's certified name. Left: a plain sort "by order value" is still refused (a guard test requires it).
+3. **A refused join** (`unsafe_join`, including a history join with no profiled evidence) is a refusal (`unsupported_request`) with plain words, not "The run failed."; the join still does not run.
+F1 offline, certified path: 31 → 33 of 78 asks correct (no first phrasing lost; P05 and P13 second phrasings gained); standard 74 and both paths 76 unchanged; 0 wrong numbers; 20 of 20 planted wrong answers flagged. Tests: `tests/test_intent_coverage_operators.py`, `tests/test_intent_echo_e7.py`, `tests/test_history_join_refusal.py`, `tests/test_patterns_eval.py`. Open, for the security review: the WITH-step self-join in the pairs query.
+
 ---
 
 ## Lane F: question sets
 
-### WP-F1: multi-table and pattern question sets (J4) · Sonnet · not gated offline; a live run needs the owner's go-ahead · BUILT OFFLINE, in review
-**Status (2026-12-10):** built offline, not merged, no live run. `reference_stack/e2e_patterns_eval.py`, `e2e_recorded/patterns_*.json`, `tests/test_patterns_eval.py`, report `docs/evaluation/pattern-question-sets-f1-report.md`. 39 questions in 14 families, 12 refusals, 20 planted wrong answers (all flagged), 6 coverage-word probes (3 caught). Recorded replies, not a model.
+### WP-F1: multi-table and pattern question sets (J4) · Sonnet · not gated offline; a live run needs the owner's go-ahead · MERGED (PR 225)
+**Status (2026-12-10):** built offline, merged in PR 225, no live run. WP-E7 fixed its coverage and history-join findings (probes now 6 of 6). `reference_stack/e2e_patterns_eval.py`, `e2e_recorded/patterns_*.json`, `tests/test_patterns_eval.py`, report `docs/evaluation/pattern-question-sets-f1-report.md`. 39 questions in 14 families, 12 refusals, 20 planted wrong answers (all flagged), 6 coverage-word probes (3 caught). Recorded replies, not a model.
 **Do:** `reference_stack/e2e_patterns_eval.py`, modelled on `e2e_standard_eval.py`, over WP-D1's data.
 1. **About 40 questions**, at least one per pattern family in the research doc's table: joins, top N, share, running, change, streaks, sessions, cohorts (aggregate-level only, until P1), pairs (after B2), date spine (after B1), percentiles, de-duplication, as-of. Each has 2 phrasings and a plain-Python key.
 2. **12 refusal questions**, including many-to-many, a person-level list (until P2) and a restricted id.
@@ -300,8 +307,8 @@ WP-E3 and WP-E4 compile the operators, but the certified path refuses any intent
 
 ## Lane G: policy features (approved 2026-12-09) and later work
 
-### WP-G2: restricted ids as grouping keys (P1) · Sonnet · policy approved (`restricted_ids_as_partition_keys`) · BUILT, in review (2026-12-10)
-**Status (2026-12-10):** built and in review, not merged. `app/compiler/restricted_keys.py` holds the policy entry, the minimum of 10 and the executor's suppression step. Allowed: a restricted id as the entity of a `per_entity` metric asked on its own, of `consecutive_periods` (which then returns how many people had a run, never who), and of the new `cohort_retention` operator (months, quarters or years). Each output group carries a hidden `COUNT(DISTINCT key)`; the executor drops groups under 10 and the column, and the answer says how many groups were left out ("fewer than 10 people"). Still refused: grouping by, filtering on, sorting by or selecting a restricted field; any other operator over it; an operator over a per-person metric; a per-person metric beside another metric. Not built: funnels (no funnel operator exists yet). Tests: `tests/test_restricted_partition_keys.py`.
+### WP-G2: restricted ids as grouping keys (P1) · Sonnet · policy approved (`restricted_ids_as_partition_keys`) · MERGED (PR 224)
+**Status (2026-12-10):** built, merged in PR 224. `app/compiler/restricted_keys.py` holds the policy entry, the minimum of 10 and the executor's suppression step. Allowed: a restricted id as the entity of a `per_entity` metric asked on its own, of `consecutive_periods` (which then returns how many people had a run, never who), and of the new `cohort_retention` operator (months, quarters or years). Each output group carries a hidden `COUNT(DISTINCT key)`; the executor drops groups under 10 and the column, and the answer says how many groups were left out ("fewer than 10 people"). Still refused: grouping by, filtering on, sorting by or selecting a restricted field; any other operator over it; an operator over a per-person metric; a per-person metric beside another metric. Not built: funnels (no funnel operator exists yet). Tests: `tests/test_restricted_partition_keys.py`.
 **Starts after:** WP-E3 and WP-E4, since it applies inside certified operators. **Do:**
 1. **Allow a restricted field as a partition key only:**
    - as a `per_entity` entity (WP-E1/E2), for example orders per customer, averaged;

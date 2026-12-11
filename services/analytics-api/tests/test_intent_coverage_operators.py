@@ -90,6 +90,8 @@ def test_compare_snapshots_accounts_only_its_own_months():
         "first_period": "2025-01-01T00:00:00", "second_period": "2025-12-01T00:00:00"})
     assert left("Compare the number of orders for every order city between the months January 2025 and December 2025.", compare) == []
     assert left("Compare the number of orders for every order city between the months March 2025 and December 2025.", compare) == ["march"]
+    # "new" selects the added cities; the operator returns every city with a status, so the word is not accounted (WP-F1 W1, without its "with")
+    assert left("Which order cities are new in December 2025 compared to January 2025?", compare) == ["new"]
 
 
 # ---- W4: "for each / within / in each / per <dimension>" needs that dimension as the partition --------------------------------------------------

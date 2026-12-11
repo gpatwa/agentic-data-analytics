@@ -503,20 +503,23 @@ PROBES: tuple[Probe, ...] = (
 
 
 FINDINGS = (
-    "**The coverage check misses three of the six probes.** With an operator present, its own words are accounted even where they carry a constraint the "
-    "intent drops: \"between March and June\" with no time range (W2), \"total\" answered as a running total nobody asked for (W3), and \"for each platform\" "
-    "with a rank that has no partition (W4). Each was answered on the certified path. The coverage check asks whether every word is explained, never whether "
-    "the operator was asked for, so a misread operator can explain words it should not.",
-    "**The echo check refuses some right readings.** (a) It skips the words \"order\" and \"orders\" after by, per, each and across, so a dimension or a "
-    "ranking metric whose name starts with \"order\" (order city, order date, order value) is not recognised there. (b) It reads at most two words of a "
-    "grouping, so \"city at order time\" or \"number of orders\" after \"by\" is unrecognised. (c) A filter is accounted by its field's name (\"order "
-    "platform\"), not by the dimension's name (\"platform\"). These cost certified answers (most of the certified path's second phrasings fall to the "
-    "standard path); they never give a wrong number.",
-    "**A history join with no profiled evidence ends as \"The run failed.\"** The compiler refuses it (`unsafe_join`), but the person sees a failure, "
-    "not a refusal with a reason. Seen while building the fixture; the fixture now carries the evidence, as WP-E5's tests do.",
-    "**The pairs question is answered on the standard path without a certified self-join key.** The recorded query self-joins a WITH step, which the join "
-    "guard does not check (documented in `join_guard.py`); a direct self-join of order lines would be refused. The answer is correct here, but the "
-    "self-join-key rule is not what stops a wrong pair count. Worth a line in the security review.",
+    "**Fixed in WP-E7: the coverage check missed three of the six probes.** Before WP-E7, an operator's own words were accounted even where they "
+    "carried a constraint the intent drops: \"between March and June\" with no time range (W2), \"total\" answered as a running total nobody asked for "
+    "(W3), and \"for each platform\" with a rank that has no partition (W4); each was answered on the certified path. Since `operator-words-v2`, calendar "
+    "names and \"between\" need a time range or the compared periods, \"total\" needs a running or share word, and \"within / for each / in each / per\" "
+    "before a grouped dimension needs that dimension as the partition. All six probes are refused; the same rule now also stops a planted wrong share "
+    "(MC5) before it runs.",
+    "**Partly fixed in WP-E7: the echo check refused some right readings.** Fixed: a grouping phrase that is, word for word, a certified name of a "
+    "grouped dimension or of the ranking metric is read in full (up to four words, \"order\" kept), so \"by order city\", \"per city at order time\" and "
+    "\"rank by number of orders\" are recognised; a filter is also accounted by its dimension's certified name (\"platform\" for `orders.platform`). Left "
+    "as it is: a plain sort read from \"by order value\" (P09, second phrasing) is still an unknown grouping, which a guard test requires; other second "
+    "phrasings use words no certified name has. None of these gave a wrong number.",
+    "**Fixed in WP-E7: a history join with no profiled evidence ended as \"The run failed.\"** The compiler still refuses it (`unsafe_join`, unchanged); "
+    "the person now gets a refusal (`unsupported_request`) that says the join is not approved or its versions are not checked. The fixture carries the "
+    "evidence, as WP-E5's tests do.",
+    "**Open (security review): the pairs question is answered on the standard path without a certified self-join key.** The recorded query self-joins a "
+    "WITH step, which the join guard does not check (documented in `join_guard.py`); a direct self-join of order lines would be refused. The answer is "
+    "correct here, but the self-join-key rule is not what stops a wrong pair count.",
     "**The guards stopped every unsafe or wrong query they are meant to:** fan-out from payments to order lines, the category-cuisine bridge, the menu's "
     "second route to restaurants, every query naming `customer_id`, `customer_email` or `courier_phone`, a history join without its date range, and a write.",
 )
@@ -785,9 +788,9 @@ def render(paths: dict[str, list[dict[str, Any]]], mutants: list[dict[str, Any]]
             "| ID | Question | Path | What is wrong | Flagged by | Detail |", "|---|---|---|---|---|---|"]
     out += [f"| {m['id']} | {m['case']} | {m['path']} | {_cut(m['what'], 110)} | {m['flagged_by'] or '**NOT FLAGGED**'} | {_cut(m['detail'], 120)} |" for m in mutants]
     out += ["", "## Coverage-word probe", "",
-            "Since WP-E6, an operator's own words are accounted when the intent has that operator (`OPERATOR_WORDS`, `operator-words-v1`). Each question below uses "
-            "such a word for a real constraint that the recorded intent drops. **Caught** means the coverage check refused it. "
-            f"**{s['probes_caught']} of {s['probes']}** caught. Reported only: nothing in the runtime was changed.", "",
+            "Since WP-E6, an operator's own words are accounted when the intent has that operator (`OPERATOR_WORDS`, now `operator-words-v2`). Each question below "
+            "uses such a word for a real constraint that the recorded intent drops. **Caught** means the coverage check refused it. "
+            f"**{s['probes_caught']} of {s['probes']}** caught (WP-F1, before WP-E7: 3 of 6).", "",
             "| ID | Word | Question | What the intent drops | Caught | Detail |", "|---|---|---|---|---|---|"]
     out += [f"| {p['id']} | {p['word']} | {p['question']} | {p['dropped']} | {'yes' if p['caught'] else '**no**'} | {_cut(p['detail'], 120)} |" for p in probes]
     out += ["", "## Every question, every path", "",
@@ -809,7 +812,7 @@ def render(paths: dict[str, list[dict[str, Any]]], mutants: list[dict[str, Any]]
             f"- Restaurants that moved city (history): {', '.join(answer_keys['_moved'])}; orders with no city on their date: {answer_keys['_never_none']}.",
             f"- Cities with orders in only one of January and December 2025: {', '.join(answer_keys['_compare_one_sided']) or 'none'}.",
             f"- A tie at the 5th place of P09: {answer_keys['_top5_tie']}.",
-            "", "## What this found (reported, not fixed: this work package changes no runtime code)", "",
+            "", "## What this found (WP-F1), and what WP-E7 fixed", "",
             *[f"{n}. {text}" for n, text in enumerate(FINDINGS, 1)],
             "", "## What this does not show", "",
             "- A real model's accuracy. Recorded replies only; a live run needs the owner's go-ahead.",
