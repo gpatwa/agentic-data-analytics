@@ -87,10 +87,13 @@ _MONTHS = ("january february march april may june july august september october 
            "jan feb mar apr may jun jul aug sep oct nov dec".split())
 
 
-def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontology: OntologySnapshot, *, operator_terms: tuple[str, ...] = ()) -> list[int]:
+def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontology: OntologySnapshot, *, operator_terms: tuple[str, ...] = (),
+                          field_dimensions: dict[str, tuple[str, ...]] | None = None) -> list[int]:
     """Positions (in `tokens(question)`) of content words the intent does not account for. Empty means the question is fully covered.
 
-    `operator_terms`: certified phrases the intent's analysis operator stands for (a state rule's state names); used only with an operator."""
+    `operator_terms`: certified phrases the intent's analysis operator stands for (a state rule's state names); used only with an operator.
+    `field_dimensions`: field id -> the certified dimensions that read that field (from the contract); a filter on the field is also accounted by
+    those dimensions' certified names ("platform" for a filter on `orders.platform`), never by any other dimension's."""
     toks = tokens(question or "")
     stems = [stem(t) for t in toks]
     terms = _terms(ontology)
@@ -116,6 +119,9 @@ def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontolo
     for item in intent.filters:
         for phrase in terms.get(item.field_id, {normalize_term(item.field_id)}):
             cover(phrase)
+        for dimension in (field_dimensions or {}).get(item.field_id, ()):
+            for phrase in terms.get(dimension, ()):
+                cover(phrase)
         for value in item.values:
             cover(" ".join(stem(t) for t in tokens(str(value))))
     if intent.group_by:
