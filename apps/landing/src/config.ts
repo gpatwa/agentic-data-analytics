@@ -5,5 +5,5 @@ const env = (import.meta as unknown as { env?: Record<string, string | undefined
 export const APP_URL = env.VITE_APP_URL ?? 'https://white-coast-0195be70f.2.azurestaticapps.net';
 /** Where pilot requests go. */
 export const PILOT_MAILTO =
-  env.VITE_PILOT_MAILTO ?? 'mailto:demo@kavachiq.com?subject=Compass%20pilot%20request';
+  env.VITE_PILOT_MAILTO ?? 'mailto:demo@kavachiq.com?subject=KoraIQ%20pilot%20request';
 export const SITE_URL = env.VITE_SITE_URL ?? 'https://compass.example.com';
