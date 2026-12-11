@@ -1,6 +1,6 @@
 # Landing page messaging review (for CEO, Founder, CPO, CMO)
 
-Status: **Review brief, not an approval.** Prepared by the implementing agent. Nothing here is signed off; each decision below needs a named person's answer in their own words. Live page: https://salmon-ground-06555890f.4.azurestaticapps.net/welcome (source: `apps/landing/src/pages/Landing.tsx`, a separate marketing site from the product apps).
+Status: **Review brief, not an approval.** Prepared by the implementing agent. Nothing here is signed off; each decision below needs a named person's answer in their own words. Live page: https://analytics.koraiq.dev/welcome (Cloudflare; the Azure Static Web App was retired 2026-12-11) (source: `apps/landing/src/pages/Landing.tsx`, a separate marketing site from the product apps).
 
 ## What the page says today
 
@@ -114,7 +114,7 @@ Changes, each limited to evidence and each non-shipped item labelled with a stat
 
 Not claimed, and why: Snowflake or Databricks "support" (only our own sandboxes), any accuracy percentage on real data, "minutes to value", certifications, customers, MCP or agent integrations (not mounted), that synonyms or the coverage check are live, and anything about competitors.
 
-**Open items for the owner:** (1) the FAQ "Does Compass build the ontology automatically?" and the older sentence that Compass "can read dbt and OpenMetadata metadata" in pilot predate this update; the 2026-11-13 note above records those paths as implemented locally on fakes, so confirm that wording is still true. (2) The FAQ points to a "current security and evidence summary" on request: make sure one exists before publishing, because the new sections invite the question. (3) Publishing is a separate manual deploy (`deploy-landing-azure.yml`); merging this change does not publish it.
+**Open items for the owner:** (1) the FAQ "Does Compass build the ontology automatically?" and the older sentence that Compass "can read dbt and OpenMetadata metadata" in pilot predate this update; the 2026-11-13 note above records those paths as implemented locally on fakes, so confirm that wording is still true. (2) The FAQ points to a "current security and evidence summary" on request: make sure one exists before publishing, because the new sections invite the question. (3) Publishing was then a separate manual deploy (`deploy-landing-azure.yml`). Since 2026-12-11 the landing site is on Cloudflare and every merge to `main` that changes it is published automatically (`deploy-landing-cloudflare.yml`).
 
 ## Update 2026-12-07: two answer paths (S4 of `docs/design/TWO_ANSWER_PATHS_STRATEGY.md`, ADR-ADS-010)
 
