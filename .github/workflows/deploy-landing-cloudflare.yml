@@ -1,14 +1,23 @@
 name: Deploy Public Landing to Cloudflare
 
-# Manual only. Publishes apps/landing/dist as a Cloudflare Worker with static assets (apps/landing/wrangler.jsonc).
-# Needs, in the main-only `pilot-deploy` environment (set by the owner, never by an agent):
-#   secret   CLOUDFLARE_API_TOKEN   the "Edit Cloudflare Workers" token template, limited to this account and the koraiq.dev zone
-#   variable CLOUDFLARE_ACCOUNT_ID
-#   variable CLOUDFLARE_SITE_URL    canonical origin: https://analytics.koraiq.dev
+# Publishes apps/landing/dist as a Cloudflare Worker with static assets (apps/landing/wrangler.jsonc) at
+# https://analytics.koraiq.dev, then checks the live site.
 #
-#   mode deploy  build the landing bundle and publish it
+# Runs by itself on every push to main that changes the landing site or this workflow. It can also be started by hand:
+#   mode deploy  build, publish and smoke-test the live site
 #   mode verify  only check that the token can sign in to the account
+#
+# One-time setup, done by the owner with scripts/bootstrap_cloudflare_landing.sh (an agent never sets these):
+#   secret   CLOUDFLARE_API_TOKEN   "Edit Cloudflare Workers" template, limited to the account and the koraiq.dev zone
+#   variable CLOUDFLARE_ACCOUNT_ID
+#   variable CLOUDFLARE_SITE_URL    optional; defaults to https://analytics.koraiq.dev
+# Until the setup is done, automatic runs skip the deploy with a warning instead of failing.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/landing/**"
+      - ".github/workflows/deploy-landing-cloudflare.yml"
   workflow_dispatch:
     inputs:
       mode:
@@ -23,26 +32,41 @@ on:
 permissions:
   contents: read
 
+# One deploy at a time; a newer push waits rather than racing an older one.
+concurrency:
+  group: deploy-landing-cloudflare
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Build and publish landing page
     runs-on: ubuntu-latest
     environment: pilot-deploy
     env:
-      MODE: ${{ inputs.mode }}
+      MODE: ${{ inputs.mode || 'deploy' }}
       SITE_URL: ${{ vars.CLOUDFLARE_SITE_URL || 'https://analytics.koraiq.dev' }}
     steps:
-      - uses: actions/checkout@v4
       - name: Check configuration
+        id: config
         env:
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          test "$HAS_TOKEN" = "true" || { echo "CLOUDFLARE_API_TOKEN secret is not set in pilot-deploy"; exit 1; }
-          test -n "$ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID variable is not set"; exit 1; }
+          if [ "$HAS_TOKEN" = "true" ] && [ -n "$ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          msg="Cloudflare is not set up yet: run scripts/bootstrap_cloudflare_landing.sh once (CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable in pilot-deploy)."
+          if [ "$EVENT" = "push" ]; then
+            echo "::warning::$msg Skipping this automatic deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "::error::$msg"; exit 1
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
       - name: Verify the token
-        if: env.MODE == 'verify'
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'verify'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -51,25 +75,25 @@ jobs:
           workingDirectory: apps/landing
           command: whoami
       - uses: actions/setup-node@v4
-        if: env.MODE == 'deploy'
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'deploy'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/landing/package-lock.json
       - name: Install dependencies and the prerender browser
-        if: env.MODE == 'deploy'
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'deploy'
         working-directory: apps/landing
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Build landing bundle
-        if: env.MODE == 'deploy'
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'deploy'
         working-directory: apps/landing
         run: |
           VITE_SITE_URL="$SITE_URL" npm run build
           test -f dist/welcome/index.html
       - name: Deploy to Cloudflare
-        if: env.MODE == 'deploy'
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'deploy'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -77,3 +101,21 @@ jobs:
           wranglerVersion: "4"
           workingDirectory: apps/landing
           command: deploy
+      - name: Smoke-test the live site
+        if: steps.config.outputs.ready == 'true' && env.MODE == 'deploy'
+        run: |
+          set -uo pipefail
+          # The first deploy also creates the DNS record and certificate, which can take a few minutes: retry for ~10 min.
+          check() {
+            local body
+            body="$(curl -fsSL --max-time 15 "$SITE_URL$1")" || return 1
+            [ -z "$2" ] || grep -q "$2" <<<"$body"
+          }
+          for attempt in $(seq 1 40); do
+            if check /welcome 'id="hero-heading"' && check / 'id="hero-heading"' && check /solutions/data '' \
+              && check /robots.txt "$SITE_URL/sitemap.xml" && check /sitemap.xml "$SITE_URL/welcome"; then
+              echo "Live site OK: $SITE_URL (attempt $attempt)"; exit 0
+            fi
+            echo "Not ready yet (attempt $attempt); retrying in 15s"; sleep 15
+          done
+          echo "::error::$SITE_URL did not serve the expected pages after ~10 minutes"; exit 1
