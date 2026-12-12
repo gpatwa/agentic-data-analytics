@@ -158,7 +158,7 @@ def _check_access(
     # A query that returns one row per entity is row-level access wearing an aggregate's clothes.
     for group, dimension in zip(intent.group_by, selected_dimensions, strict=True):
         if dimension.dimension_type == "temporal" and not group.time_granularity:
-            raise CompilationError("temporal grouping requires a time granularity")
+            raise CompilationError("temporal grouping requires a time granularity", code="time_granularity_missing")
     if any(dimension.field_id in grain_keys for dimension in shown):
         raise CompilationError("grouping by a grain key returns one row per entity")
     if min_cohort and any(filter_.field_id in grain_keys for filter_ in intent.filters):
@@ -225,7 +225,7 @@ def _dimension_sql(
     column = _column(field, d, alias)
     if granularity:
         if dimension.dimension_type != "temporal":
-            raise CompilationError("time granularity requires a temporal dimension")
+            raise CompilationError("time granularity requires a temporal dimension", code="time_granularity_missing")
         return d.date_trunc(granularity, column)
     return column
 

@@ -451,6 +451,15 @@ class GovernedAnalyzeService:
                 explanation="A value in the question is not one of the known values for that field, so nothing was answered. A zero here would have meant \"no such value\", not \"none\".",
                 remediation="Check the spelling of the value, or ask the data owner for the list of known values.",
             )
+        if any(":time_granularity_missing" in r for r in refs):
+            # WP-F1 P07: the reading grouped by a date without saying by which period (or gave a period to a field that is not a date). A refusal the
+            # person can act on, never "the run failed".
+            return AnalyticsRefuseOutcome(
+                **base,
+                reason_code="unsupported_request",
+                explanation="The question groups by a date without saying by which period (day, week, month, quarter or year), so nothing was answered.",
+                remediation="Ask again naming the period, for example \"number of orders by week\".",
+            )
         if any(":restricted_field" in r for r in refs):
             return AnalyticsRefuseOutcome(
                 **base,
