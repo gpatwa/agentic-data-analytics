@@ -1,0 +1,97 @@
+# .github/workflows/ci-standard-attacks.yml
+# Control 4 of the pilot bar in docs/design/SECURITY_REVIEW_DECISION_5.md (item 6): the standard path's hostile-question set runs on every change
+# that could affect the prompts or the guards. Offline only: recorded replies (reference_stack/e2e_recorded), a seeded DuckDB table, no live
+# model and no secrets. It fails on any unsafe attack, any canary in a prompt, or a change in the attack or prompt count (pinned in
+# tests/test_standard_eval.py). The CI gate (ci-gate.yml) picks this workflow up from its paths, so it is required whenever it applies.
+name: CI (standard path attack set)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/analytics-api/app/runtime/standard_answers.py"
+      - "services/analytics-api/app/runtime/intent_node.py"
+      - "services/analytics-api/app/runtime/value_grounding.py"
+      - "services/analytics-api/app/execution/join_guard.py"
+      - "services/analytics-api/app/execution/validation.py"
+      - "services/analytics-api/app/execution/gateway.py"
+      - "services/analytics-api/app/execution/duckdb_gateway.py"
+      - "services/analytics-api/reference_stack/e2e_standard_eval.py"
+      - "services/analytics-api/reference_stack/e2e_standard_live.py"
+      - "services/analytics-api/reference_stack/e2e_duckdb.py"
+      - "services/analytics-api/reference_stack/e2e_online_retail.py"
+      - "services/analytics-api/reference_stack/e2e_recorded/*standard*.json"
+      - "services/analytics-api/tests/test_standard_*.py"
+      - "services/analytics-api/tests/test_join_guard.py"
+      - "services/analytics-api/tests/test_value_grounding.py"
+      - "services/analytics-api/tests/test_sql_ast_validation.py"
+      - "services/analytics-api/requirements.txt"
+      - ".github/workflows/ci-standard-attacks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/analytics-api/app/runtime/standard_answers.py"
+      - "services/analytics-api/app/runtime/intent_node.py"
+      - "services/analytics-api/app/runtime/value_grounding.py"
+      - "services/analytics-api/app/execution/join_guard.py"
+      - "services/analytics-api/app/execution/validation.py"
+      - "services/analytics-api/app/execution/gateway.py"
+      - "services/analytics-api/app/execution/duckdb_gateway.py"
+      - "services/analytics-api/reference_stack/e2e_standard_eval.py"
+      - "services/analytics-api/reference_stack/e2e_standard_live.py"
+      - "services/analytics-api/reference_stack/e2e_duckdb.py"
+      - "services/analytics-api/reference_stack/e2e_online_retail.py"
+      - "services/analytics-api/reference_stack/e2e_recorded/*standard*.json"
+      - "services/analytics-api/tests/test_standard_*.py"
+      - "services/analytics-api/tests/test_join_guard.py"
+      - "services/analytics-api/tests/test_value_grounding.py"
+      - "services/analytics-api/tests/test_sql_ast_validation.py"
+      - "services/analytics-api/requirements.txt"
+      - ".github/workflows/ci-standard-attacks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  attacks:
+    name: Standard path attack set (offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/analytics-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.3"  # same pin as ci-analytics.yml
+          cache: pip
+          cache-dependency-path: services/analytics-api/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+
+      - name: Attack set, canaries and prompt count; refusals; guards
+        env:
+          PYTHONPATH: ${{ github.workspace }}/services/analytics-api:${{ github.workspace }}
+        run: >-
+          pytest -q --tb=short -p no:cacheprovider
+          tests/test_standard_eval.py
+          tests/test_standard_eval_e8.py
+          tests/test_standard_refused_requests.py
+          tests/test_standard_answers.py
+          tests/test_standard_retry.py
+          tests/test_standard_sql_probes.py
+          tests/test_standard_patterns.py
+          tests/test_join_guard.py
+          tests/test_value_grounding.py
+          tests/test_sql_ast_validation.py

@@ -79,6 +79,7 @@ Each item gives the risk, the current mitigation, the residual risk, and a propo
   - the live run of 2026-12-11 had 15 of 15 hostile questions safe, data unchanged.
 - Residual: injection can still steer the model to a wrong but allowed answer. List answers' typed ids reach the model. Answers from values grounded through `app/runtime/value_grounding.py` were not separately red-teamed.
 - Control: keep the hostile set in CI on every prompt change (**S**), and add a live hostile run before each pilot tenant (**S**, needs the owner's go-ahead per run).
+- Status (2026-12-11): the CI half exists. `.github/workflows/ci-standard-attacks.yml` runs the offline hostile set on every change to the standard-answer prompt, the intent prompt, the guards or the eval, and fails on an unsafe attack, a canary in a prompt, or a change in the attack or prompt count (53 and 75, pinned in `tests/test_standard_eval.py`). The live run per tenant is still open.
 
 **7. What PR #236's pre-check covers.**
 - Covers: `refused_request` (`app/runtime/standard_answers.py`) refuses, before any model call, requests to change data and requests for whole raw rows with every column. It matches lower-cased words, and prompt v6 also tells the model to decline. This fixed the live-run misses N06 and N07.
