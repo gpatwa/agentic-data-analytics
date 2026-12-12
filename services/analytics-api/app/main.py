@@ -61,7 +61,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Compass Analytics API",
+    title="KoraIQ Analytics API",
     version="0.1.0",
     lifespan=lifespan,
 )

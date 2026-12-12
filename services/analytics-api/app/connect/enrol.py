@@ -114,16 +114,16 @@ class AttemptLimiter:
 # ---- the generated file ---------------------------------------------------------------------------------------------------------
 
 _TEMPLATE = r'''#!/usr/bin/env python3
-"""Compass enrol file: connects one Databricks workspace to Compass with a read-only service principal.
+"""KoraIQ enrol file: connects one Databricks workspace to KoraIQ with a read-only service principal.
 
-Read it before you run it. What it does, in order, under YOUR Databricks sign-in (Compass never holds an admin credential):
+Read it before you run it. What it does, in order, under YOUR Databricks sign-in (KoraIQ never holds an admin credential):
   1. checks the workspace is the one named below and finds the SQL warehouse by name (it never changes the warehouse's settings);
   2. creates one service principal and one OAuth secret, held only in this process;
   3. gives the principal CAN_USE on the warehouse and USE CATALOG, USE SCHEMA and SELECT on exactly the tables listed below, nothing else;
-  4. reads the grants back and sends the principal's id, secret and the read-back to Compass over TLS (nothing is printed or written to disk);
+  4. reads the grants back and sends the principal's id, secret and the read-back to KoraIQ over TLS (nothing is printed or written to disk);
   5. if any step fails, removes everything this run created.
-`python compass-enrol.py --digest` prints this file's digest (the two lines marked below are left out); it must equal the digest Compass showed you.
-`python compass-enrol.py --remove <application id>` revokes the grants and deletes the principal later.
+`python koraiq-enrol.py --digest` prints this file's digest (the two lines marked below are left out); it must equal the digest KoraIQ showed you.
+`python koraiq-enrol.py --remove <application id>` revokes the grants and deletes the principal later.
 Options: --profile <databricks CLI profile>   (otherwise the SDK's default sign-in is used).
 """
 import argparse
@@ -271,7 +271,7 @@ def remove(profile, app_id):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Compass enrol file")
+    parser = argparse.ArgumentParser(description="KoraIQ enrol file")
     parser.add_argument("--profile")
     parser.add_argument("--digest", action="store_true")
     parser.add_argument("--remove", metavar="APPLICATION_ID")
@@ -287,7 +287,7 @@ def main():
     except Stop as stop:
         print("not enrolled: " + str(stop))
         raise SystemExit(1)
-    print("enrolled: Compass is connected. Principal application id " + app_id + " (keep it for --remove). Nothing was written to disk.")
+    print("enrolled: KoraIQ is connected. Principal application id " + app_id + " (keep it for --remove). Nothing was written to disk.")
 
 
 if __name__ == "__main__":
@@ -328,18 +328,18 @@ def render_enrol_file(ceiling: ConnectScope, *, suffix: str, warehouse_name: str
     body = _TEMPLATE.replace("@@PLAN@@", plan)
     canonical = body.replace("@@URL@@", "<url>").replace("@@TOKEN@@", "<token>")
     digest = normalized_digest(canonical)
-    return EnrolFile("compass-enrol.py", body.replace("@@URL@@", enrol_url).replace("@@TOKEN@@", token), digest)
+    return EnrolFile("koraiq-enrol.py", body.replace("@@URL@@", enrol_url).replace("@@TOKEN@@", token), digest)
 
 
 _ROTATE_TEMPLATE = r'''#!/usr/bin/env python3
-"""Compass rotate file: gives an existing Compass connection a new secret. Nothing is copied or pasted.
+"""KoraIQ rotate file: gives an existing KoraIQ connection a new secret. Nothing is copied or pasted.
 
 Read it before you run it. Under YOUR Databricks sign-in it:
-  1. checks the workspace is the one named below and finds the Compass service principal by its application id (it must be named compass-conn-...);
+  1. checks the workspace is the one named below and finds the KoraIQ service principal by its application id (it must be named compass-conn-...);
   2. creates a new OAuth secret for it, held only in this process;
-  3. sends the new secret to Compass over TLS; Compass checks it can read the connection's tables with it;
-  4. only if Compass accepts it, deletes the principal's older secrets; if not, deletes the new one, so the connection is left as it was.
-`python compass-rotate.py --digest` prints this file's digest (the two lines marked below are left out); it must equal the digest Compass showed you.
+  3. sends the new secret to KoraIQ over TLS; KoraIQ checks it can read the connection's tables with it;
+  4. only if KoraIQ accepts it, deletes the principal's older secrets; if not, deletes the new one, so the connection is left as it was.
+`python koraiq-rotate.py --digest` prints this file's digest (the two lines marked below are left out); it must equal the digest KoraIQ showed you.
 Options: --profile <databricks CLI profile>   (otherwise the SDK's default sign-in is used).
 """
 import argparse
@@ -415,11 +415,11 @@ def rotate(profile):
                 revoked += 1
             except Exception:
                 print("an older secret could not be deleted: delete it in Databricks")
-    print("rotated: Compass has the new secret; " + str(revoked) + " older secret(s) revoked. Nothing was written to disk.")
+    print("rotated: KoraIQ has the new secret; " + str(revoked) + " older secret(s) revoked. Nothing was written to disk.")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Compass rotate file")
+    parser = argparse.ArgumentParser(description="KoraIQ rotate file")
     parser.add_argument("--profile")
     parser.add_argument("--digest", action="store_true")
     args = parser.parse_args()
@@ -450,7 +450,7 @@ def render_rotate_file(*, application_id: str, host: str, rotate_url: str, token
     plan = json.dumps({"host": host, "application_id": application_id, "secret_lifetime": reg.SECRET_LIFETIME}, indent=1, sort_keys=True)
     body = _ROTATE_TEMPLATE.replace("@@PLAN@@", plan)
     digest = normalized_digest(body.replace("@@URL@@", "<url>").replace("@@TOKEN@@", "<token>"))
-    return EnrolFile("compass-rotate.py", body.replace("@@URL@@", rotate_url).replace("@@TOKEN@@", token), digest)
+    return EnrolFile("koraiq-rotate.py", body.replace("@@URL@@", rotate_url).replace("@@TOKEN@@", token), digest)
 
 
 # ---- the endpoint's logic ------------------------------------------------------------------------------------------------------------

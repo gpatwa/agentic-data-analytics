@@ -132,7 +132,7 @@ def test_the_rotate_file_gives_the_connection_a_new_secret_and_revokes_the_old_o
     record = store.get("ta", cid)
     before = secrets.read("ta", record.secret_name)
     r = rotate_file(client, cid)
-    assert r.status_code == 200 and r.json()["filename"] == "compass-rotate.py" and SECRET not in json.dumps(r.json())
+    assert r.status_code == 200 and r.json()["filename"] == "koraiq-rotate.py" and SECRET not in json.dumps(r.json())
     code, out = run_any(tmp_path, monkeypatch, capsys, r.json(), admin, client)
     assert code == 0 and "rotated" in out and "1 older secret(s) revoked" in out and SECRET not in out
     after = secrets.read("ta", record.secret_name)

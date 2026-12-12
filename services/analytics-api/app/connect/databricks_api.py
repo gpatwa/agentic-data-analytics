@@ -550,7 +550,7 @@ def build_databricks_router(runtime: DatabricksRuntime, api_key_dependency) -> A
         runtime.setups.chain.append(f"{pending.connection_id}:enrol_file:{len(runtime.setups.chain.events) + 1}", "connect.enrol_file_issued", who.tenant_id, who.user_id,
                                     {"connection_id": pending.connection_id, "file_digest": file.digest, "script_digest": pending.script.digest})
         return {"filename": file.filename, "content": file.content, "digest": file.digest, "expires_in_minutes": int((expires_at - runtime.setups.tokens._clock()) // 60),
-                "run": "python3 compass-enrol.py   (add --profile <name> to use a Databricks CLI profile; python3 compass-enrol.py --digest prints the digest above)"}
+                "run": "python3 koraiq-enrol.py   (add --profile <name> to use a Databricks CLI profile; python3 koraiq-enrol.py --digest prints the digest above)"}
 
     @router.get("/setups/{setup_id}/status")
     def enrol_status(setup_id: str, who: AnalyticsIdentity = Depends(manager)) -> dict[str, Any]:
@@ -605,7 +605,7 @@ def build_databricks_router(runtime: DatabricksRuntime, api_key_dependency) -> A
         runtime.setups.chain.append(f"{connection_id}:rotate_file:{len(runtime.setups.chain.events) + 1}", "connect.rotate_file_issued", who.tenant_id, who.user_id,
                                     {"connection_id": connection_id, "file_digest": file.digest})
         return {"filename": file.filename, "content": file.content, "digest": file.digest, "expires_in_minutes": int((expires_at - runtime.setups.tokens._clock()) // 60),
-                "run": "python3 compass-rotate.py   (add --profile <name> to use a Databricks CLI profile; python3 compass-rotate.py --digest prints the digest above)"}
+                "run": "python3 koraiq-rotate.py   (add --profile <name> to use a Databricks CLI profile; python3 koraiq-rotate.py --digest prints the digest above)"}
 
     @router.get("/connections/{connection_id}/rotate-status")
     def rotate_status(connection_id: str, who: AnalyticsIdentity = Depends(manager)) -> dict[str, Any]:
@@ -656,6 +656,6 @@ def build_databricks_router(runtime: DatabricksRuntime, api_key_dependency) -> A
         runtime.setups.store.set_status(who.tenant_id, connection_id, "removed")
         recorder.access_removed(teardown_digest=hashlib.sha256("\n".join(record.teardown).encode()).hexdigest()[:16])
         return {"connection_id": connection_id, "status": "removed", "credential_deleted": True, "teardown": list(record.teardown),
-                "note": "Compass can no longer connect. The principal and its grants remain until your admin runs the removal script."}
+                "note": "KoraIQ can no longer connect. The principal and its grants remain until your admin runs the removal script."}
 
     return router
