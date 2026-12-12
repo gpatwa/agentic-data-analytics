@@ -15,6 +15,10 @@ Grouping by, filtering on or selecting a restricted field stays refused (`restri
 The minimum group size: the compiler adds `COUNT(DISTINCT <key>) AS ada_people` to every output group, and the executor (`suppress_small_groups`)
 drops each row whose count is under `MIN_PEOPLE_PER_GROUP`, then drops the column itself, before anything else sees the result. The count is never
 shown; the answer says how many groups were left out and why ("fewer than 10 people").
+
+Which people the hidden count holds is the compiler's choice, made so the count covers the people the shown number describes (owner's decision
+`streak_floor_reading_b`, 2026-12-12): for a streak count, the people with a run (a 0 counts the whole group, so it is shown only when the group has
+at least 10); for a retention share, the people still retained in that cell. This step stays the only place rows are dropped.
 """
 
 from __future__ import annotations
