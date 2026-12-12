@@ -1,5 +1,8 @@
 # Online Retail II, draft "sold-goods": for the owner's review. Not certified.
 
+**Superseded.** The owner adopted this change on 2026-12-12 (program file `sold_term_option_a_v4`); it is certified as version 2026-12-12
+(`semantic_registry_online_retail/contracts/online-retail-ii-v4.json`). This draft is kept as the record of what was reviewed.
+
 Lifecycle `draft`, version `draft-sold-goods`: the registry serves only certified documents, so nothing reads this file.
 No tenant, fixture, eval key or recorded reply points at it.
 
