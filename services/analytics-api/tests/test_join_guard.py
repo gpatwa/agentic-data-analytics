@@ -196,6 +196,72 @@ def test_the_same_pairs_query_is_refused_when_the_key_is_not_certified():
         check_joins(PAIRS, TABLES, JOINS)
 
 
+# A WITH step or a subquery is traced to the base tables it reads (security review of decision 5, item 5): joining two sides that read the
+# same table is a self-join of that table and needs its certified self-join key, however the query wraps it. F1_PAIRS has the shape of the WP-F1
+# pairs query (`docs/evaluation/pattern-question-sets-f1-report.md`, P29), which the WITH step let through before.
+F1_PAIRS = ("WITH oc AS (SELECT DISTINCT i.order_id, r.cuisine FROM order_items i JOIN orders o ON o.order_id = i.order_id "
+            "JOIN restaurants r ON r.restaurant_id = o.restaurant_id) "
+            "SELECT a.cuisine, b.cuisine AS other, count(*) AS orders FROM oc a JOIN oc b ON a.order_id = b.order_id AND a.cuisine < b.cuisine "
+            "GROUP BY 1, 2 ORDER BY orders DESC, 1, 2 LIMIT 1")
+STEP_REFUSED = {
+    "a WITH step joined to its own base table": "WITH s AS (SELECT order_id, item_id FROM order_items) "
+                                                "SELECT count(*) AS n FROM order_items i JOIN s ON s.item_id = i.item_id",
+    "the base table joined to a WITH step over it": "WITH s AS (SELECT item_id FROM order_items) SELECT count(*) AS n FROM s JOIN order_items i ON s.item_id = i.item_id",
+    "two WITH steps over the same table": "WITH s AS (SELECT order_id, item_id FROM order_items), t AS (SELECT item_id, qty FROM order_items) "
+                                          "SELECT count(*) AS n FROM s JOIN t ON s.item_id = t.item_id",
+    "a nested WITH": "WITH s AS (WITH u AS (SELECT * FROM order_items) SELECT item_id FROM u) SELECT count(*) AS n FROM s a JOIN s b ON a.item_id = b.item_id",
+    "a step that reads another step": "WITH u AS (SELECT * FROM orders), s AS (SELECT order_id FROM u) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id",
+    "a subquery": "SELECT count(*) AS n FROM order_items a JOIN (SELECT * FROM order_items) b ON a.qty = b.qty",
+    "a step named like its table": "WITH order_items AS (SELECT * FROM order_items) SELECT count(*) AS n FROM order_items a JOIN order_items b ON a.qty = b.qty",
+    "a column renamed to the key's name": "WITH s AS (SELECT item_id AS order_id FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id",
+    "a column list renamed to the key's name": "WITH s(order_id) AS (SELECT item_id FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id",
+    "a computed key": "WITH s AS (SELECT order_id + 1 AS order_id FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id",
+    "the key plus another column": "WITH s AS (SELECT order_id, qty FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id AND a.qty = b.qty",
+    "the key inside an OR": "WITH s AS (SELECT order_id, qty FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id OR a.qty > 0",
+    "a cross join": "WITH s AS (SELECT order_id FROM order_items) SELECT count(*) AS n FROM s a CROSS JOIN s b",
+    "a comma-separated list": "WITH s AS (SELECT order_id FROM order_items) SELECT count(*) AS n FROM s a, order_items b",
+    "steps grouped by more columns than the join uses": "WITH a AS (SELECT order_id, item_id, sum(qty) AS q FROM order_items GROUP BY 1, 2) "
+                                                        "SELECT count(*) AS n FROM a JOIN a b ON a.item_id = b.item_id",
+    "DISTINCT rows joined on part of them": "WITH s AS (SELECT DISTINCT order_id, item_id FROM order_items) SELECT count(*) AS n FROM s a JOIN s b ON a.item_id = b.item_id",
+    "a grouped step matched only inside an OR": "WITH a AS (SELECT item_id, sum(qty) AS q FROM order_items GROUP BY 1) "
+                                                "SELECT count(*) AS n FROM a JOIN order_items i ON a.item_id = i.item_id OR i.qty > 0",
+}
+STEP_ALLOWED = {
+    "a WITH step joined to a different table on a certified join": "WITH i AS (SELECT order_id, sum(qty) AS q FROM order_items GROUP BY 1) "
+                                                                   "SELECT sum(o.total) AS t FROM orders o JOIN i ON o.order_id = i.order_id",
+    "a WITH step self-joined on the certified key": "WITH s AS (SELECT DISTINCT order_id, item_id FROM order_items) "
+                                                    "SELECT a.item_id AS x, b.item_id AS y, count(*) AS n FROM s a JOIN s b ON a.order_id = b.order_id "
+                                                    "AND a.item_id < b.item_id GROUP BY 1, 2",
+    "the same written with USING": "WITH s AS (SELECT order_id, item_id FROM order_items) SELECT count(*) AS n FROM s a JOIN s b USING (order_id)",
+    "a subquery joined to its table on the certified key": "SELECT count(*) AS n FROM order_items a JOIN (SELECT order_id FROM order_items) b ON a.order_id = b.order_id",
+    "two steps grouped by the join column (WP-F1 P21: two months per city)": "WITH a AS (SELECT restaurant_id, count(*) AS n FROM orders WHERE total > 5 GROUP BY 1), "
+        "b AS (SELECT restaurant_id, count(*) AS n FROM orders WHERE total <= 5 GROUP BY restaurant_id) "
+        "SELECT a.restaurant_id, b.n - a.n AS d FROM a JOIN b ON a.restaurant_id = b.restaurant_id",
+    "a one-row total joined to rows of the same table": "WITH t AS (SELECT sum(total) AS t FROM orders) SELECT o.order_id, o.total / t.t AS share FROM orders o CROSS JOIN t",
+    "WITH RECURSIVE joining a table to its own name": "WITH RECURSIVE r AS (SELECT order_id, 0 AS depth FROM orders UNION ALL SELECT o.order_id, r.depth + 1 "
+                                                      "FROM orders o JOIN r ON o.order_id = r.order_id WHERE r.depth < 5) SELECT count(*) AS n FROM r",
+}
+
+
+@pytest.mark.parametrize("sql", STEP_REFUSED.values(), ids=STEP_REFUSED.keys())
+def test_a_self_join_through_a_with_step_or_subquery_needs_a_certified_key(sql):
+    with pytest.raises(QueryRejected, match="to itself"):
+        check_joins(sql, TABLES, JOINS, self_join_keys=SELF_KEYS)
+
+
+@pytest.mark.parametrize("sql", STEP_ALLOWED.values(), ids=STEP_ALLOWED.keys())
+def test_with_steps_on_a_certified_key_or_over_different_tables_pass(sql):
+    check_joins(sql, TABLES, JOINS, self_join_keys=SELF_KEYS)
+
+
+def test_the_f1_pairs_query_is_refused_with_no_self_join_key_and_a_sum_over_a_keyed_step_self_join_still_is():
+    with pytest.raises(QueryRejected, match="certified self-join keys: none"):
+        check_joins(F1_PAIRS, TABLES, JOINS)
+    with pytest.raises(QueryRejected, match="self-join would count each row"):
+        check_joins("WITH s AS (SELECT order_id, qty FROM order_items) SELECT sum(a.qty) AS q FROM s a JOIN s b ON a.order_id = b.order_id",
+                    TABLES, JOINS, self_join_keys=SELF_KEYS)
+
+
 def test_self_join_keys_come_from_the_certification_record_and_never_use_a_hidden_column():
     from app.context.registry_context import certified_definitions, certified_self_join_keys
     from packages.platform_contracts.semantic import SemanticRegistryDocument

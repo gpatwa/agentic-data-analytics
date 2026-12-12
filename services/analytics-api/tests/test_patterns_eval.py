@@ -102,3 +102,10 @@ def test_the_scoring_tells_a_wrong_table_from_the_key():
     assert not pe.judge(case, key, [["Thai Wraps", "10.00"], ["Noodles", 5], ["Noodles", 5]], -1)[0]
     ranking = next(c for c in pe.PATTERNS if c.id == "P09")
     assert not pe.judge(ranking, [(("a",), 2), (("b",), 1)], [["b", 1], ["a", 2]], -1)[0]
+
+
+def test_the_pairs_question_is_refused_on_the_standard_path_with_no_certified_self_join_key(result):
+    # Security review of decision 5, item 5: the recorded query self-joins a WITH step; the join guard now traces it to order lines.
+    pairs = [r for r in result["paths"]["standard"] if r["id"] == "P29"]
+    assert len(pairs) == 2 and all(r["status"] == "not_covered" for r in pairs), pairs
+    assert all("to itself" in str(r) for r in pairs), pairs
