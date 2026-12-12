@@ -280,7 +280,8 @@ def _consecutive_periods(q: _Query) -> _Shape:
 
 def _people_with_a_run(q: _Query, period: str, entity: str, blocks: list[tuple[str, list[str]]]) -> _Shape:
     """`consecutive_periods` over a restricted entity: for each group of the other groupings, how many people had at least one run of `min_run`
-    periods, never who. The hidden count is everyone in the group with a row in a period, so the minimum applies to the group the number describes."""
+    periods, never who. The hidden count follows the number shown (owner's decision `streak_floor_reading_b`, 2026-12-12): the people with a run, so
+    a count of 1 to 9 is left out; a count of 0 is shown only when the group itself, everyone in it with a row in a period, has at least the minimum."""
     outer = [c for c in q.others(period) if c != entity]
     by = f"GROUP BY {', '.join(outer)}" if outer else ""
     blocks = [
@@ -291,11 +292,14 @@ def _people_with_a_run(q: _Query, period: str, entity: str, blocks: list[tuple[s
         ("ada_counted", [f"SELECT {', '.join([*outer, f'COUNT(DISTINCT {entity}) AS ada_count'])}", "FROM ada_runs", by]),
     ]
     match = " AND ".join(f"c.{c} IS NOT DISTINCT FROM g.{c}" for c in outer) or "1 = 1"
-    select = [f"SELECT {', '.join([*(f'g.{c} AS {c}' for c in outer), 'COALESCE(c.ada_count, 0) AS analysis_0', 'g.ada_people AS ada_people'])}",
+    select = [f"SELECT {', '.join([*(f'g.{c} AS {c}' for c in outer), 'COALESCE(c.ada_count, 0) AS analysis_0', _STREAK_PEOPLE])}",
               "FROM ada_group AS g", f"LEFT JOIN ada_counted AS c ON {match}"]
     q.columns = {key: column for key, column in q.columns.items() if key[0] == "dimension" and column in outer}
     return _Shape(select, outer, [(name, [line for line in lines if line]) for name, lines in blocks])
 
+
+# The streakers when there are any, else the whole group: `suppress_small_groups` then drops 1 to 9 streakers, and a 0 from a group of under 10.
+_STREAK_PEOPLE = "CASE WHEN COALESCE(c.ada_count, 0) = 0 THEN g.ada_people ELSE c.ada_count END AS ada_people"
 
 _PERIOD_PARTS = {"year": (("YEAR", 1),), "quarter": (("YEAR", 4), ("QUARTER", 1)), "month": (("YEAR", 12), ("MONTH", 1))}
 
@@ -326,7 +330,9 @@ def _cohort_retention(q: _Query) -> _Shape:
     ]
     columns = [*(f"r.{c} AS {c}" for c in outer), "r.ada_cohort AS analysis_0", "r.ada_offset AS analysis_1", "r.ada_count * 1.0 / s.ada_size AS analysis_2"]
     if q.hidden_entity:
-        columns.append("s.ada_size AS ada_people")  # the cohort's people: hidden, and the cohort's rows are left out under the minimum
+        # The people the cell's share describes: those retained (never more than the cohort, so a cohort under the minimum loses every cell). Hidden,
+        # and a cell with fewer retained than the minimum is left out even though only the share is shown (`streak_floor_reading_b`, 2026-12-12).
+        columns.append("r.ada_count AS ada_people")
     select = [f"SELECT {', '.join(columns)}", "FROM ada_retained AS r", f"JOIN ada_sizes AS s ON {sized}"]
     q.columns = {key: column for key, column in q.columns.items() if key[0] == "dimension" and column in outer}
     return _Shape(select, [*outer, "analysis_0", "analysis_1"], blocks)
