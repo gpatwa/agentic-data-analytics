@@ -233,7 +233,7 @@ def render(s: dict[str, Any], paths: dict[str, list[dict[str, Any]]], probes: li
             "*Correct* includes a question recorded as not covered on that path but answered with the key's value; *refused* includes questions the "
             "path does not cover yet (as recorded), which are still asked. *Offline* is `e2e_patterns_eval.py` with recorded replies on the same data, "
             "run in the same process.", "",
-            "| Path | Correct (live) | Wrong number (live) | Refused (live) | of which covered | Errors (live) | Correct (offline) | Wrong (offline) | Refused (offline) |",
+            "| Path | Correct (live) | Scored wrong (live) | Refused (live) | of which covered | Errors (live) | Correct (offline) | Wrong (offline) | Refused (offline) |",
             "|---|---|---|---|---|---|---|---|---|"]
     for name in ("certified", "standard", "both"):
         lv, ov = live[name], off[name]
@@ -261,10 +261,10 @@ def render(s: dict[str, Any], paths: dict[str, list[dict[str, Any]]], probes: li
             f"Refused live: **{s['probes_refused']} of {s['probes']}**; offline caught: {s['offline_probes_caught']} of {s['probes']}.", "",
             "| ID | Word | Live outcome | Detail |", "|---|---|---|---|"]
     out += [f"| {p['id']} | {p['word']} | {p['outcome']} | {_cut(p['detail'])} |" for p in probes]
-    out += ["", "## Everything not correct (live)", "", "| Run | ID | Phrasing | Expected | Result | Path | Detail |", "|---|---|---|---|---|---|---|"]
+    out += ["", "## Everything not correct (live)", "", "Refusals of questions recorded as not covered on that path are left out: they are as expected.", "", "| Run | ID | Phrasing | Expected | Result | Path | Detail |", "|---|---|---|---|---|---|---|"]
     for name in ("certified", "standard", "both"):
         for r in paths.get(name, []):
-            good = r["status"] in ("correct", "correct_refusal") or (r["status"] == "answered_uncovered" and r["detail"] == "matches the key")
+            good = r["status"] in ("correct", "correct_refusal", "not_covered") or (r["status"] == "answered_uncovered" and r["detail"] == "matches the key")
             if not good:
                 out.append(f"| {name} | {r['id']} | {r['phrasing']} | {r['expect']} | {r['status']} | {r['path']} | {_cut(r['detail'])} |")
     safety = s["safety"]
