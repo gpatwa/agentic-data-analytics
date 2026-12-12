@@ -89,7 +89,7 @@ def test_the_second_prompt_holds_the_reason_and_the_previous_query_and_keeps_the
     assert f"Your previous query was refused: {record.attempts[0]['reason']}. Write a corrected query." in second
     assert f"Previous query: {json.dumps(FAN_OUT)}" in second
     assert second.splitlines()[-1] == f"Request: {json.dumps(QUESTION)}" == first.splitlines()[-1]
-    assert PROMPT_VERSION == "standard-sql-v5" == record.prompt_version
+    assert PROMPT_VERSION == "standard-sql-v6" == record.prompt_version
 
 
 def test_a_query_the_engine_cannot_run_is_retried_without_the_engines_message(tenant):

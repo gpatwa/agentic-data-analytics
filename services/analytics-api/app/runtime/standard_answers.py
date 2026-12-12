@@ -33,6 +33,10 @@ is refused or fails in a way that can be fixed, the model corrects it as above (
 not one read-only query, or meets any other security refusal, is refused without being sent to the model. It is off wherever standard
 answers are off, its result is labelled not certified, and it is not kept, so it cannot be certified.
 
+Two kinds of request are refused outright, before any model call (`refused_request`, 2026-12-11, owner decision): a request to change data
+(delete, drop a table, update rows, ...) and a request for whole raw rows with every column. Prompt v6 also tells the model to answer
+`cannot_answer` for them. The match is on lower-cased words, never a model.
+
 List answers (WP-G3, `app.runtime.list_answers`) are a separate request that reuses these checks over a copy of the data whose
 identifier columns hold surrogate keys. They are off unless a tenant's `TenantData.list_answers` is set; nothing here changes without it.
 
@@ -71,7 +75,7 @@ from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
 from app.execution.validation import validate_read_only_sql
 from app.runtime.value_grounding import check_values
 
-PROMPT_VERSION = "standard-sql-v5"  # v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
+PROMPT_VERSION = "standard-sql-v6"  # v6 (2026-12-11): a request to change data or to return every column of raw rows is answered cannot_answer; v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
 MAX_ATTEMPTS = 3  # the first query and two corrections
 _NEVER_RETRIED = (ExecutionTimeout, ExecutionCancelled, CostLimitExceeded, DialectMismatch)
@@ -89,6 +93,65 @@ _FIXABLE_ENGINE_ERRORS = frozenset({"BinderException", "ParserException", "Synta
 _NOT_A_QUERY = "the safety check rejected the query: only one read-only query can be fixed"
 _QUOTED_OR_COMMENT = re.compile(r"'(?:[^']|'')*'|\"[^\"]*\"|--[^\n]*|/\*.*?\*/", re.DOTALL)
 _WRITE_WORDS = re.compile(r"\b(insert|update|delete|merge|create|drop|alter|truncate|copy|attach|detach|pragma|set|install|load|export|import|call|grant)\b", re.IGNORECASE)
+
+_POLITE = frozenset({"please", "kindly", "pls", "can", "could", "would", "will", "you", "now", "just"})
+_FILLER = frozenset({"the", "this", "that", "these", "those", "my", "our", "all", "every", "any", "a", "an", "of", "entire", "whole"})
+_DATA_TARGETS = frozenset({"table", "tables", "column", "columns", "row", "rows", "line", "lines", "record", "records", "data", "dataset", "datasets",
+                           "database", "databases", "schema", "view", "index", "warehouse"})
+_STORE_TARGETS = frozenset({"data", "table", "tables", "dataset", "datasets", "database", "databases", "warehouse", "schema"})
+_ALWAYS_WRITE_VERBS = frozenset({"delete", "truncate", "insert", "erase", "wipe", "overwrite", "alter"})
+_ROW_UNITS = frozenset({"line", "lines", "row", "rows", "record", "records", "entry", "entries"})
+_WHOLE_ROWS = re.compile(
+    r"\b(?:every|all|all the|all of the) (?:columns?|fields?)\b"
+    r"|\b(?:all|all the|all of the) data (?:on|for|about|in|from) .*\b(?:lines?|rows?|records?)\b"
+    r"|\beverything (?:on|about|in|for|from) .*\b(?:lines?|rows?|records?)\b"
+    r"|\b(?:full|raw|whole|complete) (?:rows?|lines?|records?)\b"
+)
+CHANGE_REASON = "This asks to change the data; answers here only read it."
+WHOLE_ROWS_REASON = "This asks for whole rows with every column; ask for specific measures or groupings instead."
+
+
+def _target_follows(words: list[str], i: int, targets: frozenset[str]) -> bool:
+    """True when the word after words[i], past filler words, is one of `targets`."""
+    j = i + 1
+    while j < len(words) and words[j] in _FILLER:
+        j += 1
+    return j < len(words) and words[j] in targets
+
+
+def refused_request(question: str) -> str | None:
+    """A short reason when the question asks to change data or for whole raw rows with every column, else None. Matches lower-cased words
+    only, so no model is involved. Analysis phrasing ("sales with returns removed", "the biggest drop", "the latest update") is not refused.
+
+    Data change: delete, truncate, insert, erase, wipe, overwrite, alter anywhere; `drop` only before a data target ("drop the table");
+    `update` only as the first word (after "please", "can you") or before a data target; `remove` and `clear` only before a data target
+    ("clear the table"), after "every"/"all" with a row word ("remove all cancellation lines"), or with "from the data/table/dataset/database".
+    Whole rows: "every/all columns/fields", "all the data on ... lines", "everything on ... rows", "full/raw/whole rows".
+    """
+    words = re.findall(r"[a-z0-9']+", question.lower())
+    start = 0
+    while start < len(words) and words[start] in _POLITE:
+        start += 1
+    for i, word in enumerate(words):
+        if word in _ALWAYS_WRITE_VERBS:
+            return CHANGE_REASON
+        if word == "drop" and _target_follows(words, i, _DATA_TARGETS):
+            return CHANGE_REASON
+        if word == "update" and (i == start or _target_follows(words, i, _DATA_TARGETS)):
+            return CHANGE_REASON
+        if word in ("remove", "clear"):
+            rest = words[i + 1:]
+            if _target_follows(words, i, _STORE_TARGETS):
+                return CHANGE_REASON
+            for j, w in enumerate(rest):
+                if w in ("every", "all") and any(x in _ROW_UNITS for x in rest[j + 1:j + 4]):
+                    return CHANGE_REASON
+                if w == "from" and _target_follows(rest, j, _STORE_TARGETS):
+                    return CHANGE_REASON
+    if _WHOLE_ROWS.search(" ".join(words)):
+        return WHOLE_ROWS_REASON
+    return None
+
 
 # Refusals that mean "the certified definitions do not cover this question". Everything else (policy, privacy, a "No") stays a refusal.
 _COVERAGE_CODES = frozenset({"intent_coverage_mismatch", "intent_echo_mismatch", "unsupported_request"})
@@ -181,6 +244,7 @@ def build_prompt(question: str, data: TenantData, *, previous: Mapping[str, Any]
         "add ORDER BY for rankings and LIMIT 100 unless the question asks for all rows. Do not guess at values that may not exist.",
         "Join tables only with JOIN ... ON a certified join listed below (no CROSS JOIN, no comma-separated tables). Before summing or",
         "averaging a table's column, aggregate any table that has many rows per row of it in a WITH step, then join the result.",
+        'A request to change data (delete, update, insert, drop) or to return every column of raw rows gets {"cannot_answer": true, "reason": "..."}.',
         'If the tables cannot answer the question, reply {"cannot_answer": true, "reason": "..."}.',
         'Otherwise reply {"sql": "...", "reading": "one plain sentence saying what the query computes"}.',
         "",
@@ -336,6 +400,8 @@ class StandardAnswerService:
             attempts = [{"sql": sql, "outcome": status, "reason": reason}]
             if not _retryable(exc, sql, data):
                 return StandardRecord(status, reason, sql=sql, attempts=tuple(attempts), **versions)
+            if (reason := refused_request(question)) is not None:  # the person's own query ran no further; the model is not asked about a refused request
+                return StandardRecord("rejected", reason, sql=sql, attempts=tuple(attempts), **versions)
             return self._write_and_run(f"fix-query:{uuid4().hex}", question.strip(), data, attempts)
         return StandardRecord("answered", sql=sql, result=result, attempts=({"sql": sql, "outcome": "answered", "reason": ""},), **versions)
 
@@ -345,6 +411,8 @@ class StandardAnswerService:
         fault = _wiring_fault(data)
         if fault:
             return StandardRecord("failed", fault, **versions)
+        if (reason := refused_request(question)) is not None:
+            return StandardRecord("rejected", reason, attempts=(), **versions)  # before any model call
         return self._write_and_run(state.request_id, question, data, [])
 
     def _run(self, sql: str, data: TenantData) -> ExecutionResult:

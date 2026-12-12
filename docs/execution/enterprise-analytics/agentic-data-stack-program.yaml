@@ -609,6 +609,12 @@ milestones:
       approved_at: 2026-12-09
       scope: "Security setting, narrowing standard_sql_w2b_function_list. list and string_agg are allowed only inside a WITH step; a final result cell may never hold a packed list, so they cannot get round the result row cap. dense_rank is allowed as approved."
       record: "Told that list and string_agg pack a whole column into one cell and get round the 1,000-row cap, the owner chose \"Allow only inside a WITH step\" on 2026-12-09."
+    standard_refuse_change_and_whole_row_requests:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Security setting for the standard path (model-written SQL). A question that asks to change data (delete, truncate, drop a table, update rows, remove lines from the data, ...) or for whole raw rows with every column is refused before any model call, with a stated reason; prompt standard-sql-v6 also tells the model to answer cannot_answer for them. Follows the 2026-12-11 live run, where N06 phrasing 2 and N07 were answered with read-only queries instead of refused. Tightens only; every existing SQL guard stays. Does NOT enable the standard path anywhere."
+      record: "Asked whether the standard path should refuse \"remove...\" and \"every column\" requests outright, the owner chose \"Yes, refuse both\" on 2026-12-11."
     worker_pull_requests_merge_218_219:
       status: approved
       approved_by: user
