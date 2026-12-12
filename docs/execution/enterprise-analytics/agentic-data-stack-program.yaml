@@ -621,6 +621,12 @@ milestones:
       approved_at: 2026-12-12
       scope: "Policy P1 floor: for consecutive_periods the 10-person minimum counts only people with a streak; a count of 0 is shown when the group itself has 10 or more people; the same rule applies to retained counts in cohort_retention. Complementary suppression or differencing protection is required before real person-level data, not for the public pilot."
       record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    usage_limits_both_paths:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Per-person and per-tenant question rate limits and a per-tenant daily model allowance (PR 246, app/runtime/usage_limits.py) apply to every question that calls the model, the certified path included, in deployed wiring. Defaults: 20 questions per person per hour, 100 per tenant per hour, 500 model calls and about 2 million estimated tokens per tenant per day; configurable per tenant, never off. Recursion depth cap lowered from 100 to 20. Known gaps: counts are per process and reset on restart until a durable store replaces them."
+      record: "Told the limits would also apply to the certified path in deployments (20 questions per person per hour by default), the owner chose \"Yes, both paths\", then \"Yes, do all\" to merge PRs 244, 245 and 246 and record this, on 2026-12-12."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user
