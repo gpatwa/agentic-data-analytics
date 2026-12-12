@@ -603,6 +603,24 @@ milestones:
       approved_at: 2026-12-11
       scope: "Evaluation change after a specialist review of the 2026-12-11 live run (S11 phrasing 2 0/3, S16 0/9, S30 0/9). S16 and S30: every phrasing now says the goods were sold, so the certified 'sold' term applies by the prompt's own rule; S16's answer key also applies the contract's certified merchandise filter, so fee and adjustment codes are not the answer; S30's key is unchanged. S11: the scorer accepts a year column plus a month column as a month label, only for month-labelled keys and never a month without its year. Rewording breaks comparison of S16 and S30 with earlier runs; their new wording needs a new live run. Does NOT accept the plain (non-sold) reading as correct, and changes no certified contract."
       record: "Shown the specialist's three recommendations (reword S16 and S30 to say sold, S16's key plus the merchandise filter, normalise year+month for S11), the owner chose \"Yes, adopt all three\" on 2026-12-11."
+    sold_term_option_a_v4:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Online Retail II: the certified term sold also applies the certified merchandise_lines filter (26 non-goods codes), per docs/design/SOLD_TERM_ADJUSTMENTS.md option (a). To be certified as a new dated version online-retail-ii-v4, leaving 2026-12-08 unchanged, after the offline standard eval and the rendered prompt are checked against it. The standard eval moves to v4 with new keys S01 3.3394, S03 4,895, S20 2.7099. Follow-up for the owner: whether units_sold should align."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    standard_path_pilot_bar:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Answers to docs/design/SECURITY_REVIEW_DECISION_5.md: (1) enable standard answers for one pilot tenant once the five bar controls plus a per-person and per-tenant rate limit and a model-spend cap exist; (2) pilot tenant has no row-level or purpose entitlements; (3) fix-my-query off for the pilot; (4) list answers off for the pilot; (5) recursion depth cap lowered to 20, after checking no eval case needs more; (6) WITH-step self-joins fixed during the pilot (being built); (7) public or synthetic data only. Before any real data: minimum group size on the standard path (finding F1) and complementary/differencing protection. This entry approves the bar, NOT enabling any tenant; enabling needs the owner's go-ahead once the controls exist."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    streak_floor_reading_b:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Policy P1 floor: for consecutive_periods the 10-person minimum counts only people with a streak; a count of 0 is shown when the group itself has 10 or more people; the same rule applies to retained counts in cohort_retention. Complementary suppression or differencing protection is required before real person-level data, not for the public pilot."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user
