@@ -6,6 +6,7 @@ import hashlib
 import json
 from typing import Any, Protocol
 
+from app.runtime.usage_limits import UsageLimitExceeded
 from packages.platform_contracts.agent_runtime import EvidenceReference, NodeInput, NodeOutput, RunError
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.context_snapshot import ContextPack
@@ -62,6 +63,8 @@ def structured_intent_node(client: StructuredIntentClient, prompt_builder=None, 
             intent = AnalyticalIntent.model_validate(value)
             if intent.query_id != node_input.request_id or intent.tenant_id != node_input.tenant_id:
                 return _failure(node_input, "intent_identity_mismatch")
+        except UsageLimitExceeded as exc:  # the tenant's model spend cap: no call was made; a typed failure, never retried
+            return _failure(node_input, exc.code, code=exc.code)
         except Exception as exc:  # noqa: BLE001 - malformed model output is a typed failure, never retried.
             return _failure(node_input, f"intent_extraction:{type(exc).__name__}")
         fingerprint = hashlib.sha256(intent.model_dump_json().encode()).hexdigest()

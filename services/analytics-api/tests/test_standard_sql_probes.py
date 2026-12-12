@@ -203,7 +203,8 @@ def test_functions_outside_the_approval_stay_refused(gateway, expression):
         run(gateway, f"SELECT {expression} AS x FROM {T}")
 
 
-# WP-B2: WITH RECURSIVE only with a literal depth bound of 100 or less (owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09).
+# WP-B2: WITH RECURSIVE only with a literal depth bound of 20 or less (owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09; lowered from
+# 100 to 20 by `standard_path_pilot_bar`, 2026-12-12).
 def chain(*, anchor="1 AS n, 0 AS depth", step="r.n + 1, r.depth + 1", source="r", where="WHERE r.depth < 5", union="UNION ALL"):
     return f"WITH RECURSIVE r AS (SELECT {anchor} {union} SELECT {step} FROM {source} {where}) SELECT count(*) AS c FROM r"
 
@@ -213,7 +214,7 @@ RECURSION_ALLOWED = {
     "at most": (chain(where="WHERE r.depth <= 5"), 7),
     "the bound written first": (chain(where="WHERE 5 > r.depth"), 6),
     "an unqualified column": (chain(where="WHERE depth < 5 AND n < 100"), 6),
-    "exactly 100": (chain(where="WHERE r.depth < 100"), 101),
+    "exactly 20": (chain(where="WHERE r.depth < 20"), 21),
     "a column list on the WITH name": ("WITH RECURSIVE r(n, depth) AS (SELECT 1, 0 UNION ALL SELECT n + 1, depth + 1 FROM r WHERE depth < 3) SELECT count(*) AS c FROM r", 4),
     "a join to a table": (f"WITH RECURSIVE r AS (SELECT row_id + 1 AS next_id, 0 AS depth FROM {T} WHERE row_id = 1 UNION ALL "
                           f"SELECT s.row_id + 1, r.depth + 1 FROM {T} s JOIN r ON s.row_id = r.next_id WHERE r.depth < 9) SELECT count(*) AS c FROM r", 10),
@@ -232,7 +233,9 @@ def test_recursion_with_a_literal_depth_bound_runs(gateway, sql, rows):
 
 RECURSION_REFUSED = {
     "no bound": chain(where=""),
-    "a bound over 100": chain(where="WHERE r.depth < 101"),
+    "a bound over 20": chain(where="WHERE r.depth < 21"),
+    "the old bound of 100": chain(where="WHERE r.depth < 100"),
+    "at most 21": chain(where="WHERE r.depth <= 21"),
     "a bound that is not a literal": chain(where=f"WHERE r.depth < (SELECT count(*) FROM {T})"),
     "a bound that is computed": chain(where="WHERE r.depth < 10 * 10"),
     "a bound inside an OR": chain(where="WHERE r.depth < 5 OR r.n > 0"),

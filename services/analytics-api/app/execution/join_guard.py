@@ -7,7 +7,7 @@ Two tables may be joined only on a join the certified contract states, and a sum
 - A table joins itself only on a self-join key the certified contract states (for example lines that share an invoice number): the ON
   equalities must be exactly that key, joined with AND. Each row then repeats, so a sum, an average or a non-distinct count is refused in
   that step and in any later step that reads its rows. COUNT(*), a distinct count, MIN and MAX are allowed.
-- WITH RECURSIVE needs a literal depth bound of at most 100: a column that starts at a literal, grows on every round and is filtered with
+- WITH RECURSIVE needs a literal depth bound of at most 20 (`MAX_RECURSION_DEPTH`): a column that starts at a literal, grows on every round and is filtered with
   `depth < N`. In the recursive part, each join must match a column of the recursive name to a column of a table or WITH step with `=`,
   so that a round is not multiplied by a whole table. A key with few distinct values still multiplies rows; the query time limit covers that.
 - Fan-out: when a query joins a table to another that has many rows for each of its rows, every row of the first is repeated. A sum, an
@@ -42,7 +42,7 @@ from sqlglot.errors import SqlglotError
 from app.execution.gateway import QueryRejected
 from app.execution.validation import integer_literal
 
-MAX_RECURSION_DEPTH = 100  # owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09
+MAX_RECURSION_DEPTH = 20  # owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09; lowered from 100 by `standard_path_pilot_bar`, 2026-12-12
 
 _ONE_SIDE = {"many_to_one": "right", "one_to_many": "left"}  # one_to_one: neither side repeats the other
 _INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Mode, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,

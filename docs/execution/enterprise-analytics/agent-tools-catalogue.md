@@ -88,4 +88,4 @@ Unknown arguments are rejected.
 
 ## Errors
 
-`unknown_tool` (404), `invalid_tool_call` / `invalid_arguments` (422), `human_required` (403), plus the service codes of the REST API (`purpose_not_authorized`, `run_not_found`, `idempotency_key_reused`, `review_not_permitted`, ...). `analytics.fix_query` adds `standard_answers_off` (403). `analytics.evidence` adds `run_not_terminal` and `evidence_unavailable` (409) and `evidence_not_configured` (503).
+`unknown_tool` (404), `invalid_tool_call` / `invalid_arguments` (422), `human_required` (403), plus the service codes of the REST API (`purpose_not_authorized`, `run_not_found`, `idempotency_key_reused`, `review_not_permitted`, ...). `analytics.fix_query` adds `standard_answers_off` (403). `analytics.analyze` and `analytics.fix_query` return `rate_limited_person`, `rate_limited_tenant` or `model_spend_exhausted` (429) when a usage limit is reached: wait and try again; the REST API also gives plain words and Retry-After. `analytics.evidence` adds `run_not_terminal` and `evidence_unavailable` (409) and `evidence_not_configured` (503).
