@@ -27,6 +27,7 @@ from app.runtime.clarification import ClarificationError, resume_clarification
 from app.runtime.control_store import ControlStore, ControlStoreError, LeaseUnavailable, StaleWorkerError
 from app.runtime.graph_runner import AgentGraphRunner, GraphRunError
 from app.runtime.run_start import SnapshotSelectionError
+from app.runtime.usage_limits import MODEL_SPEND_EXHAUSTED, UsageLimiter, UsageLimitExceeded
 from app.security.identity import caller_kind
 from packages.platform_contracts.agent_runtime import AgentRunState
 from packages.platform_contracts.agent_tools import FixQueryResult
@@ -59,9 +60,15 @@ def _choice_label(code: str, choice: str) -> str:
 class ServiceError(Exception):
     """A request-level failure; `code` is stable and `status` is the HTTP status to use."""
 
-    def __init__(self, status: int, code: str) -> None:
+    def __init__(self, status: int, code: str, *, detail: str | None = None, retry_after_seconds: int | None = None) -> None:
         self.status, self.code = status, code
+        self.detail = detail  # plain words for the person, where the code alone would not say enough (a usage limit)
+        self.retry_after_seconds = retry_after_seconds
         super().__init__(code)
+
+
+def _limited(exc: UsageLimitExceeded) -> ServiceError:
+    return ServiceError(429, exc.code, detail=exc.message, retry_after_seconds=exc.retry_after_seconds)
 
 
 @dataclass(frozen=True)
@@ -100,6 +107,7 @@ class GovernedAnalyzeService:
         require_run_id_key: bool = False,
         refusal_recorder: Callable[..., Any] | None = None,
         standard: Any = None,
+        usage: UsageLimiter | None = None,
     ) -> None:
         if require_run_id_key and (run_id_key is None or len(run_id_key) < 32):
             # F-02: without a server-side key, anyone who knows a colleague's user ID and idempotency key can compute the run ID.
@@ -115,6 +123,7 @@ class GovernedAnalyzeService:
         self._run_id_key = run_id_key
         self.refusal_recorder = refusal_recorder  # optional hook: counts coverage refusals by salted word hash (E3); never stores words
         self.standard = standard  # a StandardAnswerService (app.runtime.standard_answers), or None: no standard answers at all
+        self.usage = usage  # rate and spend limits (pilot bar): a new question is counted before it starts; None is no limit (tests only)
 
     # ---- operations ----
 
@@ -137,6 +146,11 @@ class GovernedAnalyzeService:
         )
         existing = self._load(run_id, identity.tenant_id, purpose, missing_ok=True)
         if existing is None:
+            if self.usage is not None and _prepared is None:  # a recipe step reads no question with the model; a replay is not a new question
+                try:
+                    self.usage.admit_question(identity.tenant_id, _tag(identity))
+                except UsageLimitExceeded as exc:
+                    raise _limited(exc) from exc
             try:
                 state = self.state_factory(request, run_id, purpose)
             except SnapshotSelectionError as exc:
@@ -190,7 +204,10 @@ class GovernedAnalyzeService:
     def fix_query(self, identity: AnalyticsIdentity, *, purpose: str, question: str, sql: str) -> FixQueryResult:
         """A person's own query through the standard path, corrected by the model if needed (WP-A3). Off wherever standard answers are off."""
         self._authorize(identity, purpose)
-        record = self.standard.fix_query(identity.tenant_id, question, sql) if self.standard is not None else None
+        try:
+            record = self.standard.fix_query(identity.tenant_id, question, sql, person=_tag(identity)) if self.standard is not None else None
+        except UsageLimitExceeded as exc:
+            raise _limited(exc) from exc
         if record is None:
             raise ServiceError(403, "standard_answers_off")
         corrected = len(record.attempts) > 1
@@ -693,6 +710,8 @@ def _failure(codes: list[str], kind: str) -> tuple[str, str, bool]:
         for code in codes
     ):
         return "executor_unavailable", "Query execution failed.", True
+    if MODEL_SPEND_EXHAUSTED in codes:
+        return "planner_unavailable", "Your workspace has used its model allowance for now, so the question was not read. Please try again later.", True
     if "malformed_model_output" in codes:
         return "planner_unavailable", "The request could not be planned.", True
     if kind == "cancelled":
@@ -707,6 +726,11 @@ def _review_id(state: AgentRunState) -> str | None:
 
 def _tag(identity: AnalyticsIdentity) -> str:
     return hashlib.sha256(identity.user_id.encode()).hexdigest()[:16]
+
+
+def requester_tag(identity: AnalyticsIdentity) -> str:
+    """The requester's tag: a hash of the user id, used in request ids and as the person key for usage limits."""
+    return _tag(identity)
 
 
 def request_id_for(identity: AnalyticsIdentity, idempotency_key: str) -> str:

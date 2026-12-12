@@ -73,6 +73,7 @@ from app.execution.gateway import (
 )
 from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
 from app.execution.validation import validate_read_only_sql
+from app.runtime.usage_limits import UsageLimiter, UsageLimitExceeded, metered
 from app.runtime.value_grounding import check_values
 
 PROMPT_VERSION = "standard-sql-v6"  # v6 (2026-12-11): a request to change data or to return every column of raw rows is answered cannot_answer; v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
@@ -345,8 +346,10 @@ class StandardAnswerService:
         certified_only_tenants: frozenset[str] = frozenset(),
         limits: ExecutionLimits | None = None,
         model_version: str | None = None,
+        usage: UsageLimiter | None = None,
     ) -> None:
         self.client_for, self.data_for = client_for, data_for
+        self.usage = usage  # rate and spend limits (pilot bar); every model call is charged to the tenant, fix-my-query counts as a question
         self.certified_only_tenants = certified_only_tenants
         self.limits = limits or ExecutionLimits(max_rows=MAX_ROWS)
         self.model_version = model_version
@@ -380,12 +383,15 @@ class StandardAnswerService:
             self._records[key] = record
             return record
 
-    def fix_query(self, tenant_id: str, question: str, sql: str) -> StandardRecord | None:
+    def fix_query(self, tenant_id: str, question: str, sql: str, *, person: str = "") -> StandardRecord | None:
         """Run a person's own query, or have the model correct it. None when standard answers are off for the tenant. The first attempt in
-        the record is the person's query; the record is returned, not kept."""
+        the record is the person's query; the record is returned, not kept. Raises `UsageLimitExceeded` when the person or tenant is over
+        a limit (`person` is the requester's tag)."""
         data = None if self.certified_only(tenant_id) else self.data_for(tenant_id)
         if data is None:
             return None
+        if self.usage is not None:
+            self.usage.admit_question(tenant_id, person)
         versions = {"model_version": self.model_version}
         fault = _wiring_fault(data)
         if fault:
@@ -402,7 +408,7 @@ class StandardAnswerService:
                 return StandardRecord(status, reason, sql=sql, attempts=tuple(attempts), **versions)
             if (reason := refused_request(question)) is not None:  # the person's own query ran no further; the model is not asked about a refused request
                 return StandardRecord("rejected", reason, sql=sql, attempts=tuple(attempts), **versions)
-            return self._write_and_run(f"fix-query:{uuid4().hex}", question.strip(), data, attempts)
+            return self._write_and_run(f"fix-query:{uuid4().hex}", question.strip(), data, attempts, tenant_id=tenant_id)
         return StandardRecord("answered", sql=sql, result=result, attempts=({"sql": sql, "outcome": "answered", "reason": ""},), **versions)
 
     def _make(self, state: Any, data: TenantData) -> StandardRecord:
@@ -413,7 +419,7 @@ class StandardAnswerService:
             return StandardRecord("failed", fault, **versions)
         if (reason := refused_request(question)) is not None:
             return StandardRecord("rejected", reason, attempts=(), **versions)  # before any model call
-        return self._write_and_run(state.request_id, question, data, [])
+        return self._write_and_run(state.request_id, question, data, [], tenant_id=getattr(state, "tenant_id", ""))
 
     def _run(self, sql: str, data: TenantData) -> ExecutionResult:
         """Every check a query passes before and while it runs. The model's queries and a person's own query go through this one place."""
@@ -423,14 +429,18 @@ class StandardAnswerService:
         check_values(sql, data.known_values, dialect=dialect)
         return data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
 
-    def _write_and_run(self, request_id: str, question: str, data: TenantData, attempts: list[dict]) -> StandardRecord:
+    def _write_and_run(self, request_id: str, question: str, data: TenantData, attempts: list[dict], *, tenant_id: str = "") -> StandardRecord:
         """Ask the model for a query and run it; after a refusal that can be fixed, ask again with the reason. `attempts` holds what was
-        tried before (a person's own refused query), and a correction starts from its last entry."""
+        tried before (a person's own refused query), and a correction starts from its last entry. Each model call is charged to
+        `tenant_id`'s spend cap first; over the cap, no call is made and the record says why in plain words."""
         versions = {"model_version": self.model_version}
         while True:
             previous = attempts[-1] if attempts else None
             try:
-                reply = self.client_for(request_id).complete_json(prompt=build_prompt(question, data, previous=previous), schema=REPLY_SCHEMA, max_tokens=1_200)
+                client = metered(self.client_for(request_id), self.usage, tenant_id)
+                reply = client.complete_json(prompt=build_prompt(question, data, previous=previous), schema=REPLY_SCHEMA, max_tokens=1_200)
+            except UsageLimitExceeded as exc:
+                return StandardRecord("failed", exc.message, attempts=tuple(attempts), **versions)
             except Exception:  # noqa: BLE001 - a model failure leaves the certified refusal as the answer
                 return StandardRecord("failed", "the model did not reply", attempts=tuple(attempts), **versions)
             if not isinstance(reply, dict) or reply.get("cannot_answer") or not isinstance(reply.get("sql"), str):

@@ -79,6 +79,7 @@ from app.runtime.feedback_store import FeedbackStore
 from app.runtime.governed_stages import CompiledPlanStore, PolicyValueStore, analytics_plan_node
 from app.runtime.run_start import SnapshotSelectionError, new_governed_run_state
 from app.runtime.template_explainer import template_explainer
+from app.runtime.usage_limits import UsageLimiter, limiter_from_settings, metered
 from app.semantic_registry import SemanticRegistry
 from packages.platform_contracts.agent_runtime import NodeOutput, RunBudget
 from packages.platform_contracts.security import AnalyticsIdentity
@@ -137,6 +138,9 @@ class GovernedRuntime:
     coverage_tenants: frozenset[str] = frozenset()
     confirm_tenants: frozenset[str] = frozenset()  # S6: ask the requester to confirm instead of refusing on a wording mismatch; off unless listed
     refusal_recorder: Any = None  # optional E3 hook: counts coverage refusals by salted word hash; set by a deployment that opts in
+    # rate and spend limits for every question that calls the model (pilot bar, `standard_path_pilot_bar`); None means none (tests). The
+    # deployed wiring always sets one. A standard service without its own limiter shares this one.
+    usage: UsageLimiter | None = None
     standard: Any = None  # a StandardAnswerService (app.runtime.standard_answers); None (the deployed default until the security review) means no standard answers
     _tenant_breakers: dict[str, CircuitBreaker] = field(default_factory=dict)
 
@@ -145,6 +149,8 @@ class GovernedRuntime:
         self.plans = self.plans or CompiledPlanStore(engine)
         self.results = self.results or ExecutionResultStore(engine)
         self.policy_values = self.policy_values or PolicyValueStore(engine)
+        if self.usage is not None and self.standard is not None and getattr(self.standard, "usage", None) is None:
+            self.standard.usage = self.usage
 
     # ---- graph ----
 
@@ -187,7 +193,7 @@ class GovernedRuntime:
             "bootstrap": identity_bootstrap_node(request),
             "retrieve": context_retrieval_node(FixedSnapshots(context, ontology), SnapshotSearch(context)),
             "extract_intent": structured_intent_node(
-                ResilientModelClient(self.model_factory(request.request_id), breaker=self.model_breaker),
+                ResilientModelClient(metered(self.model_factory(request.request_id), self.usage, identity.tenant_id), breaker=self.model_breaker),
                 vocabulary=t.vocabulary,
             ),
             "resolve": ontology_resolution_node(t.contracts, FixedOntology(ontology), coverage_tenants=self.coverage_tenants, confirm_tenants=self.confirm_tenants),
@@ -267,6 +273,7 @@ class GovernedRuntime:
             require_run_id_key=self.require_run_id_key,
             refusal_recorder=self.refusal_recorder,
             standard=self.standard,
+            usage=self.usage,
         )
 
     def current_contract(self, tenant_id: str):
@@ -440,6 +447,7 @@ def build_pilot_runtime(
         coverage_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTENT_COVERAGE_TENANTS", "") or "").split(",") if t.strip()),
         refusal_recorder=refusal_recorder,
         confirm_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTERPRETATION_CONFIRM_TENANTS", "") or "").split(",") if t.strip()),
+        usage=limiter_from_settings(getattr(settings, "ANALYTICS_USAGE_LIMITS", "")),
     )
     started = time.monotonic()
     service = runtime.service()

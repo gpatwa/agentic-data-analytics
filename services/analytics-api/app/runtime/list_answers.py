@@ -48,8 +48,9 @@ from pydantic import BaseModel, ConfigDict
 
 from app.execution.duckdb_gateway import _READERS, DuckDBGateway
 from app.execution.gateway import ExecutionError
-from app.runtime.analyze_service import ServiceError, _canonical
+from app.runtime.analyze_service import ServiceError, _canonical, requester_tag
 from app.runtime.standard_answers import Column, StandardAnswerService, StandardRecord, TenantData, _wiring_fault
+from app.runtime.usage_limits import UsageLimitExceeded
 from app.security import AuditChain, caller_kind
 from packages.platform_contracts.security import AnalyticsIdentity
 
@@ -252,6 +253,13 @@ def answer_list(standard: StandardAnswerService | None, identity: AnalyticsIdent
         audit("denied", denied)
         raise ServiceError(403, denied)
 
+    if standard.usage is not None:  # a list request counts as a question against the person's and tenant's limits (pilot bar)
+        try:
+            standard.usage.admit_question(identity.tenant_id, requester_tag(identity))
+        except UsageLimitExceeded as exc:
+            audit("denied", exc.code)
+            raise ServiceError(429, exc.code, detail=exc.message, retry_after_seconds=exc.retry_after_seconds) from exc
+
     identifiers = frozenset(name.lower() for name in settings.identifier_columns)
     versions = {"model_version": standard.model_version}
     fault = _fault(data, identifiers)
@@ -259,9 +267,9 @@ def answer_list(standard: StandardAnswerService | None, identity: AnalyticsIdent
         return ListAnswerResult(status="failed", reason=fault, audit_event_id=audit("failed", fault), **versions)
     keyed = _list_data(data, identifiers)
     limits = dataclasses.replace(standard.limits, max_rows=min(standard.limits.max_rows, MAX_LIST_ROWS))
-    runner = StandardAnswerService(standard.client_for, lambda _tenant: keyed, limits=limits, model_version=standard.model_version)
+    runner = StandardAnswerService(standard.client_for, lambda _tenant: keyed, limits=limits, model_version=standard.model_version, usage=standard.usage)
     try:
-        record = runner._write_and_run(f"list:{uuid4().hex}", question, keyed, [])
+        record = runner._write_and_run(f"list:{uuid4().hex}", question, keyed, [], tenant_id=identity.tenant_id)
         queried = len(record.result.rows) if record.result is not None else None
         status, reason, rows = record.status, record.reason, []
         if status == "answered":

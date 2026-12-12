@@ -71,6 +71,16 @@ class V2Runtime:
     warm: Any = None  # a WarmUpService (app.connect.warmup_service) when Connect on Databricks is enabled; None otherwise
 
 
+
+def _http_error(exc: Any) -> HTTPException:
+    """The HTTP error for a service refusal (anything with `status` and `code`): the stable code, plus plain words and Retry-After where
+    the service gives them (a usage limit)."""
+    detail, retry = getattr(exc, "detail", None), getattr(exc, "retry_after_seconds", None)
+    if detail is None:
+        return HTTPException(exc.status, exc.code)
+    headers = {"Retry-After": str(retry)} if retry else None
+    return HTTPException(exc.status, {"code": exc.code, "detail": detail}, headers=headers)
+
 def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
     router = APIRouter(prefix="/api/v2/analytics", tags=["analytics-v2"], dependencies=[Depends(api_key_dependency)])
 
@@ -89,7 +99,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         try:
             result = call()
         except ServiceError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
         response.status_code = 202 if result.state == "running" else 200
         return result
 
@@ -160,7 +170,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         try:
             return runtime.service.fix_query(who, purpose=body.purpose, question=body.question, sql=body.sql)
         except ServiceError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
 
     @router.post("/standard-answers/list")
     def list_answer(body: ListAnswerRequest, who: AnalyticsIdentity = Depends(identity)):
@@ -170,7 +180,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         try:
             return answer_list(runtime.service.standard, who, purpose=body.purpose, question=body.question)
         except ServiceError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
 
     @router.get("/standard-answers/worth-certifying")
     def worth_certifying(who: AnalyticsIdentity = Depends(identity)):
@@ -232,7 +242,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         try:
             return {"reviews": runtime.briefs.pending(who, purpose=purpose)}
         except BriefError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
 
     @router.get("/runs/{run_id}/review-brief")
     def review_brief(run_id: str, purpose: str, who: AnalyticsIdentity = Depends(identity)):
@@ -244,7 +254,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
         try:
             return runtime.briefs.brief(who, purpose=purpose, run_id=run_id)
         except BriefError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
 
     @router.post("/runs/{run_id}/feedback", response_model=FeedbackReceipt, status_code=201)
     def feedback(
@@ -261,7 +271,7 @@ def build_v2_router(runtime: V2Runtime, api_key_dependency) -> APIRouter:
                 who, run_id=run_id, idempotency_key=idempotency_key or "", submission=body
             )
         except ServiceError as exc:
-            raise HTTPException(exc.status, exc.code) from exc
+            raise _http_error(exc) from exc
         response.status_code = 201 if receipt.created else 200
         return receipt
 

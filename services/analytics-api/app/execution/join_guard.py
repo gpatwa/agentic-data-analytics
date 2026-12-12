@@ -33,7 +33,7 @@ from sqlglot.errors import SqlglotError
 from app.execution.gateway import QueryRejected
 from app.execution.validation import integer_literal
 
-MAX_RECURSION_DEPTH = 100  # owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09
+MAX_RECURSION_DEPTH = 20  # owner approval `standard_sql_j1b_self_joins_recursion`, 2026-12-09; lowered from 100 by `standard_path_pilot_bar`, 2026-12-12
 
 _ONE_SIDE = {"many_to_one": "right", "one_to_many": "left"}  # one_to_one: neither side repeats the other
 _INFLATED = (exp.Sum, exp.Avg, exp.Median, exp.Mode, exp.Quantile, exp.PercentileCont, exp.PercentileDisc, exp.Stddev, exp.StddevPop, exp.StddevSamp,

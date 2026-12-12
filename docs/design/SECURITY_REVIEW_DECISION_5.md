@@ -50,12 +50,14 @@ Each item gives the risk, the current mitigation, the residual risk, and a propo
   - a per-person daily cap on rows and identifiers (**M**);
   - one shared lock-down helper (**S**);
   - a test that list answers write to the durable chain (**S**).
+- Status (2026-12-12, `standard_path_pilot_bar`): request rate limits per person and per tenant and a per-tenant model-spend cap are built (`app/runtime/usage_limits.py`); a list request counts as a question. The per-person daily row and identifier cap is not built.
 
 **3. Recursive fan-out within the depth cap.**
 - Risk: a `WITH RECURSIVE` step joined on a column with many repeats can multiply rows every round, up to 100 rounds.
 - Mitigation: recursive-member joins must be column equalities (`join_guard.py`). The engine's memory, thread and time limits are the only bound on growth.
 - Residual: the worst case is a refused or timed-out query and a busy engine for the length of the timeout. It does not leak data.
 - Control: a cost check before execution (row estimate from an `EXPLAIN`), or a lower depth cap such as 20. **M** for the cost check, **S** for the lower cap.
+- Status (2026-12-12, `standard_path_pilot_bar`): the depth cap is lowered to 20 (`MAX_RECURSION_DEPTH` in `join_guard.py`); no S2 or F1 case needed more. No cost check.
 
 **4. Run as the person, not the tenant.**
 - Risk: the standard path runs on the tenant's read-only gateway, so a person sees what the tenant can see. Group, purpose and row-level entitlements that the certified path applies do not apply here (TWO_ANSWER_PATHS_STRATEGY.md says so).
@@ -97,7 +99,9 @@ Must exist before turning on standard answers for one named tenant:
 2. Pilot only with a tenant that has no row-level or purpose entitlements, checked at wiring (item 4a). **S**
 3. Fix-my-query and list answers stay off for the pilot: separate switches, both left off (items 1 and 2). **S**
 4. The hostile-question set runs in CI on every prompt change (item 6). **S**
-5. A lower recursion depth cap, or the cost check (item 3). **S** for the cap.
+5. A lower recursion depth cap, or the cost check (item 3). **S** for the cap. Status: done, cap of 20.
+
+Status (2026-12-12): the owner's added bar control, a per-person and per-tenant rate limit and a model-spend cap (`standard_path_pilot_bar`), is built (`app/runtime/usage_limits.py`).
 
 Together that is roughly 2 to 4 days of work. Can follow during the pilot:
 
