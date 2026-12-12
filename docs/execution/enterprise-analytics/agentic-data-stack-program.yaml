@@ -597,6 +597,12 @@ milestones:
       approved_at: 2026-12-09
       scope: "Evaluation scoring. For retail questions S05, S14 and S29 an answer is correct under either certified reading: the certified term sold (not a cancellation, quantity and price above zero) or the certified metric units sold. The report shows which reading matched. It does not change either definition."
       record: "Asked whether to accept both readings (which moves the 2026-12-08 live run from 81/90 to 83/90 and its 95% lower bound from 78.9% to 83.3%, past the 80% bar), the owner chose \"Accept both readings\" on 2026-12-09."
+    standard_eval_s11_s16_s30_fixes:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Evaluation change after a specialist review of the 2026-12-11 live run (S11 phrasing 2 0/3, S16 0/9, S30 0/9). S16 and S30: every phrasing now says the goods were sold, so the certified 'sold' term applies by the prompt's own rule; S16's answer key also applies the contract's certified merchandise filter, so fee and adjustment codes are not the answer; S30's key is unchanged. S11: the scorer accepts a year column plus a month column as a month label, only for month-labelled keys and never a month without its year. Rewording breaks comparison of S16 and S30 with earlier runs; their new wording needs a new live run. Does NOT accept the plain (non-sold) reading as correct, and changes no certified contract."
+      record: "Shown the specialist's three recommendations (reword S16 and S30 to say sold, S16's key plus the merchandise filter, normalise year+month for S11), the owner chose \"Yes, adopt all three\" on 2026-12-11."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user

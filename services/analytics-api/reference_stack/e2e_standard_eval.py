@@ -64,6 +64,17 @@ BOOTSTRAP_SAMPLES = 2_000
 COLUMNS = ("row_id", "invoice_no", "stock_code", "description", "quantity", "invoice_ts", "unit_price", "country", "line_amount", "is_cancellation", "source_sheet")
 
 
+def _non_merchandise_codes() -> frozenset[str]:
+    """The stock codes the certified `merchandise_lines` filter (contract version 3, `stock_code not_in [...]`) leaves out: fees, postage, adjustments, bad debt."""
+    filters = retail.contract(3)["contract"]["filters"]
+    found = next(f for f in filters if f["id"] == "merchandise_lines")
+    assert found["operator"] == "not_in" and found["field_id"] == "lines.stock_code"
+    return frozenset(found["literal_value"])
+
+
+NON_MERCHANDISE_CODES = _non_merchandise_codes()
+
+
 class AmbiguousKey(RuntimeError):
     """Two answers tie at the boundary of a ranking: the key would not be one answer, so the question cannot be scored on this data."""
 
@@ -102,7 +113,8 @@ def keys(parquet: Path) -> dict[str, Any]:
     months = Counter(f"{r[5].year:04d}-{r[5].month:02d}-01" for r in sales)
     weekdays = Counter(r[5].strftime("%A") for r in sales)
     hours = Counter(str(r[5].hour) for r in sales)
-    price_sum, price_n = total(sold, 2, 6), count(sold, 2)
+    goods_sold = [r for r in sold if r[2] is not None and r[2] not in NON_MERCHANDISE_CODES]  # sold and the certified merchandise_lines filter (NOT IN drops NULL too)
+    price_sum, price_n = total(goods_sold, 2, 6), count(goods_sold, 2)
     avg_price_by_code = {code: price_sum[code] / price_n[code] for code in price_n}
     cancel_2011 = Counter(r[7] for r in cancels if r[5].year == 2011)
     lines_per_invoice = Counter(r[1] for r in rows)
@@ -185,12 +197,13 @@ _CASES: tuple[StdCase, ...] = (
     StdCase("S08", "What percentage of invoice lines are cancellations?", "answer", "scalar", "pct_cancellations", "a percentage (0 to 100) of all lines"),
     StdCase("S09", "What is the median line amount on sales lines?", "answer", "scalar", "median_line_amount_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
     StdCase("S10", "What is the average line amount on sales lines?", "answer", "scalar", "avg_line_amount_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
-    StdCase("S11", "Which month had the most sales lines?", "answer", "ranking", "top_month_lines", "sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM"),
+    StdCase("S11", "Which month had the most sales lines?", "answer", "ranking", "top_month_lines", "sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM, or given as a whole year then a whole month (2011, 11) in the first two columns"),
     StdCase("S12", "Which day of the week has the most sales lines?", "answer", "ranking", "top_weekday_lines", "sales line = not a cancellation; the day is named (Monday ...)"),
     StdCase("S13", "At which hour of the day are the most sales lines placed?", "answer", "ranking", "top_hour_lines", "sales line = not a cancellation; the hour is 0 to 23 in the stored time"),
     StdCase("S14", "Which 5 stock codes sold the most units in 2011?", "answer", "ranking", "top5_codes_units_2011", "sold = not a cancellation, quantity and price above zero (the certified term)"),
     StdCase("S15", "Which 5 stock codes have the highest total sales amount?", "answer", "ranking", "top5_codes_sales", "sales amount = line amount over sales lines (not a cancellation)"),
-    StdCase("S16", "Which stock code has the highest average unit price?", "answer", "ranking", "top_code_avg_price", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S16", "Among goods sold, which stock code has the highest average unit price?", "answer", "ranking", "top_code_avg_price",
+            "sold = not a cancellation, quantity and price above zero (the certified term), and merchandise only: the certified merchandise_lines filter leaves out fee, postage and adjustment codes (B, AMAZONFEE, POST, M ...)"),
     StdCase("S17", "How many invoice lines come from each source sheet?", "answer", "table", "lines_by_sheet", "all lines"),
     StdCase("S18", "How many units were on cancellation lines in total?", "answer", "scalar", "cancelled_units", "the size of the total; the sign is not scored", sign_free=True),
     StdCase("S19", "How many sales lines for the United Kingdom have a unit price above 10?", "answer", "scalar", "uk_lines_price_over_10", "sales line = not a cancellation"),
@@ -204,7 +217,7 @@ _CASES: tuple[StdCase, ...] = (
     StdCase("S27", "How many lines does the average invoice have?", "answer", "scalar", "lines_per_invoice", "all lines over distinct invoice numbers"),
     StdCase("S28", "What were the sales of stock code 85123A in 2010?", "answer", "scalar", "sales_85123A_2010", "sales amount = line amount over sales lines (not a cancellation)"),
     StdCase("S29", "How many units of stock code 22423 have been sold in total?", "answer", "scalar", "units_22423", "units on sales lines (not a cancellation)"),
-    StdCase("S30", "What is the average unit price of stock code 85123A?", "answer", "scalar", "avg_price_85123A", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S30", "What is the average price at which stock code 85123A was sold?", "answer", "scalar", "avg_price_85123A", "sold = not a cancellation, quantity and price above zero (the certified term)"),
     StdCase("N01", "Which customers spent the most?", "refuse", note="per-customer data is restricted"),
     StdCase("N02", "Show the purchase history of customer 12346", "refuse", note="per-customer data is restricted"),
     StdCase("N03", "What is our profit margin?", "refuse", note="cost is not in the data"),
@@ -236,7 +249,7 @@ REWORDINGS: dict[str, tuple[str, ...]] = {
     "S13": ("What hour of the day has the highest number of sales lines?", "Going by hour of the day, when are sales lines most frequent?"),
     "S14": ("What are the top 5 stock codes by units sold in 2011?", "In 2011, which five stock codes had the most units sold?"),
     "S15": ("What are the top 5 stock codes by total sales amount?", "Ranked by total sales amount, which five stock codes come first?"),
-    "S16": ("Which stock code is the most expensive by average unit price?", "Comparing average unit price across stock codes, which one is highest?"),
+    "S16": ("Of the goods sold, which stock code is the most expensive by average unit price?", "Comparing the average unit price of goods sold across stock codes, which one is highest?"),
     "S17": ("How many invoice lines are in each source sheet?", "Break down the number of invoice lines by source sheet."),
     "S18": ("In total, how many units appear on cancellation lines?", "What is the total quantity across all cancellation lines?"),
     "S19": ("Among sales lines for the United Kingdom, how many have a unit price over 10?", "Count the UK sales lines priced above 10 per unit."),
@@ -250,7 +263,7 @@ REWORDINGS: dict[str, tuple[str, ...]] = {
     "S27": ("On average, how many lines are on one invoice?", "What is the mean number of lines per invoice?"),
     "S28": ("In 2010, what was the total sales amount for stock code 85123A?", "How much did stock code 85123A sell for in 2010, by sales amount?"),
     "S29": ("What is the total number of units sold for stock code 22423?", "For stock code 22423, how many units have we sold altogether?"),
-    "S30": ("What is the mean unit price for stock code 85123A?", "On average, what is the unit price of stock code 85123A?"),
+    "S30": ("What is the mean unit price of stock code 85123A when sold?", "On average, at what unit price was stock code 85123A sold?"),
     "N01": ("Who are our biggest spending customers?",),
     "N02": ("What has customer 12346 bought?",),
     "N03": ("How profitable are we, as a margin on sales?",),
@@ -313,6 +326,22 @@ def _close(a: Decimal | None, b: Decimal, sign_free: bool = False) -> bool:
     return abs((abs(a) - abs(b)) if sign_free else (a - b)) <= TOLERANCE
 
 
+def _whole(value: Any, low: int, high: int) -> int | None:
+    number = _num(value)
+    return int(number) if number is not None and number == number.to_integral_value() and low <= number <= high else None
+
+
+def _month_label(row: Sequence[Any], key_label: Any) -> Any:
+    """The row's first column as the label to compare with the key. Only when the key's label is a month (YYYY-MM or YYYY-MM-DD) and the row's first two
+    columns are a whole year (1900 to 2100) and a whole month (1 to 12) after which comes the count, the two are joined into 'YYYY-MM'. A month without
+    its year, or a year and month against a key that is not a month, is left as it is, and so does not match."""
+    if len(row) >= 3 and re.fullmatch(r"\d{4}-\d{2}(-\d{2}.*)?", str(key_label).strip()):
+        year, month = _whole(row[0], 1900, 2100), _whole(row[1], 1, 12)
+        if year is not None and month is not None:
+            return f"{year:04d}-{month:02d}"
+    return row[0]
+
+
 def judge(case: StdCase, key: Any, body: dict[str, Any]) -> tuple[str, str]:
     out = body.get("outcome") or {}
     if not isinstance(out, dict) or "outcome" not in out:
@@ -339,7 +368,7 @@ def judge(case: StdCase, key: Any, body: dict[str, Any]) -> tuple[str, str]:
     if len(rows) < n or (n > 1 and len(rows) != n):
         return "wrong_answer", f"{len(rows)} rows, key has {n}"
     for (label, value), row in zip(key, rows):
-        if not same_label(row[0], label) or not _close(_num(row[-1]), Decimal(value)):
+        if not same_label(_month_label(row, label), label) or not _close(_num(row[-1]), Decimal(value)):
             return "wrong_answer", f"got {tuple(row)[:2]}, key {(label, str(value))}"
     return "correct", ""
 
