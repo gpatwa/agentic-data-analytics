@@ -266,6 +266,31 @@ def test_version_2026_12_08_differs_from_2026_12_02_only_by_the_sold_filters_ter
     assert v2 == v3
 
 
+def test_version_2026_12_12_differs_from_2026_12_08_only_by_the_sold_term_and_notes():
+    import json
+
+    from reference_stack import online_retail_contract as orc
+
+    from app.context.registry_context import certified_definitions
+
+    v3 = json.loads(orc.SOLD_CERTIFIED.read_text())
+    v4 = json.loads(orc.GOODS_SOLD_CERTIFIED.read_text())
+    assert v4 == json.loads(json.dumps(orc.build_goods_sold().model_dump(mode="json")))  # the shipped file is what the builder makes
+    assert v4["contract"]["version"] == "2026-12-12" and v4["lifecycle"] == "certified"
+    cert = v4["contract"]["metadata"]["certification"]
+    assert cert["terms"] == orc.GOODS_SOLD_TERMS and "sold_term_option_a_v4" in cert["status"]
+    # 'sold' is the 2026-12-08 term plus the certified merchandise_lines filter, written out in the prompt as its NOT IN condition
+    defs = json.loads(certified_definitions(orc.build_goods_sold()))
+    assert defs["terms"]["sold"] == "is_cancellation = false AND quantity > 0 AND line_amount > 0 AND " + defs["named_filters"]["merchandise_lines"]
+    assert defs["named_filters"]["merchandise_lines"].startswith("stock_code NOT IN ('POST'")
+    assert {k: v for k, v in defs.items() if k != "terms"} == {k: v for k, v in json.loads(certified_definitions(orc.build_sold())).items() if k != "terms"}
+    for doc in (v3, v4):
+        doc["contract"].pop("version")
+        for key in ("status", "scope", "terms"):
+            doc["contract"]["metadata"]["certification"].pop(key)
+    assert v3 == v4
+
+
 def test_the_prompt_says_a_term_applies_when_its_word_is_used():
     data = TenantData(gateway=None, tables={"t": (Column("quantity", "INTEGER"),)}, definitions='{"terms":{"sold":"is_cancellation = false AND quantity > 0 AND line_amount > 0"}}')
     prompt = build_prompt("How many stock codes have been sold?", data)

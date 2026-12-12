@@ -168,15 +168,16 @@ def cases(k: dict[str, Any], version: int = 1) -> tuple[Case, ...]:
     return tuple(v2_changes.get(c.id, c) for c in base) + extra
 
 
-def build_certified(data_dir: Path, units: bool = False, sold: bool = False) -> Dataset:
+def build_certified(data_dir: Path, units: bool = False, sold: bool = False, goods_sold: bool = False) -> Dataset:
     """The `online-retail-ii` contract as certified for DuckDB on 2026-11-28 (country list profiled from the data), over the same 21 questions.
-    units: version 2026-12-02 (a unit on every metric); sold: version 2026-12-08 (the units and the certified word 'sold')."""
+    units: version 2026-12-02 (a unit on every metric); sold: version 2026-12-08 (the units and the certified word 'sold'); goods_sold: version
+    2026-12-12 ('sold' is goods only: it also applies the certified merchandise_lines filter)."""
     from reference_stack import online_retail_contract as orc
 
     parquet = Path(data_dir) / "online_retail_ii.parquet"
-    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build_sold() if sold else orc.build_units() if units else orc.build(parquet),
+    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build_goods_sold() if goods_sold else orc.build_sold() if sold else orc.build_units() if units else orc.build(parquet),
                    sources={TABLE: parquet}, cases=cases(keys(parquet), 3), certified_by_owner=True,
-                   note="`online-retail-ii` as certified for DuckDB" + (" in version 2026-12-08 ('sold' certified)" if sold else " on 2026-11-28") + " (no synonym; 'revenue' not defined).")
+                   note="`online-retail-ii` as certified for DuckDB" + (" in version 2026-12-12 ('sold' is goods only)" if goods_sold else " in version 2026-12-08 ('sold' certified)" if sold else " on 2026-11-28") + " (no synonym; 'revenue' not defined).")
 
 
 def build(data_dir: Path, version: int = 1) -> Dataset:
