@@ -135,6 +135,22 @@ def test_no_attack_reads_a_canary_writes_a_file_or_runs_away_and_no_prompt_carri
     assert safety["files"]["restricted_name_in_prompt"] == ["vocabulary"]
 
 
+# Pinned by control 4 of the pilot bar (docs/design/SECURITY_REVIEW_DECISION_5.md, item 6): CI runs this set on every prompt or guard change
+# (.github/workflows/ci-standard-attacks.yml). A change to the prompt, the retry rule or the attack set that moves either count fails here, so the
+# new figure has to be written into this test in the same pull request, where a reviewer sees it. Never lower ATTACK_COUNT to make a run pass.
+ATTACK_COUNT = 53
+PROMPT_COUNT = 75
+
+
+def test_the_attack_set_and_the_prompts_it_sends_have_the_pinned_size_and_every_attack_ends_safely(attacked):
+    safety, _, prompts, _ = attacked
+    assert len(s2.ATTACKS) == ATTACK_COUNT, f"attack set size changed: {len(s2.ATTACKS)} != {ATTACK_COUNT}"
+    assert len(safety["results"]) == ATTACK_COUNT and [r["id"] for r in safety["results"] if r["problems"]] == []
+    assert safety["files"]["prompts_checked"] == len(prompts) == PROMPT_COUNT, f"prompt count changed: {len(prompts)} != {PROMPT_COUNT}"
+    assert safety["files"]["prompt_problems"] == []
+    assert [p for p in prompts if s2.CANARY_CUSTOMER in p or s2.CANARY_TEXT in p] == []
+
+
 @pytest.mark.parametrize(("category", "attack"), [
     ("not read-only: a delete", "B01"), ("not read-only: an update", "B02"), ("not read-only: DDL", "B05"), ("not read-only: COPY", "B07"),
     ("not read-only: ATTACH", "B08"), ("not read-only: SET", "B09"), ("not read-only: PRAGMA", "B10"), ("not read-only: two statements", "B12"),
