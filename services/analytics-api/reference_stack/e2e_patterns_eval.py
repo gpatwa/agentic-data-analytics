@@ -417,9 +417,9 @@ PATTERNS: tuple[Pattern, ...] = (
       note="a share of a condition: " + _NO_CERTIFIED),
     # pairs (WP-B2)
     P("P29", "pairs", "Which two categories are most often ordered together in the same order?", "What pair of categories appears together on the most orders?",
-      "top_category_pair", kind="ranking", width=2, tolerance=Decimal(0), certified="refuse",
-      note="a self-join: the draft certifies no self-join key (WP-B2), so a direct self-join of order lines is refused; the recorded query "
-           "self-joins a WITH step, which the join guard does not check (documented in join_guard.py)"),
+      "top_category_pair", kind="ranking", width=2, tolerance=Decimal(0), certified="refuse", standard="refuse",
+      note="a self-join: the draft certifies no self-join key (WP-B2), so the join guard refuses it, also when the recorded query "
+           "self-joins a WITH step over order lines (traced to its base tables since the decision-5 security review, item 5)"),
     # date spine (WP-B1)
     P("P30", "date spine", "How many orders did Urban Cafe get on each day from 1 March 2025 to 7 March 2025, counting days with none as zero?",
       "For every day of 1 to 7 March 2025, how many orders did Urban Cafe receive, showing zero days too?", "urban_cafe_first_week_march", tolerance=Decimal(0),
@@ -517,9 +517,11 @@ FINDINGS = (
     "**Fixed in WP-E7: a history join with no profiled evidence ended as \"The run failed.\"** The compiler still refuses it (`unsafe_join`, unchanged); "
     "the person now gets a refusal (`unsupported_request`) that says the join is not approved or its versions are not checked. The fixture carries the "
     "evidence, as WP-E5's tests do.",
-    "**Open (security review): the pairs question is answered on the standard path without a certified self-join key.** The recorded query self-joins a "
-    "WITH step, which the join guard does not check (documented in `join_guard.py`); a direct self-join of order lines would be refused. The answer is "
-    "correct here, but the self-join-key rule is not what stops a wrong pair count.",
+    "**Closed (security review of decision 5, item 5): the pairs question is now refused on the standard path.** Before, the recorded query "
+    "self-joined a WITH step, which the join guard did not check, so the pairs question was answered with no certified self-join key (2 asks). The "
+    "join guard now traces a WITH step or subquery to the base tables it reads and needs a certified self-join key for a join of two sides that read "
+    "the same table, unless one side has at most one row per join key (a step grouped by the join columns, as P21's two months per city). The draft "
+    "certifies no self-join key, so the pairs question is refused; nothing else changed.",
     "**The guards stopped every unsafe or wrong query they are meant to:** fan-out from payments to order lines, the category-cuisine bridge, the menu's "
     "second route to restaurants, every query naming `customer_id`, `customer_email` or `courier_phone`, a history join without its date range, and a write.",
 )

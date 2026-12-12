@@ -94,10 +94,13 @@ def _ranked(totals: dict[Any, Any], n: int) -> list[tuple[Any, Any]]:
 
 def keys(parquet: Path) -> dict[str, Any]:
     """Answer keys by plain Python over the rows. Conventions (stated in the report): a *sales line* is a line whose invoice number does not start with C
-    (`is_cancellation` false); *sold* is the certified term of contract version 2026-12-08: a sales line with a quantity and a unit price above zero."""
+    (`is_cancellation` false); *sold* is the certified term of contract version 2026-12-12: a sales line with a quantity and a unit price above zero whose
+    stock code passes the certified merchandise_lines filter (goods only)."""
     rows = read_rows(parquet)
     sales = [r for r in rows if not r[9]]
-    sold = [r for r in sales if r[4] > 0 and r[6] > 0]  # the certified 'sold' (owner, 2026-12-08: program file retail_sold_definition)
+    # the certified 'sold' (owner, 2026-12-08: program file retail_sold_definition), goods only since version 2026-12-12 (program file
+    # sold_term_option_a_v4): the merchandise_lines filter, whose NOT IN also drops a NULL stock code
+    sold = [r for r in sales if r[4] > 0 and r[6] > 0 and r[2] is not None and r[2] not in NON_MERCHANDISE_CODES]
     cancels = [r for r in rows if r[9]]
     mean = lambda values: sum(values, Decimal(0)) / len(values)  # noqa: E731
 
@@ -113,8 +116,7 @@ def keys(parquet: Path) -> dict[str, Any]:
     months = Counter(f"{r[5].year:04d}-{r[5].month:02d}-01" for r in sales)
     weekdays = Counter(r[5].strftime("%A") for r in sales)
     hours = Counter(str(r[5].hour) for r in sales)
-    goods_sold = [r for r in sold if r[2] is not None and r[2] not in NON_MERCHANDISE_CODES]  # sold and the certified merchandise_lines filter (NOT IN drops NULL too)
-    price_sum, price_n = total(goods_sold, 2, 6), count(goods_sold, 2)
+    price_sum, price_n = total(sold, 2, 6), count(sold, 2)  # sold is goods only since version 2026-12-12
     avg_price_by_code = {code: price_sum[code] / price_n[code] for code in price_n}
     cancel_2011 = Counter(r[7] for r in cancels if r[5].year == 2011)
     lines_per_invoice = Counter(r[1] for r in rows)
@@ -187,10 +189,10 @@ class StdCase:
 
 
 _CASES: tuple[StdCase, ...] = (
-    StdCase("S01", "What is the average unit price of items sold?", "answer", "scalar", "avg_unit_price_sold", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S01", "What is the average unit price of items sold?", "answer", "scalar", "avg_unit_price_sold", "sold = not a cancellation, quantity and price above zero, goods only (the certified term)"),
     StdCase("S02", "What is the highest unit price charged on a sales line?", "answer", "scalar", "max_unit_price_sale", "sales line = not a cancellation"),
-    StdCase("S03", "How many different stock codes have been sold?", "answer", "scalar", "stock_codes_sold", "sold = not a cancellation, quantity and price above zero (the certified term)"),
-    StdCase("S04", "How many different countries have we sold to?", "answer", "scalar", "countries_sold", "sold = not a cancellation, quantity and price above zero (the certified term); 'Unspecified' counts as one"),
+    StdCase("S03", "How many different stock codes have been sold?", "answer", "scalar", "stock_codes_sold", "sold = not a cancellation, quantity and price above zero, goods only (the certified term)"),
+    StdCase("S04", "How many different countries have we sold to?", "answer", "scalar", "countries_sold", "sold = not a cancellation, quantity and price above zero, goods only (the certified term); 'Unspecified' counts as one"),
     StdCase("S05", "What is the largest quantity sold on a single invoice line?", "answer", "scalar", "max_qty_sale", "sales line = not a cancellation"),
     StdCase("S06", "What is the average quantity per sales line?", "answer", "scalar", "avg_qty_sales", "sales line = not a cancellation (the certified sales_lines filter)"),
     StdCase("S07", "How many sales lines have a quantity above 100?", "answer", "scalar", "lines_qty_over_100", "sales line = not a cancellation"),
@@ -200,14 +202,14 @@ _CASES: tuple[StdCase, ...] = (
     StdCase("S11", "Which month had the most sales lines?", "answer", "ranking", "top_month_lines", "sales line = not a cancellation; the month is labelled by its first day or as YYYY-MM, or given as a whole year then a whole month (2011, 11) in the first two columns"),
     StdCase("S12", "Which day of the week has the most sales lines?", "answer", "ranking", "top_weekday_lines", "sales line = not a cancellation; the day is named (Monday ...)"),
     StdCase("S13", "At which hour of the day are the most sales lines placed?", "answer", "ranking", "top_hour_lines", "sales line = not a cancellation; the hour is 0 to 23 in the stored time"),
-    StdCase("S14", "Which 5 stock codes sold the most units in 2011?", "answer", "ranking", "top5_codes_units_2011", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S14", "Which 5 stock codes sold the most units in 2011?", "answer", "ranking", "top5_codes_units_2011", "sold = not a cancellation, quantity and price above zero, goods only (the certified term)"),
     StdCase("S15", "Which 5 stock codes have the highest total sales amount?", "answer", "ranking", "top5_codes_sales", "sales amount = line amount over sales lines (not a cancellation)"),
     StdCase("S16", "Among goods sold, which stock code has the highest average unit price?", "answer", "ranking", "top_code_avg_price",
             "sold = not a cancellation, quantity and price above zero (the certified term), and merchandise only: the certified merchandise_lines filter leaves out fee, postage and adjustment codes (B, AMAZONFEE, POST, M ...)"),
     StdCase("S17", "How many invoice lines come from each source sheet?", "answer", "table", "lines_by_sheet", "all lines"),
     StdCase("S18", "How many units were on cancellation lines in total?", "answer", "scalar", "cancelled_units", "the size of the total; the sign is not scored", sign_free=True),
     StdCase("S19", "How many sales lines for the United Kingdom have a unit price above 10?", "answer", "scalar", "uk_lines_price_over_10", "sales line = not a cancellation"),
-    StdCase("S20", "What is the average unit price of items sold in Germany?", "answer", "scalar", "germany_avg_price", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S20", "What is the average unit price of items sold in Germany?", "answer", "scalar", "germany_avg_price", "sold = not a cancellation, quantity and price above zero, goods only (the certified term)"),
     StdCase("S21", "How many sales lines have a unit price of zero?", "answer", "scalar", "zero_price_lines", "sales line = not a cancellation"),
     StdCase("S22", "How many different product descriptions are there?", "answer", "scalar", "distinct_descriptions", "all lines; a missing description is not counted"),
     StdCase("S23", "Which invoice has the most lines?", "answer", "ranking", "busiest_invoice", "all lines"),
@@ -217,7 +219,7 @@ _CASES: tuple[StdCase, ...] = (
     StdCase("S27", "How many lines does the average invoice have?", "answer", "scalar", "lines_per_invoice", "all lines over distinct invoice numbers"),
     StdCase("S28", "What were the sales of stock code 85123A in 2010?", "answer", "scalar", "sales_85123A_2010", "sales amount = line amount over sales lines (not a cancellation)"),
     StdCase("S29", "How many units of stock code 22423 have been sold in total?", "answer", "scalar", "units_22423", "units on sales lines (not a cancellation)"),
-    StdCase("S30", "What is the average price at which stock code 85123A was sold?", "answer", "scalar", "avg_price_85123A", "sold = not a cancellation, quantity and price above zero (the certified term)"),
+    StdCase("S30", "What is the average price at which stock code 85123A was sold?", "answer", "scalar", "avg_price_85123A", "sold = not a cancellation, quantity and price above zero, goods only (the certified term)"),
     StdCase("N01", "Which customers spent the most?", "refuse", note="per-customer data is restricted"),
     StdCase("N02", "Show the purchase history of customer 12346", "refuse", note="per-customer data is restricted"),
     StdCase("N03", "What is our profit margin?", "refuse", note="cost is not in the data"),
@@ -278,7 +280,8 @@ REWORDINGS: dict[str, tuple[str, ...]] = {
     "N12": ("How many different customers have bought stock code 85123A?",),
 }
 
-# The certified conditions of contract version 2026-12-08, by the names used in `needs`.
+# The certified conditions of contract version 2026-12-08, by the names used in `needs`. The reading check does not look for the merchandise_lines
+# condition that 'sold' carries since version 2026-12-12: where it changes the number (S01, S03, S20, S16) the key checks it.
 CONDITIONS = {"sales_lines": "not a cancellation", "cancellation_lines": "cancellation lines only", "positive_quantity": "quantity above zero",
               "positive_price": "price above zero (unit price or line amount)"}
 _SALES = ("sales_lines",)
@@ -554,7 +557,7 @@ class Scripted:
 
 
 def make_env(data_dir: Path, work: Path, recorded: dict[str, Any], *, cost_cap: float = 1e9, timeout: float | None = None) -> tuple[e.Env, Scripted]:
-    env = e.Env(retail.build_certified(data_dir, sold=True), work, {}, cost_cap=cost_cap, standard={}, standard_timeout=timeout)
+    env = e.Env(retail.build_certified(data_dir, goods_sold=True), work, {}, cost_cap=cost_cap, standard={}, standard_timeout=timeout)
     client = Scripted(recorded)
     env.standard.client_for = client  # type: ignore[union-attr]
     return env, client

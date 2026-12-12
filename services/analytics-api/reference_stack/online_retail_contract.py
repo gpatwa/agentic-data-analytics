@@ -6,7 +6,8 @@ Decisions taken, each a recommendation of the domain-expert review: total sales 
 non-goods stock codes in `NON_MERCHANDISE`; "revenue" is NOT certified (no synonym, no definition) because its meaning is undecided; `average_invoice_value` is certified and says that
 postage lines are included; `customer_id` is restricted and the compiler refuses it as a filter or a grouping. Source: Chen, D. (2012). Online Retail II, UCI Machine Learning Repository,
 https://doi.org/10.24432/C5CG6D (CC BY 4.0). Version 2026-11-28 states no currency; version 2026-12-02 states GBP on the owner's acceptance of the source's own sentence;
-version 2026-12-08 certifies the word "sold" (not a cancellation, quantity and price above zero)."""
+version 2026-12-08 certifies the word "sold" (not a cancellation, quantity and price above zero); version 2026-12-12 makes "sold" goods only (it also
+applies the certified merchandise_lines filter)."""
 
 from __future__ import annotations
 
@@ -45,6 +46,18 @@ TERMS = {"sold": {"filter_ids": ["sales_lines", "positive_quantity", "positive_a
                   "meaning": "A line was sold when it is a charged sale: not a cancellation, quantity above zero and price above zero (stated as a line amount "
                              "above zero, which is the same once the quantity is above zero). Write-offs, stock corrections at price zero and bad-debt "
                              "adjustments are not sold. Cancellations are counted separately and not subtracted."}}
+# Version 2026-12-12: the term "sold" also applies the certified `merchandise_lines` filter (the 26 non-goods stock codes that goods_sales leaves out),
+# so bad-debt, fee, postage and manual adjustment lines (4,649 lines, GBP 862,413.55) no longer count as sold. Option (a) of
+# docs/design/SOLD_TERM_ADJUSTMENTS.md, adopted by the owner on 2026-12-12 (program file `sold_term_option_a_v4`). Only the term changes: no filter,
+# metric or dimension does, so units_sold and goods_sales keep their definitions. Versions 2026-11-28 to 2026-12-08 stay in the registry unchanged.
+GOODS_SOLD_CERTIFIED = SERVICE / "semantic_registry_online_retail/contracts/online-retail-ii-v4.json"
+GOODS_SOLD_VERSION = "2026-12-12"
+GOODS_SOLD_TERMS = {"sold": {"filter_ids": ["sales_lines", "positive_quantity", "positive_amount", "merchandise_lines"],
+                             "meaning": "A line was sold when it is a charged sale of goods: not a cancellation, quantity above zero, price above zero (stated as a "
+                                        "line amount above zero, which is the same once the quantity is above zero), and its stock code is not one of the 26 "
+                                        "non-goods codes (postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt "
+                                        "adjustments, test rows and gift vouchers) that goods_sales also leaves out. Cancellations are counted separately and "
+                                        "not subtracted."}}
 TENANT = "retail"
 
 
@@ -95,6 +108,20 @@ def build_sold() -> SemanticRegistryDocument:
     return SemanticRegistryDocument.model_validate(raw)
 
 
+def build_goods_sold() -> SemanticRegistryDocument:
+    """Version 2026-12-12: the certified 2026-12-08 file with the term "sold" also applying the certified merchandise_lines filter, nothing else changed."""
+    raw = json.loads(SOLD_CERTIFIED.read_text())
+    c = raw["contract"]
+    c["version"] = GOODS_SOLD_VERSION
+    cert = c["metadata"]["certification"]
+    cert["terms"] = json.loads(json.dumps(GOODS_SOLD_TERMS))
+    cert["status"] += ("; the word 'sold' made goods only (it also applies the certified merchandise_lines filter) in version 2026-12-12 on the owner's "
+                       "decision of 2026-12-12 (program file: sold_term_option_a_v4; docs/design/SOLD_TERM_ADJUSTMENTS.md, option a)")
+    cert["scope"] = cert["scope"].replace("one certified term, 'sold' (not a cancellation and quantity above zero)",
+                                          "one certified term, 'sold' (not a cancellation, quantity and price above zero, goods only)")
+    return SemanticRegistryDocument.model_validate(raw)
+
+
 def render(parquet: Path) -> str:
     return json.dumps(build(parquet).model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
 
@@ -106,3 +133,4 @@ if __name__ == "__main__":
     CERTIFIED.write_text(render(Path(sys.argv[1])))
     UNITS_CERTIFIED.write_text(json.dumps(build_units().model_dump(mode="json"), indent=2, sort_keys=True) + "\n")
     SOLD_CERTIFIED.write_text(json.dumps(build_sold().model_dump(mode="json"), indent=2, sort_keys=True) + "\n")
+    GOODS_SOLD_CERTIFIED.write_text(json.dumps(build_goods_sold().model_dump(mode="json"), indent=2, sort_keys=True) + "\n")

@@ -17,8 +17,17 @@ Two tables may be joined only on a join the certified contract states, and a sum
 - A series (`range`, `generate_series`) joined to a table can repeat its rows too, and has no certified key, so a sum or average over a
   table's column is refused in a query step that also reads a series: aggregate the table in a WITH step and join that to the series.
 
-The checks apply to base tables. A side that is a WITH step or a subquery has no certified keys and is not checked: that is how a correct
-query aggregates first, and it is also a way round the checks, so an answer from the standard path is still labelled not certified."""
+- A WITH step or a subquery is traced to the base tables it reads (through nested steps), and its columns to the base columns they copy.
+  A join between two sides that read the same base table, where at least one side is a WITH step or a subquery, joins that table to itself:
+  it needs that table's certified self-join key, with every equality between the two sides tracing to exactly the key's columns on both
+  sides, and the self-join rule on sums and averages then applies to its rows. Not a self-join: a side that has at most one row for the
+  columns it is matched on with `=` joined by AND (a step grouped only by columns among them, DISTINCT over only such columns, or a single row), which
+  repeats no row and pairs no two rows, for example two months' totals per city joined on the city. Inside WITH RECURSIVE, the recursive
+  part's join to its own name is left to the recursion rules above.
+
+Fan-out and certified joins between different tables are checked between base tables only. A WITH step or a subquery joined to a different
+table has no certified keys and is not checked: that is how a correct query aggregates first, and it is also a way round the fan-out check,
+so an answer from the standard path is still labelled not certified."""
 
 from __future__ import annotations
 
@@ -86,7 +95,8 @@ def check_joins(sql: str, tables: Mapping[str, Iterable[Any]], joins: Sequence[C
     columns = {t.lower(): {str(getattr(c, "name", c)).lower() for c in cols} for t, cols in tables.items()}
     steps = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
     selects = list(tree.find_all(exp.Select))
-    self_joined = {id(select) for select in selects if _check_step(select, columns, steps, joins, self_join_keys)}
+    lineage = _Lineage(columns)
+    self_joined = {id(select) for select in selects if _check_step(select, columns, steps, joins, self_join_keys, lineage)}
     _check_self_joined_rows(tree, selects, self_joined)
 
 
@@ -189,7 +199,7 @@ def _check_recursive_joins(member: exp.Select, reference: exp.Table) -> None:
 
 
 def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str], joins: Sequence[CertifiedJoin],
-                self_join_keys: Sequence[SelfJoinKey]) -> bool:
+                self_join_keys: Sequence[SelfJoinKey], lineage: _Lineage) -> bool:
     """Check one query step's joins; True when the step joins a table to itself."""
     base: dict[str, str] = {}  # alias -> physical table, for the base tables of this step only
 
@@ -204,14 +214,20 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
     sources = [from_.this] if from_ is not None else []
     sources += [join.this for join in select.args.get("joins") or []]
     series = any(isinstance(s, exp.Table) and isinstance(s.this, exp.GenerateSeries) for s in sources)
+    seen: list[tuple[str, _Source, bool]] = []  # every source so far: (alias, what it reads, a base table checked below)
     if from_ is not None:
-        add(from_.this)
+        seen.append((from_.this.alias_or_name.lower(), lineage.source(from_.this), add(from_.this) is not None))
     edges: list[tuple[str, str, str | None]] = []  # (alias, alias, the alias on the "one" side, or None)
     self_joined = False
     for join in select.args.get("joins") or []:
         earlier = dict(base)
         right = add(join.this)
         on, using = join.args.get("on"), join.args.get("using")
+        current = (join.this.alias_or_name.lower(), lineage.source(join.this), right is not None)
+        for other in seen:
+            if not (other[2] and current[2]) and _check_derived_self_join(other, current, seen, on, using, self_join_keys):
+                self_joined = True
+        seen.append(current)
         if right is None:
             continue  # a WITH step or subquery: no certified keys to check against
         if right in earlier:
@@ -248,6 +264,240 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
                 f"{function} over {base[alias]}.{column} would count each {base[alias]} row once per matching row of the table it is joined to; "
                 f"aggregate that table first in a WITH step and join the result")
     return self_joined
+
+
+@dataclass(frozen=True)
+class _Source:
+    """What a FROM or JOIN source reads: the base tables its rows come from, and, for each column it has, the base column it copies (None
+    when the column is computed or its origin is unclear)."""
+
+    tables: frozenset[str]
+    columns: Mapping[str, tuple[str, str] | None]
+    unique: tuple[frozenset[str], ...] = ()  # sets of its columns that no two of its rows share (the empty set: at most one row)
+
+
+_NOTHING = _Source(frozenset(), {})
+
+
+class _Lineage:
+    """Traces sources to base tables and columns, resolving a WITH step's name to the nearest definition in scope."""
+
+    def __init__(self, columns: dict[str, set[str]]) -> None:
+        self.columns = columns
+        self.memo: dict[int, _Source] = {}
+        self.busy: set[int] = set()
+
+    def source(self, node: exp.Expression) -> _Source:
+        if isinstance(node, exp.Table) and isinstance(node.this, exp.Identifier):
+            cte = None if node.args.get("db") else self._step_named(node)
+            if cte is not None:
+                if _inside(node, cte):
+                    return _NOTHING  # the recursive part reading its own name: the recursion rules cover that join
+                found = self._step(cte)
+            elif node.name.lower() in self.columns:
+                name = node.name.lower()
+                found = _Source(frozenset({name}), {c: (name, c) for c in sorted(self.columns[name])})
+            else:
+                found = _NOTHING
+        elif isinstance(node, exp.Subquery):
+            found = self.query(node.this)
+        else:  # a series, a table function, LATERAL or UNNEST: whatever base tables it reads, with no column traced
+            found = _Source(self._tables_inside(node), {})
+        return _renamed(found, node.args.get("alias"))
+
+    def query(self, node: exp.Expression) -> _Source:
+        while isinstance(node, (exp.Subquery, exp.Paren)):
+            node = node.this
+        if isinstance(node, exp.Select):
+            return self._select(node)
+        if isinstance(node, exp.SetOperation):
+            left, right = self.query(node.this), self.query(node.expression)
+            values = list(right.columns.values())
+            traced = {name: (value if i < len(values) and values[i] == value else None) for i, (name, value) in enumerate(left.columns.items())}
+            return _Source(left.tables | right.tables, traced)
+        return _Source(self._tables_inside(node), {})
+
+    def _select(self, select: exp.Select) -> _Source:
+        from_ = select.args.get("from_") or select.args.get("from")
+        nodes = ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]
+        sources = [(n.alias_or_name.lower(), self.source(n)) for n in nodes]
+        by_alias = dict(sources)
+        traced: dict[str, tuple[str, str] | None] = {}
+        for projection in select.expressions:
+            if isinstance(projection, exp.Star):
+                for _, src in sources:
+                    for name, value in src.columns.items():
+                        traced.setdefault(name, value)
+            elif isinstance(projection, exp.Column) and isinstance(projection.this, exp.Star):
+                for name, value in by_alias.get(projection.table.lower(), _NOTHING).columns.items():
+                    traced.setdefault(name, value)
+            else:
+                inner = projection.unalias()
+                value = None
+                if isinstance(inner, exp.Column):
+                    if inner.table:
+                        value = by_alias.get(inner.table.lower(), _NOTHING).columns.get(inner.name.lower())
+                    else:
+                        owners = [src for _, src in sources if inner.name.lower() in src.columns]
+                        value = owners[0].columns[inner.name.lower()] if len(owners) == 1 else None
+                traced[projection.alias_or_name.lower()] = value
+        return _Source(frozenset().union(*(src.tables for _, src in sources)), traced, _unique(select, list(traced)))
+
+    def _step(self, cte: exp.CTE) -> _Source:
+        key = id(cte)
+        if key in self.memo:
+            return self.memo[key]
+        if key in self.busy:
+            return _NOTHING
+        self.busy.add(key)
+        try:
+            found = _renamed(self.query(cte.this), cte.args.get("alias"))
+        finally:
+            self.busy.discard(key)
+        self.memo[key] = found
+        return found
+
+    def _step_named(self, table: exp.Table) -> exp.CTE | None:
+        """The WITH step this name means: the nearest enclosing WITH that defines it. In a WITH that is not RECURSIVE, a step sees only the
+        steps before it, and its own name inside it means the base table."""
+        name = table.name.lower()
+        node: exp.Expression = table
+        while node.parent is not None:
+            parent = node.parent
+            with_ = parent.args.get("with_") or parent.args.get("with")
+            if isinstance(with_, exp.With):
+                ctes = list(with_.expressions)
+                visible = ctes
+                if not with_.args.get("recursive") and node is with_:
+                    holder = next((i for i, c in enumerate(ctes) if _inside(table, c)), len(ctes))
+                    visible = ctes[:holder]
+                for cte in reversed(visible):
+                    if cte.alias_or_name.lower() == name:
+                        return cte
+            node = parent
+        return None
+
+    def _tables_inside(self, node: exp.Expression) -> frozenset[str]:
+        tables: set[str] = set()
+        for table in node.find_all(exp.Table):
+            if table is not node:
+                tables |= self.source(table).tables
+        return frozenset(tables)
+
+
+def _unique(select: exp.Select, names: list[str]) -> tuple[frozenset[str], ...]:
+    """Column sets this step returns at most one row for: its GROUP BY columns, all its columns after DISTINCT, or none at all when it
+    aggregates with no GROUP BY or has LIMIT 1. Empty when a projection can return several rows per input row."""
+    projections = select.expressions
+    if any(isinstance(p, exp.Star) or isinstance(p.unalias(), exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star))
+           or p.find(exp.Unnest, exp.Explode) for p in projections):
+        return ()
+    found: list[frozenset[str]] = []
+    limit = select.args.get("limit")
+    if limit is not None and integer_literal(limit.expression) == 1:
+        found.append(frozenset())
+    group = select.args.get("group")
+    aggregates = any(a.find_ancestor(exp.Window) is None for p in projections for a in p.find_all(exp.AggFunc))
+    if group is not None:
+        if not (group.args.get("rollup") or group.args.get("cube") or group.args.get("grouping_sets") or group.args.get("all")):
+            keys = set()
+            for g in group.expressions:
+                position = integer_literal(g)
+                if position is not None and 1 <= position <= len(projections):
+                    keys.add(names[position - 1])
+                    continue
+                match = [names[i] for i, p in enumerate(projections) if p.unalias() == g
+                         or (isinstance(g, exp.Column) and not g.table and g.name.lower() == names[i] and p.unalias() == g)]
+                if not match:
+                    break
+                keys.add(match[0])
+            else:
+                found.append(frozenset(keys))
+    elif aggregates:
+        found.append(frozenset())
+    distinct = select.args.get("distinct")
+    if distinct is not None and not distinct.args.get("on"):
+        found.append(frozenset(names))
+    return tuple(found)
+
+
+def _inside(node: exp.Expression, ancestor: exp.Expression) -> bool:
+    while node is not None:
+        if node is ancestor:
+            return True
+        node = node.parent
+    return False
+
+
+def _renamed(found: _Source, alias: exp.Expression | None) -> _Source:
+    """Apply a column list written with an alias, `s(a, b)`, which renames the columns by position."""
+    listed = [c.name.lower() for c in (alias.args.get("columns") or [])] if isinstance(alias, exp.TableAlias) else []
+    if not listed:
+        return found
+    old = list(found.columns)
+    values = list(found.columns.values())
+    renamed = {o: listed[i] for i, o in enumerate(old) if i < len(listed)}
+    unique = tuple(frozenset(renamed[n] for n in u) for u in found.unique if all(n in renamed for n in u))
+    return _Source(found.tables, {name: values[i] if i < len(values) else None for i, name in enumerate(listed)}, unique)
+
+
+def _check_derived_self_join(left: tuple[str, _Source, bool], right: tuple[str, _Source, bool], seen: list[tuple[str, _Source, bool]],
+                             on: exp.Expression | None, using: list | None, self_join_keys: Sequence[SelfJoinKey]) -> bool:
+    """A join where a WITH step or subquery takes part, between two sides that read the same base table, joins that table to itself: refuse
+    it unless every equality between the two sides traces to that table's certified self-join key. True when it is such a self-join."""
+    (left_alias, left_src, _), (right_alias, right_src, _) = left, right
+    shared = left_src.tables & right_src.tables
+    if not shared:
+        return False
+    everyone = [*seen, right]
+    positions = {"left": next(i for i, item in enumerate(seen) if item is left), "right": len(seen)}
+
+    def side(column: exp.Column) -> tuple[str, tuple[str, str] | None, str] | None:
+        name = column.name.lower()
+        if column.table:
+            owners = [i for i, (a, _, _) in enumerate(everyone) if a == column.table.lower()]
+        else:
+            owners = [i for i, (_, src, _) in enumerate(everyone) if name in src.columns]
+        if len(owners) != 1:
+            return None
+        for which, position in positions.items():
+            if owners[0] == position:
+                return which, everyone[position][1].columns.get(name), name
+        return None
+
+    def pair(eq: exp.Expression) -> tuple | None:
+        if not (isinstance(eq, exp.EQ) and isinstance(eq.this, exp.Column) and isinstance(eq.expression, exp.Column)):
+            return None
+        a, b = side(eq.this), side(eq.expression)
+        if a is None or b is None or a[0] == b[0]:
+            return None
+        return ((a[1], a[2]), (b[1], b[2])) if a[0] == "left" else ((b[1], b[2]), (a[1], a[2]))
+
+    if using:
+        names = [ident.name.lower() for ident in using]
+        found = {((left_src.columns.get(n), n), (right_src.columns.get(n), n)) for n in names}
+        matched = found
+    else:
+        found = {p for eq in (on.find_all(exp.EQ) if on is not None else ()) if (p := pair(eq)) is not None}
+        matched = {p for part in _conjuncts(on) if (p := pair(part)) is not None}
+    # A side with at most one row for the columns it is matched on, with = joined by AND (a step grouped by them, or one row), repeats no
+    # row of the other side and pairs no two of its rows: that is how a correct query aggregates first, for example two months' totals per
+    # city joined on the city.
+    for which, src in ((0, left_src), (1, right_src)):
+        names_matched = {p[which][1] for p in matched}
+        if any(u <= names_matched for u in src.unique):
+            return False
+    traced = {(a[0], b[0]) for a, b in found}
+    required = {(a[0], b[0]) for a, b in matched}
+    for key in self_join_keys:
+        table = key.table.lower()
+        wanted = {((table, c.lower()), (table, c.lower())) for c in key.columns}
+        if table in shared and traced == wanted and required == wanted:
+            return True
+    listing = "; ".join(k.describe() for k in self_join_keys) or "none"
+    raise QueryRejected(
+        f"joining {right_alias} to {left_alias} joins {', '.join(sorted(shared))} to itself through a WITH step or subquery, and that is not a "
+        f"certified join of {', '.join(sorted(shared))} to itself; join on exactly a certified self-join key; certified self-join keys: {listing}")
 
 
 def _conjuncts(condition: exp.Expression | None):

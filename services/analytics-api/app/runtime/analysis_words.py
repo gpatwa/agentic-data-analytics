@@ -6,7 +6,7 @@ by a model call. Example: "each product's share of the total sales amount within
 
 from __future__ import annotations
 
-from app.compiler.restricted_keys import SUPPRESSED_REASON, is_restricted_dimension
+from app.compiler.restricted_keys import MIN_PEOPLE_PER_GROUP, SUPPRESSED_REASON, is_restricted_dimension
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.semantic import SemanticContract
 
@@ -82,7 +82,8 @@ def describe_analysis(intent: AnalyticalIntent, contract: SemanticContract) -> s
         others = [dim(x.dimension_id) for x in intent.group_by if x.dimension_id not in (a.order_dimension_id, a.entity_dimension_id)]
         text = f"how many {dim(a.entity_dimension_id)}s had a run of at least {a.min_run} {g}s in a row with any row"
         text += f", for each {' and '.join(others)}" if others else ""
-        text += f" (each {dim(a.entity_dimension_id)} is counted, never shown; a group of {SUPPRESSED_REASON} is left out)"
+        text += (f" (each {dim(a.entity_dimension_id)} is counted, never shown; a group is left out when {SUPPRESSED_REASON} had a run, unless none "
+                 f"did and the group itself has at least {MIN_PEOPLE_PER_GROUP})")
     elif operator == "consecutive_periods":
         g = grain(a.order_dimension_id)
         text = f"the runs of at least {a.min_run} {g}s in a row in which each {dim(a.entity_dimension_id)} has any row"
@@ -94,7 +95,7 @@ def describe_analysis(intent: AnalyticalIntent, contract: SemanticContract) -> s
                 f"(offset 0 is the cohort's own {g}; a {g} in which nobody in the cohort had a row is left out)")
         text += f", for each {' and '.join(others)}" if others else ""
         if is_restricted_dimension(contract, a.entity_dimension_id):
-            text += f"; each {who} is counted, never shown, and a cohort of {SUPPRESSED_REASON} is left out"
+            text += f"; each {who} is counted, never shown, and a {g} in which {SUPPRESSED_REASON} of a cohort still had a row is left out"
     elif operator == "state_transition":
         text = f"how many moved from each state to each state, under the certified rule {a.transition_id.replace('_', ' ')}"
     else:

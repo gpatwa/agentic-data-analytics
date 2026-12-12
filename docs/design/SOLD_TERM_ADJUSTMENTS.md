@@ -1,8 +1,9 @@
 # "Sold" still counts adjustment and fee lines: measurements and options
 
-Status: **proposal for the owner. Nothing is certified.** A draft contract for the recommended option is in
-`services/analytics-api/semantic_registry_drafts/online-retail-ii/sold-goods/` (lifecycle `draft`, never served). The certified
-version 2026-12-08, the eval keys and the recorded replies are unchanged.
+Status: **decided.** The owner adopted option (a) on 2026-12-12 ("Yes, adopt all"; program file `sold_term_option_a_v4`). It is
+certified as contract version 2026-12-12 (`semantic_registry_online_retail/contracts/online-retail-ii-v4.json`, built by
+`reference_stack/online_retail_contract.py`); version 2026-12-08 is unchanged. The standard evaluation runs on version 2026-12-12, with
+the keys S01 3.3394, S03 4,895 and S20 2.7099 and the matching recorded replies. The text below is the proposal as it was written.
 
 ## The problem
 

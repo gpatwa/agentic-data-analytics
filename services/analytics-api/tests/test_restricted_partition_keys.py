@@ -155,13 +155,15 @@ def test_retention_by_month_equals_the_plain_python_key_and_the_cohort_of_9_is_l
             continue
         for month in range(start, 7):
             still = sum(1 for c in people if month in active[c])
-            if still:
+            if still >= MIN_PEOPLE_PER_GROUP:  # a cell with 1 to 9 retained is left out too, though only its share is shown
                 key[(start, month - start)] = Decimal(still) / Decimal(len(people))
     assert {len(p) for p in cohorts.values()} == {20, 10, 9}
     got = {(int(str(row[0])[5:7]), int(row[1])): row[2] for row in outcome["result"]["rows"]}
     assert set(got) == set(key) and all(_close(got[k], key[k]) for k in key)
     assert {start for start, _ in got} == {1, 2}  # January (20) and February (exactly 10) are shown; March (9) is not
+    assert any(start == 1 and offset > 0 for start, offset in got)  # a later month with at least 10 retained is still shown
     assert any(SUPPRESSED_REASON in note for note in outcome["assumptions"]), outcome["assumptions"]
+    assert "ada_people" not in repr(outcome)
 
 
 def test_per_customer_metric_by_region_shows_the_group_of_10_and_suppresses_the_group_of_9(shop):
@@ -189,8 +191,11 @@ def test_consecutive_months_over_a_restricted_id_counts_people_and_never_lists_t
         if any(m in months and m + 1 in months for m in range(1, 6)):
             key[_region(customer)] += 1
     got = {row[0]: int(row[1]) for row in outcome["result"]["rows"]}
-    assert got == {r: key.get(r, 0) for r in ("North", "East")}
+    shown = {r: n for r, (size, _) in GROUPS.items() if (n := key.get(r, 0)) >= MIN_PEOPLE_PER_GROUP or (n == 0 and size >= MIN_PEOPLE_PER_GROUP)}
+    assert got == shown and key["East"] < MIN_PEOPLE_PER_GROUP  # East: fewer than 10 of its 10 had a run, so it is left out
     assert "counted, never shown" in outcome["evidence"]["analysis"]
+    assert any(SUPPRESSED_REASON in note for note in outcome["assumptions"]), outcome["assumptions"]
+    assert "ada_people" not in repr(outcome)
 
 
 # ---- what stays refused -----------------------------------------------------------------------------------------------------------------------
@@ -360,3 +365,56 @@ def test_the_data_plane_agent_stores_and_serves_no_small_group_and_no_hidden_cou
     assert fetched.suppressed_groups == 1
     # The compiled SQL sent to the data plane names physical columns by design; what comes back to the control plane never does.
     assert PHYSICAL not in boundary.log.text(CONTROL_IN) and "ada_people" not in boundary.log.text(CONTROL_IN)
+
+
+# ---- the floor counts the people the shown number describes (owner's decision `streak_floor_reading_b`, 2026-12-12) ------------------------------
+
+
+def _run_compiled(tmp_path, raw, orders):
+    """Compiles `raw` over the shop contract, runs it on DuckDB over `orders` and applies the executor's suppression step."""
+    from app.execution import DuckDBGateway
+    from app.execution.gateway import ExecutionLimits
+    from packages.platform_contracts.semantic import SemanticContract
+
+    con = duckdb.connect()
+    con.execute(f"CREATE TABLE orders (order_id VARCHAR, {PHYSICAL} VARCHAR, order_ts TIMESTAMP, region VARCHAR)")
+    con.executemany("INSERT INTO orders VALUES (?, ?, ?, ?)", [(f"o{i}", *row) for i, row in enumerate(orders)])
+    path = tmp_path / "orders.parquet"
+    con.execute(f"COPY orders TO '{path.as_posix()}' (FORMAT PARQUET)")
+    plan = DuckDBCompilerAdapter().compile(_intent(raw), SemanticContract.model_validate(contract()))
+    assert "ada_people" in plan.sql
+    return suppress_small_groups(DuckDBGateway({"orders": path}, allowed_root=tmp_path).execute(plan, limits=ExecutionLimits(max_rows=10_000)))
+
+
+def _people(region, count, months):
+    return [(f"{region}{i:02d}", datetime(2024, m, 5), region) for i in range(count) for m in months]
+
+
+def test_the_streak_floor_counts_streakers_and_shows_a_zero_only_from_a_group_of_ten_or_more(tmp_path):
+    orders = [
+        *_people("A", 9, (1, 2)), *_people("a", 41, (1,)),  # A: 9 streakers in a group of 50 -> left out
+        *_people("B", 10, (1, 2)), *_people("b", 40, (1,)),  # B: 10 streakers in a group of 50 -> shown
+        *_people("C", 50, (1, 3)),  # C: nobody with 2 months in a row, a group of 50 -> 0 is shown
+        *_people("D", 9, (1,)),  # D: nobody, a group of 9 -> left out
+    ]
+    orders = [(c, ts, c[0].upper()) for c, ts, _ in orders]
+    result = _run_compiled(tmp_path, STREAKS, orders)
+    assert result.columns == ("dimension_0", "analysis_0")
+    assert {row[0]: int(row[1]) for row in result.rows} == {"B": 10, "C": 0}
+    assert result.suppressed_groups == 2
+    assert not any(value in (9, 41, 50) for row in result.rows for value in row[1:])  # no group size or hidden count is returned
+
+
+def test_a_retention_cell_with_fewer_than_ten_retained_is_left_out(tmp_path):
+    raw = reply(["order_count"], ["region", "customer", MONTH], {"operator": "cohort_retention", "entity_dimension_id": "customer", "order_dimension_id": "order_date"})
+    orders = [
+        *_people("X", 9, (1, 2)), *_people("x", 11, (1,)),  # X: a January cohort of 20; 9 still order in February -> that cell is left out
+        *_people("Y", 10, (1, 2)), *_people("y", 2, (1,)),  # Y: a January cohort of 12; 10 still order in February -> shown
+    ]
+    orders = [(c, ts, c[0].upper()) for c, ts, _ in orders]
+    result = _run_compiled(tmp_path, raw, orders)
+    assert result.columns == ("dimension_0", "analysis_0", "analysis_1", "analysis_2")
+    got = {(row[0], int(row[2])): Decimal(str(row[3])) for row in result.rows}
+    assert set(got) == {("X", 0), ("Y", 0), ("Y", 1)}
+    assert got[("X", 0)] == 1 and got[("Y", 0)] == 1 and _close(got[("Y", 1)], Decimal(10) / 12)
+    assert result.suppressed_groups == 1
