@@ -20,7 +20,7 @@ export interface SEOMeta {
   description: string;
   /** Path-only canonical (e.g. "/welcome"). The origin is the site's public address (VITE_SITE_URL), never the address the page was rendered at. */
   canonicalPath?: string;
-  /** Absolute URL or path to OG image. Defaults to /compass-og.svg. */
+  /** Absolute URL or path to OG image. Defaults to /koraiq-og.png. */
   ogImage?: string;
   /** "website" | "article" — defaults to website. */
   ogType?: string;
@@ -30,7 +30,7 @@ export interface SEOMeta {
   noindex?: boolean;
 }
 
-const DEFAULT_OG_IMAGE = '/compass-og.svg';
+const DEFAULT_OG_IMAGE = '/koraiq-og.png';
 const SITE_NAME = 'KoraIQ';
 
 function setMeta(name: string, content: string, attr: 'name' | 'property' = 'name') {

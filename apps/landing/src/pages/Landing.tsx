@@ -124,7 +124,7 @@ export function LandingPage() {
   useSEO({
     title: 'KoraIQ — Agentic analytics you can trust',
     description:
-      'Governed agentic analytics: your team asks, KoraIQ answers from certified definitions and shows the definitions and evidence behind every number. No model-written SQL, policy and budget checks, human review for risky queries.',
+      'KoraIQ answers from your certified business ontology: metrics your data team approved, policy checks before anything runs, and evidence behind every answer.',
     canonicalPath: PAGE_PATH,
     ogType: 'website',
     jsonLd: [
@@ -213,7 +213,7 @@ function Hero() {
           Agentic analytics you can{' '}
           <span className="italic font-serif text-accent">trust.</span>
           <span className="block text-fg-secondary text-2xl sm:text-3xl md:text-4xl mt-3 md:mt-5 font-normal leading-snug">
-            The model never writes SQL. It interprets the question; your certified definitions, a deterministic compiler and a human reviewer decide what runs.
+            Answers built on your certified business ontology. Every number comes from the metrics, dimensions and relationships your data team has approved, checked against your data policies before it runs, and backed by an evidence record. AI interprets the question; your ontology and your governance decide what runs.
           </span>
         </h1>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-6 max-w-2xl">
@@ -243,8 +243,8 @@ function Hero() {
 
 function TrustStrip() {
   const items = [
-    'No model-written SQL',
-    'Certified definitions only',
+    'Built on your certified ontology',
+    'Policy checks before anything runs',
     'Refuses instead of guessing',
     'Tamper-evident evidence trail',
     'Human review for risky queries',
@@ -809,15 +809,9 @@ function ConnectSection() {
 function DraftCertifyRunSection() {
   const steps: { verb: string; title: string; body: string; states: Stage[] }[] = [
     {
-      verb: 'Draft',
-      title: 'AI proposes definitions from your schema',
-      body: 'It reads table and column facts through a read-only connection, shown only a redacted view of the data, and proposes metrics, dimensions and joins. Every proposal is compiled and dry-run; anything that fails is dropped with a reason. We have run this against a real PostgreSQL pilot server and a Databricks sandbox.',
-      states: ['validation', 'unavailable'],
-    },
-    {
       verb: 'Certify',
-      title: 'People certify, in Git',
-      body: 'A draft cannot execute. Named people review it, edit it and certify it as a separate, recorded change. KoraIQ never certifies on its own, and has no path that does.',
+      title: 'Your people certify, in Git',
+      body: 'Named people review each definition, edit it and certify it as a separate, recorded change. KoraIQ never certifies on its own, and has no path that does.',
       states: ['pilot'],
     },
     {
@@ -830,15 +824,15 @@ function DraftCertifyRunSection() {
   return (
     <section id="ontology" aria-labelledby="ontology-heading" className="py-16 sm:py-20 border-t border-border/40 bg-surface/30 scroll-mt-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Business definitions for AI</div>
+        <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Your business ontology</div>
         <h2 id="ontology-heading" className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1] max-w-3xl">
-          AI drafts your definitions. Your people certify them. Only then does anything run.
+          Certified by your people, versioned in Git, the only thing KoraIQ answers from.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          An AI can only be as good as the context it is given, and context is not the same as truth. KoraIQ lets AI do the slow part of
-          writing the map of your business concepts (your ontology), and keeps the decision about what a number means with people.
+          Your ontology is the map of your business: the metrics, dimensions and relationships your data team has approved. KoraIQ
+          answers only from it, and the decision about what a number means stays with your people.
         </p>
-        <ol className="mt-8 grid gap-3 lg:grid-cols-3">
+        <ol className="mt-8 grid gap-3 lg:grid-cols-2">
           {steps.map((st, i) => (
             <li key={st.verb} className="glass-strong rounded-xl p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
@@ -854,9 +848,20 @@ function DraftCertifyRunSection() {
         </ol>
         <p className="text-sm sm:text-base text-fg-secondary leading-relaxed mt-6 max-w-3xl">
           The same certified definitions are what the model is shown when it interprets a question, so the AI works from your vocabulary
-          rather than raw table names, and a definition that is not certified cannot be used by it. Drafting is not available to customers
-          today.
+          rather than raw table names, and a definition that is not certified cannot be used by it.
         </p>
+        <div className="mt-6 max-w-3xl rounded-xl border border-border/60 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div className="text-xs uppercase tracking-widest text-fg-muted font-medium">In testing · AI drafting</div>
+            <Badges states={['validation', 'unavailable']} />
+          </div>
+          <p className="text-sm text-fg-secondary leading-relaxed">
+            AI can propose definitions from your schema for your people to certify. It reads table and column facts through a read-only
+            connection, shown only a redacted view of the data, and proposes metrics, dimensions and joins. Every proposal is compiled and
+            dry-run; anything that fails is dropped with a reason. We have run this against a real PostgreSQL pilot server and a Databricks
+            sandbox. Drafting is not available to customers today, and a draft cannot run until it is certified.
+          </p>
+        </div>
       </div>
     </section>
   );
