@@ -58,6 +58,14 @@ function PublicHeader() {
           </li>
           <li>
             <a
+              href="#journey"
+              className="px-3 py-1.5 rounded-md text-fg-secondary hover:text-fg hover:bg-surface-muted transition"
+            >
+              Journey
+            </a>
+          </li>
+          <li>
+            <a
               href="#trust"
               className="px-3 py-1.5 rounded-md text-fg-secondary hover:text-fg hover:bg-surface-muted transition"
             >
@@ -112,6 +120,7 @@ function PublicFooter() {
           links={[
             { label: 'Try KoraIQ', href: APP_URL },
             { label: 'How it works', href: '#how-it-works' },
+            { label: 'Follow a question', href: '#journey' },
             { label: 'Security', href: '#trust' },
             { label: 'Roadmap', href: '#roadmap' },
             { label: 'FAQ', href: '#faq' },
