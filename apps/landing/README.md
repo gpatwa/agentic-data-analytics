@@ -7,7 +7,7 @@ product code, API URLs or keys.
 - `npm run dev` serves on :5174. `npm run build` type-checks, builds, templates the sitemap/robots, and prerenders `/welcome`
   with Playwright (`npx playwright install chromium` once).
 - Build-time settings: `VITE_SITE_URL` (canonical origin), `VITE_APP_URL` (where "Try KoraIQ" and "Sign in" go; defaults to
-  the analytics pilot app), `VITE_PILOT_MAILTO` (pilot-request link; defaults to demo@kavachiq.com).
+  the analytics pilot app), `VITE_PILOT_MAILTO` (pilot-request link; defaults to demo@koraiq.dev).
 - Deploy (Cloudflare): `.github/workflows/deploy-landing-cloudflare.yml` runs on every push to `main` that changes this
   site: it builds, publishes `dist/` as a Worker with static assets at https://analytics.koraiq.dev (`wrangler.jsonc`, plus
   `public/_redirects` and `public/_headers`), then smoke-tests the live pages. One-time setup: the
