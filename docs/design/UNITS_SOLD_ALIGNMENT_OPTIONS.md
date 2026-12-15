@@ -28,9 +28,11 @@ Computed on 2026-12-14 with DuckDB on the converted Online Retail II Parquet (1,
 
 Units go **up**, not down, because the two rules pull in opposite directions:
 
-- **Negative-quantity lines that are not flagged cancellations** (write-offs, damages and similar) are in `units_sold` and out of "sold": 3,457 lines, -320,821 units. Zero-price lines with a positive quantity are also in `units_sold` and out of "sold": 2,750 lines. (Of the 6,207 lines excluded by the quantity and amount rules, 6,151 are goods, -322,934 units; the rest are non-goods codes.)
+- **Negative-quantity lines that are not flagged cancellations** (write-offs, damages and similar) are in `units_sold` and out of "sold": 3,457 lines, -573,085 units.
+- **Zero-or-negative-amount lines with a positive quantity** (mostly zero-price) are also in `units_sold` and out of "sold": 2,750 lines, +252,264 units.
+- Together those are 6,207 lines and a net of -320,821 units. Of them, 6,151 lines (net -322,934 units) are goods and 56 lines (net +2,113 units) are non-goods codes.
 - **Non-goods codes with a positive amount** (postage, manual, fees and so on) are in `units_sold` and out of "sold": 4,649 lines, 17,634 units. This matches the 21-code, £862,413.55 figure in `SOLD_TERM_ADJUSTMENTS.md`.
-- Check: 11,099,484 + 320,821 - 17,634 = 11,402,671.
+- Check: 11,099,484 + 573,085 - 252,264 - 17,634 = 11,402,671.
 
 Other numbers, same method:
 
