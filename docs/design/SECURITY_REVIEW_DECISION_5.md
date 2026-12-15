@@ -20,7 +20,7 @@ The design doc lists decision 5 as the human gate before any non-demo data.
 **Controls that already apply to every item below** (paths under `services/analytics-api/app/`):
 
 - `execution/validation.py`: one read-only statement, allowed tables and functions only, no file, URL, settings, clock or catalog functions, series and packed-list limits.
-- `execution/join_guard.py`: certified joins only, self-joins only on a certified key, recursion depth of 100 or less.
+- `execution/join_guard.py`: certified joins only, self-joins only on a certified key, recursion depth of 20 or less (lowered from 100 on 2026-12-12 by owner approval `standard_path_pilot_bar`; `MAX_RECURSION_DEPTH` in the file).
 - Restricted columns refused anywhere in the SQL; the model sees column names and types only, never values (`TenantData`).
 - The isolated DuckDB engine (`execution/duckdb_gateway.py`): external access off, 512 MB of memory, 2 threads, configuration locked, a timeout, 1,000 rows.
 - Security refusals are never retried.
@@ -53,7 +53,7 @@ Each item gives the risk, the current mitigation, the residual risk, and a propo
 - Status (2026-12-12, `standard_path_pilot_bar`): request rate limits per person and per tenant and a per-tenant model-spend cap are built (`app/runtime/usage_limits.py`); a list request counts as a question. The per-person daily row and identifier cap is not built.
 
 **3. Recursive fan-out within the depth cap.**
-- Risk: a `WITH RECURSIVE` step joined on a column with many repeats can multiply rows every round, up to 100 rounds.
+- Risk: a `WITH RECURSIVE` step joined on a column with many repeats can multiply rows every round, up to the depth cap. The cap was 100 when this memo was first written; it has been 20 since 2026-12-12.
 - Mitigation: recursive-member joins must be column equalities (`join_guard.py`). The engine's memory, thread and time limits are the only bound on growth.
 - Residual: the worst case is a refused or timed-out query and a busy engine for the length of the timeout. It does not leak data.
 - Control: a cost check before execution (row estimate from an `EXPLAIN`), or a lower depth cap such as 20. **M** for the cost check, **S** for the lower cap.
@@ -121,5 +121,6 @@ Together that is roughly 2 to 4 days of work. Can follow during the pilot:
 3. Keep fix-my-query **off** for the pilot? (yes / no)
 4. Keep list answers **off** for the pilot? (yes / no)
 5. Recursion: lower the depth cap to 20, or build the cost check? (cap 20 / cost check / leave at 100)
+   - Answer recorded 2026-12-12 (`standard_path_pilot_bar`): **cap 20**. The cap is now 20 in code; no cost check was built.
 6. WITH-step self-joins: fix before the pilot, or during it? (before / during)
 7. Should the pilot run on public or synthetic data only, or on the tenant's real data? (public/synthetic / real)
