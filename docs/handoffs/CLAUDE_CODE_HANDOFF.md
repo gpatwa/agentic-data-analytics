@@ -69,7 +69,7 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 
 ## Next actions
 
-1. Read `CLAUDE.md`, then verify real state (`git status -sb`, `gh pr list`) and report. Do not touch PRs 81 and 170.
+1. Read `CLAUDE.md`, then verify real state (`git status -sb`, `gh pr list`) and report.
 2. The owner decides what comes next. Candidates, none started: answer the open items above; re-run the live standard eval on
    v4 (it needs the owner's go-ahead for a live run) to see whether S16 phrasing 2 is fixed; build the restart-proof audit
    trail and the entitlement check if the pilot bar is to be met.
