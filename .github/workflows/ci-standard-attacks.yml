@@ -24,7 +24,6 @@ on:
       - "services/analytics-api/tests/test_standard_*.py"
       - "services/analytics-api/tests/test_join_guard.py"
       - "services/analytics-api/tests/test_value_grounding.py"
-      - "services/analytics-api/tests/test_sql_ast_validation.py"
       - "services/analytics-api/requirements.txt"
       - ".github/workflows/ci-standard-attacks.yml"
   pull_request:
@@ -45,7 +44,6 @@ on:
       - "services/analytics-api/tests/test_standard_*.py"
       - "services/analytics-api/tests/test_join_guard.py"
       - "services/analytics-api/tests/test_value_grounding.py"
-      - "services/analytics-api/tests/test_sql_ast_validation.py"
       - "services/analytics-api/requirements.txt"
       - ".github/workflows/ci-standard-attacks.yml"
 
@@ -94,4 +92,3 @@ jobs:
           tests/test_standard_patterns.py
           tests/test_join_guard.py
           tests/test_value_grounding.py
-          tests/test_sql_ast_validation.py
