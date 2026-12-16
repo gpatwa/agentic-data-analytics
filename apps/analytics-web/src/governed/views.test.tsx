@@ -250,6 +250,12 @@ test('a total over a period offers the comparison, and the comparison view shows
   assert.match(view, /By product: this has too many values to compare completely/);
   assert.match(view, /not why it happened/);
   assert.match(view, /How this was made/);
+  assert.doesNotMatch(view, /data-testid="waterfall"/); // this fixture's movers do not add up to the totals, so there is no picture
+  const addsUp = { ...result, breakdowns: [{ ...result.breakdowns[0], movers: [{ ...result.breakdowns[0].movers[0], change: '-150000.00' }], other: { rows: 2, change: '-57673.69', share_of_change: '27.8' } }] };
+  const drawn = renderToStaticMarkup(<ComparisonView comparison={addsUp} />);
+  assert.match(drawn, /data-testid="waterfall"/);
+  assert.match(drawn, /role="img" aria-label="Bridge from Nov 2010 to Dec 2010 by country: United Kingdom: -£150,000/);
+  assert.match(drawn, /All 2 other rows together/); // the words stay under the picture
   assert.ok(CompareBox);
 });
 
