@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { amount, type Comparison, comparisonHeadline, concentration, moverLine, periodLabel } from './compare';
+import { amount, type Comparison, comparisonHeadline, concentration, moverLine, periodLabel, waterfallLabel, waterfallSpec, waterfallSteps } from './compare';
 
 const GBP = { kind: 'currency', code: 'GBP' };
 const c: Comparison = {
@@ -52,4 +52,39 @@ test('concentration says where the change sits and never why', () => {
 test('a mover line gives its change and its share of the total change', () => {
   assert.equal(moverLine(c.breakdowns[0].movers[1], c), 'Netherlands: -£27,081.66 (13% of the change)');
   assert.equal(moverLine({ ...c.breakdowns[0].movers[1], share_of_change: null }, c), 'Netherlands: -£27,081.66');
+});
+
+test('the waterfall bridges the earlier total to the later one through each mover and all other rows', () => {
+  const steps = waterfallSteps(c.breakdowns[0], c);
+  assert.ok(steps);
+  assert.deepEqual(steps.map((s) => s.label), ['Nov 2010', 'United Kingdom', 'Netherlands', 'All 28 others', 'Dec 2010']);
+  assert.deepEqual(steps.map((s) => s.kind), ['total', 'down', 'down', 'down', 'total']);
+  assert.equal(steps[0].start, 0);
+  assert.equal(steps[1].start, 1470272.48); // each change floats from where the last one ended
+  assert.ok(Math.abs(steps[3].end - 1262598.79) < 0.005);
+  assert.equal(steps[4].text, '£1,262,598.79');
+  assert.equal(steps[1].text, '-£122,230.72');
+});
+
+test('no waterfall when the returned numbers do not add up to the later total, or there is nothing to bridge', () => {
+  const off = { ...c, breakdowns: [{ ...c.breakdowns[0], other: { ...c.breakdowns[0].other, change: '-58000.00' } }] };
+  assert.equal(waterfallSteps(off.breakdowns[0], off), null);
+  assert.equal(waterfallSpec(off.breakdowns[0], off), null);
+  const empty = { ...c.breakdowns[0], movers: [], other: { rows: 0, change: '0', share_of_change: null } };
+  assert.equal(waterfallSteps(empty, c), null);
+  const bad = { ...c, current: { ...c.current, value: 'not a number' } };
+  assert.equal(waterfallSteps(c.breakdowns[0], bad), null);
+});
+
+test('a rise is drawn up, the spec keeps the bridge order, and the label says it in words without why', () => {
+  const up = { ...c, current: { ...c.current, value: '1470282.48' }, change: '10',
+    breakdowns: [{ ...c.breakdowns[0], movers: [{ ...c.breakdowns[0].movers[0], change: '15' }], other: { rows: 1, change: '-5', share_of_change: null } }] };
+  const steps = waterfallSteps(up.breakdowns[0], up);
+  assert.deepEqual(steps?.map((s) => s.kind), ['total', 'up', 'down', 'total']);
+  assert.equal(steps?.[2].label, 'All 1 other');
+  const spec = waterfallSpec(c.breakdowns[0], c) as { layer: { encoding: { x: { sort: string[] } } }[] };
+  assert.deepEqual(spec.layer[0].encoding.x.sort, ['Nov 2010', 'United Kingdom', 'Netherlands', 'All 28 others', 'Dec 2010']);
+  const label = waterfallLabel(c.breakdowns[0], c);
+  assert.match(label, /^Bridge from Nov 2010 to Dec 2010 by country: United Kingdom: -£122,230.72/);
+  assert.doesNotMatch(label, /because|due to|caused/i);
 });

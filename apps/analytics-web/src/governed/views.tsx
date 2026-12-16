@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 
 import type { AnswerOutcome, ClarifyOutcome, FailedOutcome, RefuseOutcome, ReviewOutcome, RunResponse, TraceEntry } from './types';
 import { buildStory, type FollowUp, followUps, prettyLabel, type Story, storyLineSpec } from './story';
 import { howAnswerWasMade } from './explain';
-import { amount, type Comparison, type ComparisonPlan, comparisonHeadline, concentration, moverLine, periodLabel, SKIP_REASONS } from './compare';
+import { amount, type Comparison, type ComparisonPlan, comparisonHeadline, concentration, moverLine, periodLabel, SKIP_REASONS, waterfallLabel, waterfallSpec } from './compare';
 import { CHECK_LABELS, type Certified, type CertifyNames, type CertifyPreview, draftLine } from './certify';
 import { chartSpec, columnLabels, failureCopy, FEEDBACK_REASONS, groundClaim, type ReplayVerdict, viewKind } from './workflow';
 
@@ -116,6 +116,7 @@ export function CompareBox({ onPlan, onRun }: { onPlan: () => Promise<Comparison
 }
 
 export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
+  const bridges = useMemo(() => c.breakdowns.map((b) => ({ spec: waterfallSpec(b, c), label: waterfallLabel(b, c) })), [c]); // built once per comparison, so the chart is not redrawn on every render
   return (
     <div className="gv-compare-result" data-testid="comparison">
       <h2>Compared with the period before</h2>
@@ -125,10 +126,11 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
         <div><dt>{periodLabel(c.current)}</dt><dd>{amount(c.current.value, c.unit)}</dd></div>
         <div><dt>Change</dt><dd>{amount(c.change, c.unit)}{c.change_percent !== null ? ` (${Number(c.change_percent) > 0 ? '+' : ''}${c.change_percent}%)` : ''}</dd></div>
       </dl>
-      {c.breakdowns.map((b) => (
+      {c.breakdowns.map((b, i) => (
         <div key={b.dimension_id} data-testid={`breakdown-${b.dimension_id}`}>
           <h3>By {b.label.toLowerCase()}</h3>
           <p>{concentration(b, c)}</p>
+          <Waterfall spec={bridges[i].spec} label={bridges[i].label} />
           <ul>
             {b.movers.map((m) => <li key={m.value}>{moverLine(m, c)}</li>)}
             {b.other.rows > 0 && <li>All {b.other.rows} other rows together: {amount(b.other.change, c.unit)}</li>}
@@ -464,7 +466,13 @@ function ResultTableView({ result, labels = {} }: { result: NonNullable<AnswerOu
   );
 }
 
-function Chart({ spec }: { spec: Record<string, unknown> }) {
+/** The bridge chart for one breakdown; nothing at all when the numbers did not add up (the words below it still say everything). */
+function Waterfall({ spec, label }: { spec: Record<string, unknown> | null; label: string }) {
+  if (!spec) return null;
+  return <div data-testid="waterfall"><Chart spec={spec} label={label} /></div>;
+}
+
+function Chart({ spec, label = 'Result chart' }: { spec: Record<string, unknown>; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let done = false;
@@ -478,7 +486,7 @@ function Chart({ spec }: { spec: Record<string, unknown> }) {
     });
     return () => { done = true; view?.finalize(); };
   }, [spec]);
-  return <div ref={ref} className="chart" role="img" aria-label="Result chart" />;
+  return <div ref={ref} className="chart" role="img" aria-label={label} />;
 }
 
 export function TracePanel({ trace, answer, question, reading }: { trace: TraceEntry[]; answer?: AnswerOutcome; question?: string; reading?: string }) {
