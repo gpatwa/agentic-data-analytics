@@ -1,7 +1,6 @@
 """Dialect-aware read-only query shape validation for execution gateways.
 
-Distinct from `app.analytics.safety`, which is bound to the legacy Olist schema:
-this validator takes the physical-table allowlist from the caller (derived from
+The legacy v1 validator (bound to the Olist schema) was removed. This validator takes the physical-table allowlist from the caller (derived from
 the certified contract) and is the last guard before a driver sees SQL.
 """
 

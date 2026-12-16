@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from packages.platform_contracts.analytics import AnalyticsQueryResponse
 from packages.platform_contracts.analytics_v2 import AnalyticsV2Outcome, AnalyticsV2Response
 
 OUTCOME_ADAPTER = TypeAdapter(AnalyticsV2Outcome)
@@ -84,11 +83,3 @@ def test_v2_schema_has_an_outcome_discriminator():
     schema = AnalyticsV2Response.model_json_schema()
 
     assert schema["discriminator"]["propertyName"] == "outcome"
-
-
-def test_v1_contract_remains_unchanged():
-    response = AnalyticsQueryResponse(
-        query_id="q-v1", query="Revenue", dataset="olist", status="succeeded"
-    )
-
-    assert response.contract_version == "v1"

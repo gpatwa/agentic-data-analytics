@@ -44,7 +44,6 @@ services:
     environment:
       - ENV=dev
       - ANALYTICS_DB_URL=postgresql://ragadmin:changeme@postgres:5432/rag_db
-      - ANALYTICS_DEMO_MODE=${ANALYTICS_DEMO_MODE:-true}
       - ANALYTICS_OPENSEARCH_URL=${ANALYTICS_OPENSEARCH_URL:-http://opensearch:9200}
       - ANALYTICS_CONTEXT_INDEX=${ANALYTICS_CONTEXT_INDEX:-context-v1}
       - ANALYTICS_DASHBOARDS_URL=${ANALYTICS_DASHBOARDS_URL:-http://opensearch-dashboards:5601}

@@ -1,21 +1,21 @@
 # Compass Analytics API
 
-Standalone FastAPI service for guarded text-to-SQL analytics. It owns schema
-grounding, LLM configuration, SQL safety, read-only execution, chart result
-assembly, and analytics-specific tests.
+Standalone FastAPI service for governed analytics. It owns intent
+interpretation, certified-contract grounding, SQL safety, read-only execution,
+evidence, and analytics-specific tests.
 
-The service depends on the public v1 models in
-`packages/platform_contracts/analytics.py`. It does not import support API
+The service depends on the public models in
+`packages/platform_contracts/`. It does not import support API
 routes, graph state, models, or connectors.
 
 ## Contract Evolution
 
-The v1 route remains the current public API. `packages/platform_contracts/
-analytics_v2.py` adds a transport-only v2 outcome envelope for answers,
-clarifications, refusals, human review, and operational failures. No route has
-adopted it yet, so v1 clients remain compatible. A retirement policy will be
-set only after v2 routing, evidence persistence, and a customer migration plan
-exist.
+The legacy v1 route `POST /api/v1/analytics/query` (model-written SQL against a
+hard-coded schema) was retired; `/api/v1/analytics/query` and
+`/api/v1/analytics/schema` now answer 404. Model-written SQL remains available
+only through the governed v2 route (standard answers). `packages/platform_contracts/
+analytics_v2.py` holds the v2 outcome envelope for answers, clarifications,
+refusals, human review, and operational failures.
 
 ```json
 {"outcome":"answer","query_id":"q-1","tenant_id":"tenant-a","user_id":"user-a","dataset":"olist","answer":"Delivered revenue was BRL 370.00."}
@@ -81,9 +81,6 @@ The API listens on http://localhost:8090. Configure it from
 ```bash
 make test-analytics
 curl http://localhost:8090/health
-curl -X POST http://localhost:8090/api/v1/analytics/query \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"Revenue by month"}'
 ```
 
 `ANALYTICS_API_KEY` is optional for local development. When set, clients must

@@ -1,26 +1,20 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
+from fastapi import FastAPI, Header, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.api_v2 import V2Runtime, build_v2_router
-from app.config import settings, v1_enabled
+from app.config import settings
 from app.connect.api import ConnectRuntime, build_connect_router
 from app.connect.databricks_api import ENROL_PATH, DatabricksRuntime, build_databricks_router, build_enrol_router
 from app.connect.oauth_api import OAuthRuntime, build_oauth_router, install_log_redaction
 from app.connect.product_run_api import ProductRunRuntime, build_product_run_router
 from app.demo import build_demo_router
-from app.runtime.shadow import ShadowRuntime, query_with_shadow
-from app.service import AnalyticsService
-from packages.platform_contracts.analytics import (
-    AnalyticsHealthResponse,
-    AnalyticsQueryRequest,
-    AnalyticsQueryResponse,
-    AnalyticsSchemaResponse,
-)
+from app.health import HealthInputs
+from packages.platform_contracts.analytics import AnalyticsHealthResponse
 
-analytics_service = AnalyticsService(settings)
+health_inputs = HealthInputs(settings)
 
 
 drift_monitor: list = []  # the Connect drift monitor, when Connect on Databricks is enabled
@@ -28,7 +22,7 @@ drift_monitor: list = []  # the Connect drift monitor, when Connect on Databrick
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await analytics_service.start()
+    health_inputs.start()
     if settings.ANALYTICS_V2_ENABLED and v2_runtime.service is None:
         from app.connect.runtime_wiring import build_databricks_wiring
         from app.runtime.pilot_wiring import build_pilot_runtime
@@ -58,7 +52,7 @@ async def lifespan(_: FastAPI):
     yield
     for monitor in drift_monitor:
         monitor.stop()
-    await analytics_service.close()
+    health_inputs.close()
 
 
 app = FastAPI(
@@ -98,7 +92,6 @@ async def verify_api_key(x_api_key: str | None = Header(default=None)) -> None:
 
 
 v2_runtime = V2Runtime()
-shadow_runtime = ShadowRuntime()
 app.include_router(build_v2_router(v2_runtime, verify_api_key))
 app.include_router(build_demo_router(v2_runtime, verify_api_key, settings))
 connect_runtime = ConnectRuntime()  # inert (503) until a coordinator and identity verifier are configured
@@ -118,24 +111,24 @@ async def health() -> AnalyticsHealthResponse:
     reasons = [
         code
         for code, ok in (
-            ("database_not_configured", analytics_service.database_configured),
-            ("llm_not_configured", analytics_service.llm_configured),
-            ("context_index_not_ready", analytics_service.context_index_ready),
+            ("database_not_configured", health_inputs.database_configured),
+            ("llm_not_configured", health_inputs.llm_configured),
+            ("context_index_not_ready", health_inputs.context_index_ready),
         )
         if not ok
     ]
     return AnalyticsHealthResponse(
         status="degraded" if reasons else "ready",
         degraded_reasons=reasons,
-        database_configured=analytics_service.database_configured,
-        llm_configured=analytics_service.llm_configured,
-        context_index_configured=analytics_service.context_bootstrap.state.configured,
-        context_index_ready=analytics_service.context_bootstrap.state.ready,
-        context_documents_indexed=analytics_service.context_bootstrap.state.indexed_documents,
-        dashboard_configured=analytics_service.context_bootstrap.state.dashboard_configured,
-        dashboard_ready=analytics_service.context_bootstrap.state.dashboard_ready,
+        database_configured=health_inputs.database_configured,
+        llm_configured=health_inputs.llm_configured,
+        context_index_configured=health_inputs.context_bootstrap.state.configured,
+        context_index_ready=health_inputs.context_bootstrap.state.ready,
+        context_documents_indexed=health_inputs.context_bootstrap.state.indexed_documents,
+        dashboard_configured=health_inputs.context_bootstrap.state.dashboard_configured,
+        dashboard_ready=health_inputs.context_bootstrap.state.dashboard_ready,
         # A short code only: raw exception text can carry hosts, paths, or credentials.
-        context_bootstrap_error="context_bootstrap_failed" if analytics_service.context_bootstrap.state.error else None,
+        context_bootstrap_error="context_bootstrap_failed" if health_inputs.context_bootstrap.state.error else None,
     )
 
 
@@ -143,40 +136,3 @@ async def health() -> AnalyticsHealthResponse:
 async def metrics() -> Response:
     """Prometheus scrape endpoint for process/runtime metrics."""
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
-
-
-@app.get(
-    "/api/v1/analytics/schema",
-    response_model=AnalyticsSchemaResponse,
-    dependencies=[Depends(verify_api_key)],
-)
-async def schema(dataset: str = "olist") -> AnalyticsSchemaResponse:
-    return analytics_service.schema(dataset)
-
-
-@app.post(
-    "/api/v1/analytics/query",
-    response_model=AnalyticsQueryResponse,
-    dependencies=[Depends(verify_api_key)],
-)
-async def query(
-    request: AnalyticsQueryRequest,
-    authorization: str | None = Header(default=None),
-    x_analytics_purpose: str | None = Header(default=None),
-) -> AnalyticsQueryResponse:
-    if not v1_enabled(settings):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="v1_disabled")
-    routed = shadow_runtime.decide(authorization, x_analytics_purpose)
-    if routed is None:
-        return await analytics_service.query(request)
-    decision, identity = routed
-    return await query_with_shadow(
-        lambda: analytics_service.query(request),
-        decision=decision,
-        identity=identity,
-        purpose=x_analytics_purpose,
-        request_text=request.query,
-        analyzer=shadow_runtime.analyzer,
-        sink=shadow_runtime.sink,
-        timeout_seconds=shadow_runtime.timeout_seconds,
-    )

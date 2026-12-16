@@ -137,14 +137,14 @@ def test_start_up_hands_the_connected_resolver_and_the_identity_check_to_the_rou
                                governed=SimpleNamespace(contexts={"tenant-demo": 1}))
 
     class Svc:
-        async def start(self): pass
-        async def close(self): pass
+        def start(self): pass
+        def close(self): pass
 
     for k, v in dict(ANALYTICS_CONTROL_DB_URL=_URL, ANALYTICS_V2_ENABLED=True, ANALYTICS_CONNECT_DATABRICKS_ENABLED=True, ANALYTICS_CONNECT_REGISTRY_ROOT=str(root),
                      ANALYTICS_DEMO_ENABLED=False).items():
         monkeypatch.setattr(main.settings, k, v)
     monkeypatch.setattr(pw, "build_pilot_runtime", fake_build)
-    monkeypatch.setattr(main, "analytics_service", Svc())
+    monkeypatch.setattr(main, "health_inputs", Svc())
     monkeypatch.setattr(main.v2_runtime, "service", None)
 
     async def run():
@@ -171,14 +171,14 @@ def test_disabled_start_up_leaves_the_routes_inert_and_passes_no_resolver(monkey
                                governed=SimpleNamespace(contexts={}))
 
     class Svc:
-        async def start(self): pass
-        async def close(self): pass
+        def start(self): pass
+        def close(self): pass
 
     monkeypatch.setattr(main.settings, "ANALYTICS_V2_ENABLED", True)
     monkeypatch.setattr(main.settings, "ANALYTICS_CONNECT_DATABRICKS_ENABLED", False)
     monkeypatch.setattr(main.settings, "ANALYTICS_DEMO_ENABLED", False)
     monkeypatch.setattr(pw, "build_pilot_runtime", fake_build)
-    monkeypatch.setattr(main, "analytics_service", Svc())
+    monkeypatch.setattr(main, "health_inputs", Svc())
     monkeypatch.setattr(main.v2_runtime, "service", None)
 
     async def run():
