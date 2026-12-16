@@ -133,7 +133,7 @@ def test_start_up_hands_the_connected_resolver_and_the_identity_check_to_the_rou
 
     def fake_build(s, **kw):
         captured.update(kw)
-        return SimpleNamespace(service=object(), verifier=verifier, feedback=object(), resolver=resolver, briefs=object(),
+        return SimpleNamespace(service=object(), verifier=verifier, feedback=object(), resolver=resolver, briefs=object(), recipes=object(),
                                governed=SimpleNamespace(contexts={"tenant-demo": 1}))
 
     class Svc:
@@ -167,7 +167,7 @@ def test_disabled_start_up_leaves_the_routes_inert_and_passes_no_resolver(monkey
 
     def fake_build(s, **kw):
         captured.update(kw)
-        return SimpleNamespace(service=object(), verifier=object(), feedback=object(), resolver=None, briefs=object(),
+        return SimpleNamespace(service=object(), verifier=object(), feedback=object(), resolver=None, briefs=object(), recipes=object(),
                                governed=SimpleNamespace(contexts={}))
 
     class Svc:

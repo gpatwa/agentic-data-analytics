@@ -489,6 +489,12 @@ milestones:
       approved_at: 2026-12-05
       scope: "The owner approves BUILDING the 'compare two periods' recipe proposed in docs/design/WHY_DID_IT_MOVE_RECIPE.md: DuckDB and Online Retail II only, additive metrics only, wording limited to where the change is concentrated (no causes). The proposal's open choices were taken at its stated defaults and not separately answered by the owner: country and product as the breakdown dimensions, and the recipe's steps are ordinary governed runs (validated intent, certified contract, policy and cost checks, evidence). It does NOT change any certified contract, certify anything, approve a recipe for another dataset or metric kind (ratios, distinct counts), approve any Databricks or Snowflake step, serving it in any environment, or S6 for real users."
       record: "After the proposal was committed and its pull request opened, the owner wrote \"go ahead and build it\" on 2026-12-05."
+    compare_periods_public_demo:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Extends compare_periods_recipe: the owner approves running the compare-periods recipe on the public demo tenant (ANALYTICS_DEMO_TENANT) and serving it to anonymous demo visitors in the Azure pilot, through new /api/v2/demo routes that compare only the visitor's own certified answer and count against the demo's question limits. Same limits as the recipe: additive metrics only, where the change sits, never why. It does NOT approve any deploy (each deploy needs its own go-ahead), any other dataset or metric kind, any contract change or certification, reviews, feedback or certifying in the demo, any warehouse step, or S6 for real users."
+      record: "Told that the demo has no compare route and that compare_periods_recipe excludes another dataset and serving, and shown what building it would take; asked \"Approve compare periods on the Olist demo and have it built?\" with options \"Approve and build\" and \"Not now\"; the user answered \"Approve and build\" on 2026-12-16. Correction made right after: the question called the demo data \"Olist\"; the demo tenant actually serves the certified sales-demo@v1 contract over the synthetic demo_sales_orders table (20,000 generated 2024 orders, infra/terraform/azure-analytics-pilot/bootstrap.sql) on the pilot's Postgres, not Olist and not DuckDB. The owner was told of the correction before any pull request."
     two_answer_paths_design:
       status: approved
       approved_by: user

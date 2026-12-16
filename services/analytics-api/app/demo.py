@@ -3,7 +3,10 @@
 Safety model (all server-side; the browser is never trusted):
 - Off unless `ANALYTICS_DEMO_ENABLED`; the demo tenant must have its own certified contract on its own sample table.
 - The identity is built here, never read from a token: the demo tenant, one fixed purpose, no groups. It can therefore never be
-  a reviewer or the review assistant, and no review, feedback, or brief route exists under `/api/v2/demo`.
+  a reviewer or the review assistant, and no review, feedback, brief or certify route exists under `/api/v2/demo`.
+- Compare-periods (owner approval `compare_periods_public_demo`, 2026-12-16): a visitor may compare their own certified answer with
+  the period before. The recipe itself refuses another visitor's run, a standard answer and non-additive metrics. Running a
+  comparison counts as one question against the same limits; its plan runs nothing and is not counted.
 - Questions are length-limited and rate-limited per client address and per day for the whole demo, because each question can
   call a paid model. Limits are in memory (single replica) and fail closed.
 """
@@ -38,6 +41,11 @@ class DemoClarifyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ambiguity_code: str = Field(pattern="^(metric|dataset|grain|time|filter)$")
     selected_id: str = Field(min_length=1, max_length=255)
+
+
+class DemoRecipeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # no purpose: the demo's purpose is fixed by the server
+    run_id: str = Field(min_length=1, max_length=255)
 
 
 class DemoLimiter:
@@ -156,6 +164,40 @@ def build_demo_router(runtime, api_key_dependency, settings, limiter: DemoLimite
                 selected_id=body.selected_id,
             ),
             response,
+        )
+
+    def recipe(call):
+        from app.runtime.recipes import RecipeError
+
+        if getattr(runtime, "recipes", None) is None:
+            raise HTTPException(503, "recipes_not_configured")
+        try:
+            return call(runtime.recipes)
+        except RecipeError as exc:
+            raise HTTPException(exc.status, {"code": exc.code, "detail": exc.detail}) from exc
+
+    @router.post("/recipes/compare-periods/plan")
+    def compare_periods_plan(body: DemoRecipeRequest, identity: AnalyticsIdentity = Depends(who)):
+        """What the comparison would cover. Runs nothing, so it is not counted against the limits."""
+        enabled()
+        return recipe(lambda r: r.plan(identity, purpose=DEMO_PURPOSE, base_run_id=body.run_id))
+
+    @router.post("/recipes/compare-periods")
+    def compare_periods(
+        body: DemoRecipeRequest,
+        request: Request,
+        identity: AnalyticsIdentity = Depends(who),
+        idempotency_key: str | None = Header(default=None),
+    ):
+        """Compare the visitor's own answer with the period before. Counted as one question; no model is called."""
+        enabled()
+        refusal = limits.admit(client_address(request))
+        if refusal:
+            raise HTTPException(429, refusal)
+        return recipe(
+            lambda r: r.compare_periods(
+                identity, purpose=DEMO_PURPOSE, idempotency_key=idempotency_key or "", base_run_id=body.run_id
+            )
         )
 
     return router

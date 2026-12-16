@@ -398,12 +398,16 @@ const recipeFailure = async (response: Response): Promise<never> => {
   throw new ApiError(response.status, code);
 };
 
+/** The demo fixes the purpose on the server and refuses a body that names one. */
+const recipeBody = (config: GovernedConfig, runId: string) =>
+  JSON.stringify(config.demoVisitor ? { run_id: runId } : { purpose: config.purpose, run_id: runId });
+
 /** What "compare with the period before" would cover, for the person to confirm. Runs nothing. */
 export const planComparison = (config: GovernedConfig, runId: string, doFetch: Fetch = fetch) =>
   doFetch(`${base(config)}/recipes/compare-periods/plan`, {
     method: 'POST',
     headers: headers(config),
-    body: JSON.stringify({ purpose: config.purpose, run_id: runId }),
+    body: recipeBody(config, runId),
   }).then(async (response) => (response.ok ? (response.json() as Promise<ComparisonPlan>) : recipeFailure(response)));
 
 /** Run the confirmed comparison: ordinary governed runs for the earlier period and each breakdown, then arithmetic over their verified rows. */
@@ -411,7 +415,7 @@ export const runComparison = (config: GovernedConfig, runId: string, key: string
   doFetch(`${base(config)}/recipes/compare-periods`, {
     method: 'POST',
     headers: headers(config, { 'Idempotency-Key': key }),
-    body: JSON.stringify({ purpose: config.purpose, run_id: runId }),
+    body: recipeBody(config, runId),
   }).then(async (response) => (response.ok ? (response.json() as Promise<Comparison>) : recipeFailure(response)));
 
 /** Turn a failed comparison call into an error whose message is plain words (the session is not affected). */

@@ -16,7 +16,9 @@ import {
   errorMessage,
   getRun,
   groundClaim,
+  planComparison,
   pollUntilSettled,
+  runComparison,
   resolveCite,
   sendFeedback,
   verifyReplay,
@@ -147,6 +149,25 @@ test('demo requests carry a visitor id instead of a token, use the demo routes, 
   assert.equal(sent['X-Demo-Visitor'], 'visitor-1234567890abcdef');
   assert.equal(sent.Authorization, undefined);
   assert.deepEqual(JSON.parse(seen[0].init.body as string), { request_text: 'Revenue by month' });
+});
+
+test('demo comparisons use the demo routes and never choose a purpose; signed-in ones still send it', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const doFetch = (async (url: string, init: RequestInit) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify({}), { status: 200 });
+  }) as unknown as typeof fetch;
+  const demoConfig: GovernedConfig = { baseUrl: 'http://api', token: '', purpose: 'analytics', demoVisitor: 'visitor-1234567890abcdef' };
+  await planComparison(demoConfig, 'r1', doFetch);
+  await runComparison(demoConfig, 'r1', 'key-1', doFetch);
+  await runComparison({ ...demoConfig, demoVisitor: undefined, token: 'tok' }, 'r1', 'key-2', doFetch);
+  assert.equal(seen[0].url, 'http://api/api/v2/demo/recipes/compare-periods/plan');
+  assert.equal(seen[1].url, 'http://api/api/v2/demo/recipes/compare-periods');
+  assert.deepEqual(JSON.parse(seen[0].init.body as string), { run_id: 'r1' });
+  assert.deepEqual(JSON.parse(seen[1].init.body as string), { run_id: 'r1' });
+  assert.equal((seen[1].init.headers as Record<string, string>)['X-Demo-Visitor'], 'visitor-1234567890abcdef');
+  assert.equal(seen[2].url, 'http://api/api/v2/analytics/recipes/compare-periods');
+  assert.deepEqual(JSON.parse(seen[2].init.body as string), { purpose: 'analytics', run_id: 'r1' });
 });
 
 test('the demo is offered only when the server says so', async () => {

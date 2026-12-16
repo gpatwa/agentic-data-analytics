@@ -33,7 +33,28 @@ class FakeService:
         return AnalyzeRunResponse(run_id=run_id, state="running")
 
 
-def _client(enabled=True, per_address=3, global_daily=100, clock=None, service="fake"):
+class FakeRecipes:
+    def __init__(self, error=None):
+        self.calls, self.error = [], error
+
+    def _maybe_fail(self):
+        if self.error:
+            from app.runtime.recipes import RecipeError
+
+            raise RecipeError(*self.error)
+
+    def plan(self, identity, *, purpose, base_run_id):
+        self.calls.append(("plan", identity, purpose, base_run_id))
+        self._maybe_fail()
+        return {"steps": 3}
+
+    def compare_periods(self, identity, *, purpose, idempotency_key, base_run_id):
+        self.calls.append(("compare", identity, purpose, base_run_id, idempotency_key))
+        self._maybe_fail()
+        return {"change": "1.00"}
+
+
+def _client(enabled=True, per_address=3, global_daily=100, clock=None, service="fake", recipes="fake"):
     settings = Settings(
         ANALYTICS_DEMO_ENABLED=enabled,
         ANALYTICS_DEMO_TENANT="tenant-demo",
@@ -41,11 +62,16 @@ def _client(enabled=True, per_address=3, global_daily=100, clock=None, service="
         ANALYTICS_DEMO_GLOBAL_DAILY=global_daily,
     )
     fake = FakeService() if service == "fake" else None
-    runtime = V2Runtime(service=fake)
+    runtime = V2Runtime(service=fake, recipes=FakeRecipes() if recipes == "fake" else recipes)
     limiter = DemoLimiter(per_address, global_daily, clock=clock or (lambda: 1000.0))
     app = FastAPI()
     app.include_router(build_demo_router(runtime, lambda: None, settings, limiter))
     return TestClient(app), fake
+
+
+def _compare(client, path="", body=None, visitor=VISITOR, address="203.0.113.7"):
+    headers = {"X-Forwarded-For": address, "Idempotency-Key": "demo-compare-0001", "X-Demo-Visitor": visitor}
+    return client.post(f"/api/v2/demo/recipes/compare-periods{path}", json=body or {"run_id": "r1"}, headers=headers)
 
 
 def _ask(client, text="revenue by month", visitor=VISITOR, address="203.0.113.7"):
@@ -86,6 +112,8 @@ def test_no_review_feedback_or_brief_routes_exist_for_the_demo():
         ("post", "/api/v2/demo/runs/r1/feedback"),
         ("get", "/api/v2/demo/reviews/pending"),
         ("get", "/api/v2/demo/runs/r1/review-brief"),
+        ("post", "/api/v2/demo/standard-answers/certify"),
+        ("post", "/api/v2/demo/standard-answers/fix-query"),
     ):
         assert getattr(client, method)(path, headers={"X-Demo-Visitor": VISITOR}).status_code in (404, 405)
 
@@ -164,3 +192,48 @@ def test_the_demo_tenant_has_its_own_certified_contract_and_table():
 def test_signed_in_users_must_never_map_to_the_demo_tenant():
     settings = Settings(ANALYTICS_TENANT_MAP=json.dumps({"entra-tenant": "tenant-demo"}))
     assert "tenant-demo" in settings.entra_tenant_targets()
+
+
+def _client_with(recipes, **kw):
+    client, fake = _client(recipes=recipes, **kw)
+    return client, fake, recipes
+
+
+def test_compare_uses_the_server_built_identity_and_purpose():
+    client, _, recipes = _client_with(FakeRecipes())
+    _compare(client, "/plan")
+    _compare(client)
+    (_, plan_id, plan_purpose, plan_run), (_, run_id, run_purpose, run_run, key) = recipes.calls
+    for identity in (plan_id, run_id):
+        assert identity.tenant_id == "tenant-demo" and identity.groups == [] and identity.user_id.startswith("demo:")
+    assert plan_purpose == run_purpose == DEMO_PURPOSE and plan_run == run_run == "r1" and key == "demo-compare-0001"
+
+
+def test_compare_body_is_strict_and_needs_a_visitor():
+    client, _, recipes = _client_with(FakeRecipes())
+    assert _compare(client, body={"run_id": "r1", "purpose": "analytics-reviewer"}).status_code == 422
+    assert _compare(client, visitor="short").status_code == 400
+    assert recipes.calls == []
+
+
+def test_running_a_comparison_counts_as_a_question_but_planning_does_not():
+    client, _, recipes = _client_with(FakeRecipes(), per_address=2)
+    assert [_compare(client, "/plan").status_code for _ in range(4)] == [200] * 4  # runs nothing, not counted
+    assert _ask(client).status_code == 202
+    assert _compare(client).status_code == 200
+    blocked = _compare(client)
+    assert blocked.status_code == 429 and blocked.json()["detail"] == "demo_rate_limited"
+    assert [c[0] for c in recipes.calls].count("compare") == 1
+
+
+def test_compare_is_off_with_the_demo_and_needs_the_recipe_service():
+    client, _, recipes = _client_with(FakeRecipes(), enabled=False)
+    assert (_compare(client, "/plan").status_code, _compare(client).status_code) == (404, 404) and recipes.calls == []
+    client, _ = _client(recipes=None)
+    assert _compare(client, "/plan").status_code == 503
+
+
+def test_recipe_refusals_pass_through_with_their_code():
+    client, _, _ = _client_with(FakeRecipes(error=(403, "not_run_requester")))
+    response = _compare(client)
+    assert response.status_code == 403 and response.json()["detail"]["code"] == "not_run_requester"
