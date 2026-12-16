@@ -633,6 +633,12 @@ milestones:
       approved_at: 2026-12-12
       scope: "Per-person and per-tenant question rate limits and a per-tenant daily model allowance (PR 246, app/runtime/usage_limits.py) apply to every question that calls the model, the certified path included, in deployed wiring. Defaults: 20 questions per person per hour, 100 per tenant per hour, 500 model calls and about 2 million estimated tokens per tenant per day; configurable per tenant, never off. Recursion depth cap lowered from 100 to 20. Known gaps: counts are per process and reset on restart until a durable store replaces them."
       record: "Told the limits would also apply to the certified path in deployments (20 questions per person per hour by default), the owner chose \"Yes, both paths\", then \"Yes, do all\" to merge PRs 244, 245 and 246 and record this, on 2026-12-12."
+    retire_v1_query_endpoint:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Remove the legacy v1 route POST /api/v1/analytics/query (the prototype where the model writes SQL against the hard-coded Olist schema with only a basic SQL check and cost guard), its schema route, its engine (app/analytics/), app/service.py, app/llm.py, the ADS-046 shadow adapter that compared it with the governed graph, and the web app's Workspace and History screens that called it. Model-written SQL remains available only as standard answers on the governed v2 route, with every standard-path guard, labelled as model-written and never certified. Does not change the two-path decision or enable the standard path anywhere."
+      record: "Shown a comparison of the v1 endpoint with standard answers and asked whether to retire it or only turn it off by default, the owner said \"Yes, retire it\" on 2026-12-16."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user

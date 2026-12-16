@@ -85,7 +85,7 @@ export function DbxConnectedSummary(p: DbxConnectedSummaryProps) {
       <ul>{(p.checks.length ? p.checks.map((c) => c.table) : p.tables).map((t) => <li key={t}>Can read {t}</li>)}</ul>
       <h3>What to do next</h3>
       <ol className="cn-steps">
-        <li><strong>Ask a question.</strong> Open <em>Workspace</em> in the left menu. Answers use only the definitions your team has certified.</li>
+        <li><strong>Ask a question.</strong> Open <em>Governed</em> in the left menu. Answers use only the definitions your team has certified.</li>
         <li><strong>Optional: warm the warehouse.</strong> Below, in Connected workspaces, turn on warming so the first question after a quiet period is fast. It uses a little warehouse time, so it is off until you choose.</li>
         <li><strong>Later:</strong> rotate the secret before it ends (you will see a warning 30 days ahead), or remove the connection. Both are buttons below.</li>
       </ol>
