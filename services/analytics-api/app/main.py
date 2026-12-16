@@ -37,6 +37,7 @@ async def lifespan(_: FastAPI):
         built = build_pilot_runtime(settings, assets_for_tenant=wiring.assets_for_tenant if wiring else None)  # fails the start-up loudly rather than serving 503s
         v2_runtime.service, v2_runtime.verifier, v2_runtime.feedback = built.service, built.verifier, built.feedback
         v2_runtime.resolver, v2_runtime.briefs = built.resolver, built.briefs  # review-assistant routes need the briefs
+        v2_runtime.recipes = built.recipes  # compare-periods; without it the recipe routes (signed-in and demo) answer 503
         v2_runtime.governed = built.governed  # type: ignore[attr-defined]
         if wiring is not None:  # the setup routes share the governed runtime's identity check and the same connection store
             databricks_runtime.setups, databricks_runtime.session_factory = wiring.setups, wiring.session_factory

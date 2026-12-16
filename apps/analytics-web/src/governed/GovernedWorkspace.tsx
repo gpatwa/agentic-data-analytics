@@ -169,8 +169,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
       if (current) void run(`Review ${decision}`, () => decideReview(config(), current, decision, fingerprint));
     },
     onFeedback: demo || !current ? undefined : (verdict: 'correct' | 'incorrect', reasonCode: string, note: string) => sendFeedback(config(), current, verdict, reasonCode, note, newIdempotencyKey()).then(() => undefined),
-    onComparePlan: demo || !current ? undefined : () => planComparison(config(), current).catch(comparisonFailure),
-    onCompare: demo || !current ? undefined : () => runComparison(config(), current, newIdempotencyKey()).catch(comparisonFailure),
+    onComparePlan: !current ? undefined : () => planComparison(config(), current).catch(comparisonFailure),
+    onCompare: !current ? undefined : () => runComparison(config(), current, newIdempotencyKey()).catch(comparisonFailure),
     onCertifyPreview: demo || !current || !certifier ? undefined : (names?: CertifyNames) => previewCertify(config(), current, names),
     onCertify: demo || !current || !certifier ? undefined : (names: CertifyNames, fingerprint: string) => certify(config(), current, names, fingerprint),
     onRetry: submit,
@@ -199,7 +199,8 @@ export function GovernedWorkspace({ suggestions = [], checkForDemo = true, follo
         {demo ? (
           <p className="gv-demo" role="note">
             <strong>Public demo.</strong> Sample data only, no sign-in. Questions are limited, and the demo has no review or
-            reporting features. Try: &ldquo;What was total revenue by status?&rdquo; or &ldquo;Revenue by month&rdquo;.{' '}
+            reporting features. Try: &ldquo;What was total revenue by status?&rdquo;, &ldquo;Revenue by month&rdquo;, or &ldquo;Revenue in
+            March 2024&rdquo; and then compare it with the month before.{' '}
             <button type="button" onClick={() => setDemo(false)}>Use my own access token</button>
           </p>
         ) : (
