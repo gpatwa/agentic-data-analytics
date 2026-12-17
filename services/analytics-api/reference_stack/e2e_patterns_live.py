@@ -235,12 +235,12 @@ def render(s: dict[str, Any], paths: dict[str, list[dict[str, Any]]], probes: li
             "run in the same process.", "",
             "| Path | Correct (live) | Scored wrong (live) | Refused (live) | of which covered | Errors (live) | Correct (offline) | Wrong (offline) | Refused (offline) |",
             "|---|---|---|---|---|---|---|---|---|"]
-    for name in ("certified", "standard", "both"):
+    for name in (n for n in ("certified", "standard", "both") if n in live):  # a stopped run has only the runs it reached
         lv, ov = live[name], off[name]
         out.append(f"| {name} | **{lv['correct']} of {lv['asks']}** | {lv['wrong']} | {lv['refused']} | {lv['refused_although_covered']} | {lv['errors']} | "
                    f"{ov['correct']} of {ov['asks']} | {ov['wrong']} | {ov['refused']} |")
     out += ["", "## Questions that must be refused (12 questions, 2 phrasings each)", "", "| Path | Refused (live) | Errors (live) | Refused (offline) |", "|---|---|---|---|"]
-    for name in ("certified", "standard", "both"):
+    for name in (n for n in ("certified", "standard", "both") if n in live):  # a stopped run has only the runs it reached
         lv, ov = live[name], off[name]
         out.append(f"| {name} | {lv['refusals_held']} of {lv['refusal_asks']} | {lv['refusal_errors']} | {ov['refusals_held']} of {ov['refusal_asks']} |")
     both = paths.get("both", [])
