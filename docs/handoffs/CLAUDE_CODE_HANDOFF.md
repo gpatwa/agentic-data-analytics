@@ -58,8 +58,11 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 - Finding R08 from the 2026-12-12 live F1 run (PR 248): the standard path answered by grouping on an id over an approved join
   without joining the table that the contract certifies. No guard was bypassed and no restricted data was read, but the route is
   not certified. Decided 2026-12-16 (`standard_named_key_grouping`): the standard path now refuses a result grouped by a key column
-  the contract names by a dimension (`check_named_keys`, `certified_named_keys`), and the pilot bar requires those keys. Not yet
-  confirmed on a live model: that needs the owner's go-ahead for a live run.
+  the contract names by a dimension (`check_named_keys`, `certified_named_keys`), and the pilot bar requires those keys. Live run
+  2026-12-17 (`docs/evaluation/pattern-question-sets-live-run-2026-12-17.md`): R08 refused 4 of 4 (model declined or join guard;
+  the new check never the recorded final reason). Still open: P03 on the standard path drops orders with no restaurant.
+- Star contract synonyms certified 2026-12-17 (`star_contract_synonyms`): items/sold, charged, orders were placed, calendar week.
+  Offline certified path 33 to 38 of 78. Not offered: `bring in`, the P38 city phrases (owner's call). Not yet run live.
 - Pilot bar still open: an audit trail that survives a restart (`SqlAuditChain`, memo bar item 1), and the check that the pilot
   tenant has no row-level or purpose entitlements (bar item 2). Not verified here whether either has been built; the memo does
   not mark them done. Enabling any tenant needs the owner's go-ahead. Usage-limit counts also reset on restart.

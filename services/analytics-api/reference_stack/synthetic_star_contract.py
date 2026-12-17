@@ -1,6 +1,7 @@
 """A DRAFT multi-table contract over the synthetic star schema (WP-D1, `reference_stack/synthetic/star.py`). SYNTHETIC DATA.
 
-NOT CERTIFIED. Its lifecycle is `draft` and every metric is `candidate`. Certification is the owner's decision; nothing here records one.
+NOT CERTIFIED. Its lifecycle is `draft` and every metric is `candidate`. Certification is the owner's decision. The one certified part is
+the synonym words in `SYNONYMS` (owner, 2026-12-17); they certify words, not any definition.
 
 What the contract format (v1) cannot say yet is written under `metadata["todo_contract_v2"]` for WP-E1 to turn into real fields:
 dataset kinds, the as-of history join, a two-level metric and join evidence. Until then the history join is `approved: false`, because a
@@ -101,6 +102,15 @@ METRICS = (
      "Distinct orders in the event log, so a repeated event counts once."),
 )
 
+# Words the owner certified on 2026-12-17 (program file: star_contract_synonyms): metric or dimension id -> its synonyms. They are the only
+# certified part of this draft. A contract with synonyms is served only with the coverage check on (synonyms_need_coverage).
+SYNONYMS: dict[str, tuple[str, ...]] = {
+    "items_sold": ("items", "sold"),
+    "amount_charged": ("charged",),
+    "order_count": ("orders were placed",),
+    "week_start": ("calendar week",),
+}
+
 TODO_CONTRACT_V2 = {
     "dataset_kind": {name: spec[1] for name, spec in TABLES.items()},
     "history_join": {"join_id": "orders_to_restaurant_history", "event_field_id": "orders.order_date",
@@ -125,19 +135,20 @@ def build() -> SemanticRegistryDocument:
         entities.append({"id": f"{name}_row", "dataset_id": name, "grain": _grain(name, key), "owner_ids": [OWNER["id"]]})
     joins = [{"id": i, "from_dataset_id": a, "from_field_ids": [f"{a}.{ac}"], "to_dataset_id": b, "to_field_ids": [f"{b}.{bc}"],
               "cardinality": c, "approved": ok} for i, a, ac, b, bc, c, ok in JOINS]
-    dimensions = [{"id": i, "dataset_id": d, "field_id": f"{d}.{c}", "entity_id": f"{d}_row", "dimension_type": t, "owner_ids": [OWNER["id"]]}
-                  for i, d, c, t in DIMENSIONS]
+    dimensions = [{"id": i, "dataset_id": d, "field_id": f"{d}.{c}", "entity_id": f"{d}_row", "dimension_type": t, "owner_ids": [OWNER["id"]],
+                   **({"synonyms": list(SYNONYMS[i])} if i in SYNONYMS else {})} for i, d, c, t in DIMENSIONS]
     filters = [{"id": i, "dataset_id": d, "field_id": f"{d}.{c}", "operator": op, "value_source": "literal", "literal_value": v}
                for i, d, c, op, v in FILTERS]
     metrics = [{"id": i, "display_name": n, "dataset_id": d, "aggregation": agg, "measure_field_id": f"{d}.{m}" if m else None,
-                "grain": _grain(d, TABLES[d][2]), "required_filter_ids": list(f), "certification": "candidate", "owner_ids": [OWNER["id"]], "unit": unit}
-               for i, n, d, agg, m, f, unit, _ in METRICS]
+                "grain": _grain(d, TABLES[d][2]), "required_filter_ids": list(f), "certification": "candidate", "owner_ids": [OWNER["id"]], "unit": unit,
+                **({"synonyms": list(SYNONYMS[i])} if i in SYNONYMS else {})} for i, n, d, agg, m, f, unit, _ in METRICS]
     policies = [{"id": f"policy_{m['id']}", "target_ids": [m["id"]], "classification": "internal", "allowed_purposes": ["analytics"],
                  "required_filter_ids": m["required_filter_ids"], "owner_ids": [OWNER["id"]]} for m in metrics]
     return SemanticRegistryDocument.model_validate({"lifecycle": "draft", "contract": {
         "id": CONTRACT_ID, "tenant_id": "tenant-a", "domain": "food_delivery", "version": VERSION, "owners": [OWNER], "datasets": datasets,
         "fields": fields, "entities": entities, "dimensions": dimensions, "metrics": metrics, "joins": joins, "filters": filters, "policies": policies,
-        "metadata": {"certification": {"status": "NOT certified: an authored draft for the owner's review"},
+        "metadata": {"certification": {"status": "NOT certified: an authored draft for the owner's review",
+                                       "synonyms": "the words in SYNONYMS are certified by the owner (2026-12-17); nothing else is"},
                      "metric_descriptions": {i: text for i, *_, text in METRICS}, "todo_contract_v2": TODO_CONTRACT_V2}}})
 
 
