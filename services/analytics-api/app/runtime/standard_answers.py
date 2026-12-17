@@ -79,7 +79,7 @@ from app.execution.gateway import (
     ExecutionTimeout,
     QueryRejected,
 )
-from app.execution.join_guard import CertifiedJoin, SelfJoinKey, check_joins
+from app.execution.join_guard import CertifiedJoin, NamedKey, SelfJoinKey, check_joins, check_named_keys
 from app.execution.validation import validate_read_only_sql
 from app.runtime.usage_limits import UsageLimiter, UsageLimitExceeded, metered
 from app.runtime.value_grounding import check_values
@@ -202,6 +202,7 @@ class TenantData:
     restricted_columns: frozenset[str] = frozenset()
     joins: tuple[CertifiedJoin, ...] = ()  # the certified joins in physical names; any other join between tables is refused (stage J1)
     self_join_keys: tuple[SelfJoinKey, ...] = ()  # the columns the contract lets a table join itself on (stage J1b)
+    named_keys: tuple[NamedKey, ...] = ()  # key columns the contract names by a dimension: the result may not be grouped by them (R08)
     known_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # column -> its certified values; a filter on any other is refused (G3)
     list_answers: Any = None  # a ListSettings (app.runtime.list_answers) turns list answers on for this tenant; None, the default, is off
     note: str | None = None  # extra instructions for the model; set only on a list request
@@ -466,6 +467,7 @@ class StandardAnswerService:
         check_columns(sql, data.restricted_columns)
         dialect = getattr(data.gateway, "dialect", "duckdb")
         check_joins(sql, data.tables, data.joins, self_join_keys=data.self_join_keys, dialect=dialect)
+        check_named_keys(sql, data.tables, data.named_keys, dialect=dialect)
         check_values(sql, data.known_values, dialect=dialect)
         return data.gateway.execute(_Plan(data.gateway.dialect, sql), limits=self.limits)
 

@@ -4,6 +4,7 @@ off by default, and a run with a purpose the contract does not allow gets no sta
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -107,6 +108,24 @@ def test_data_that_does_not_list_the_contracts_restricted_columns_is_refused(doc
     bare = TenantData(gateway=DuckDBGateway({"lesson_sessions": path}, allowed_root=folder, isolated=True), tables=describe_parquet({"lesson_sessions": path}))
     with pytest.raises(PilotBarNotMet, match="every restricted or confidential column"):
         build(document, audit, folder, data=bare)
+
+
+def test_data_that_does_not_list_the_contracts_named_keys_is_refused(audit, folder):  # noqa: F811
+    from reference_stack import synthetic_star_contract as star
+
+    from app.context.registry_context import certified_named_keys
+
+    raw = star.build().model_dump(mode="json")
+    raw["lifecycle"] = "certified"  # in memory only: the draft on disk stays a draft
+    synthetic = SemanticRegistryDocument.model_validate(raw)
+    hidden = frozenset(star.RESTRICTED)
+    bare = TenantData(
+        gateway=DuckDBGateway({"lesson_sessions": folder / "lesson_sessions.parquet"}, allowed_root=folder, hidden_columns=hidden, isolated=True),
+        tables=describe_parquet({"lesson_sessions": folder / "lesson_sessions.parquet"}), restricted_columns=hidden)
+    with pytest.raises(PilotBarNotMet, match="every key column its contract names"):
+        build(synthetic, audit, folder, data=bare, tenant_id="tenant-a")
+    named = dataclasses.replace(bare, named_keys=certified_named_keys(synthetic))
+    build(synthetic, audit, folder, data=named, tenant_id="tenant-a")  # with them listed, the bar's other checks pass for this contract
 
 
 def test_another_tenants_contract_is_refused(document, audit, folder):  # noqa: F811

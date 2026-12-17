@@ -12,7 +12,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
-from app.execution.join_guard import CertifiedJoin, SelfJoinKey
+from app.execution.join_guard import CertifiedJoin, NamedKey, SelfJoinKey
 from packages.platform_contracts.context_snapshot import ContextPackItem, ContextSnapshot
 from packages.platform_contracts.metadata import MetadataAsset, MetadataColumn
 from packages.platform_contracts.ontology import OntologyEdge, OntologyNode, OntologyProvenance, OntologySnapshot
@@ -151,6 +151,47 @@ def certified_self_join_keys(document: SemanticRegistryDocument) -> tuple[SelfJo
         if dataset in tables and ids and all(i in fields and fields[i].dataset_id == dataset for i in ids):
             out.append(SelfJoinKey(tables[dataset], tuple(fields[i].physical_name for i in ids)))
     return tuple(out)
+
+
+def certified_named_keys(document: SemanticRegistryDocument) -> tuple[NamedKey, ...]:
+    """Key columns whose rows the contract names by a categorical dimension, for the standard path's grouping check (`check_named_keys`).
+
+    For every join in the contract, approved or not (a refused route still must not be used by its id), the "one" side of a many-to-one or one-to-many
+    join is named when: its key is one column and is its whole grain, nothing is measured on it (no metric reads that dataset, so it is a lookup,
+    not a fact), and it has a categorical dimension. Both ends of the join's key are then listed with those dimensions, unless the column is itself
+    a dimension (an identifier dimension certifies grouping by the id), a date, or restricted (refused anyway). Many-to-many and one-to-one joins
+    are left out."""
+    if document.lifecycle != "certified":
+        raise ValueError("named keys are only built from a certified contract")
+    contract = document.contract
+    fields = {f.id: f for f in contract.fields}
+    tables = {d.id: d.physical_name.lower() for d in contract.datasets}
+    dimension_fields = {d.field_id for d in contract.dimensions}
+    measured = {m.dataset_id for m in contract.metrics}
+    grains = {e.dataset_id: tuple(e.grain.key_field_ids) for e in contract.entities}
+    names: dict[str, list[str]] = {}
+    for d in contract.dimensions:
+        if d.dimension_type == "categorical" and d.field_id in fields and d.dataset_id in tables:
+            names.setdefault(d.dataset_id, []).append(f"{tables[d.dataset_id]}.{fields[d.field_id].physical_name.lower()}")
+    out: dict[tuple[str, str], NamedKey] = {}
+    for j in contract.joins:
+        if j.cardinality == "many_to_one":
+            one, one_keys, other_keys = j.to_dataset_id, j.to_field_ids, j.from_field_ids
+        elif j.cardinality == "one_to_many":
+            one, one_keys, other_keys = j.from_dataset_id, j.from_field_ids, j.to_field_ids
+        else:
+            continue
+        if len(one_keys) != 1 or grains.get(one) != tuple(one_keys) or one in measured or not names.get(one):
+            continue
+        for field_id in (*one_keys, *other_keys):
+            f = fields.get(field_id)
+            if f is None or f.dataset_id not in tables or field_id in dimension_fields or f.data_type in ("date", "timestamp"):
+                continue
+            if f.classification in ("restricted", "confidential"):
+                continue
+            key = (tables[f.dataset_id], f.physical_name.lower())
+            out.setdefault(key, NamedKey(key[0], key[1], tuple(names[one])))
+    return tuple(out[k] for k in sorted(out))
 
 
 def certified_joins(document: SemanticRegistryDocument) -> tuple[CertifiedJoin, ...]:

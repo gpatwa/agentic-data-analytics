@@ -57,7 +57,9 @@ Test and eval figures below are as the PRs and docs report them; this note did n
   certifies playbooks, claim wording, group size, and so on).
 - Finding R08 from the 2026-12-12 live F1 run (PR 248): the standard path answered by grouping on an id over an approved join
   without joining the table that the contract certifies. No guard was bypassed and no restricted data was read, but the route is
-  not certified. It is a question for the security review (`docs/design/SECURITY_REVIEW_DECISION_5.md`).
+  not certified. Decided 2026-12-16 (`standard_named_key_grouping`): the standard path now refuses a result grouped by a key column
+  the contract names by a dimension (`check_named_keys`, `certified_named_keys`), and the pilot bar requires those keys. Not yet
+  confirmed on a live model: that needs the owner's go-ahead for a live run.
 - Pilot bar still open: an audit trail that survives a restart (`SqlAuditChain`, memo bar item 1), and the check that the pilot
   tenant has no row-level or purpose entitlements (bar item 2). Not verified here whether either has been built; the memo does
   not mark them done. Enabling any tenant needs the owner's go-ahead. Usage-limit counts also reset on restart.

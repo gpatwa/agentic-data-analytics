@@ -35,6 +35,7 @@ from app.context.registry_context import (
     CertifiedContracts,
     certified_definitions,
     certified_joins,
+    certified_named_keys,
     certified_self_join_keys,
     certified_vocabulary,
     context_from_contract,
@@ -189,7 +190,8 @@ class Env:
             data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
                               vocabulary=certified_vocabulary(document), definitions=certified_definitions(document),
                               restricted_columns=restricted, joins=certified_joins(document),
-                              self_join_keys=certified_self_join_keys(document), known_values=certified_known_values([document]))
+                              self_join_keys=certified_self_join_keys(document), named_keys=certified_named_keys(document),
+                              known_values=certified_known_values([document]))
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),

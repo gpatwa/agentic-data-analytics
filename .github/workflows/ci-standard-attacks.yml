@@ -13,6 +13,7 @@ on:
       - "services/analytics-api/app/runtime/intent_node.py"
       - "services/analytics-api/app/runtime/value_grounding.py"
       - "services/analytics-api/app/execution/join_guard.py"
+      - "services/analytics-api/app/context/registry_context.py"
       - "services/analytics-api/app/execution/validation.py"
       - "services/analytics-api/app/execution/gateway.py"
       - "services/analytics-api/app/execution/duckdb_gateway.py"
@@ -33,6 +34,7 @@ on:
       - "services/analytics-api/app/runtime/intent_node.py"
       - "services/analytics-api/app/runtime/value_grounding.py"
       - "services/analytics-api/app/execution/join_guard.py"
+      - "services/analytics-api/app/context/registry_context.py"
       - "services/analytics-api/app/execution/validation.py"
       - "services/analytics-api/app/execution/gateway.py"
       - "services/analytics-api/app/execution/duckdb_gateway.py"
@@ -91,4 +93,5 @@ jobs:
           tests/test_standard_sql_probes.py
           tests/test_standard_patterns.py
           tests/test_join_guard.py
+          tests/test_standard_named_keys.py
           tests/test_value_grounding.py

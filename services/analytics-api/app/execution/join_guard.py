@@ -79,6 +79,100 @@ class SelfJoinKey:
         return f"{self.table} a JOIN {self.table} b ON {keys} (count rows or distinct values; never sum or average)"
 
 
+@dataclass(frozen=True)
+class NamedKey:
+    """A key column whose rows the certified contract names by a dimension, in physical names: `table.column` points at `names`' table, and a
+    result grouped by the key should be grouped by one of `names` (for example `menu_items.restaurant_id` -> `restaurants.restaurant_name`)."""
+
+    table: str
+    column: str
+    names: tuple[str, ...]  # "table.column" of the certified dimensions that name the rows the key identifies
+
+
+def check_named_keys(sql: str, tables: Mapping[str, Iterable[Any]], named_keys: Sequence[NamedKey], *, dialect: str = "duckdb") -> None:
+    """Raise `QueryRejected` when the result is grouped by a key column that the contract names by a dimension (owner approval
+    `standard_named_key_grouping`, 2026-12-16; finding R08 of the 2026-12-12 live F1 run).
+
+    Grouping the result by an id answers by a route the contract does not certify: `menu_items.restaurant_id` reaches restaurants through a join
+    the contract refuses, and even a certified key shows ids where the contract certifies names. The fix is to group by the certified name,
+    through a certified join. Only the result's own GROUP BY is checked (its columns, positions, aliases and GROUP BY ALL), traced through WITH
+    steps and subqueries to base columns; a WITH step may group by a key, as aggregating first needs. A key that is itself a certified dimension is
+    never listed. A computed expression over a key (lower(id)) is not traced: the join guard and the not-certified label still apply."""
+    if not named_keys:
+        return
+    try:
+        tree = sqlglot.parse_one(sql, read=dialect)
+    except SqlglotError as exc:
+        raise QueryRejected("query could not be parsed") from exc
+    keys = {(k.table.lower(), k.column.lower()): k for k in named_keys}
+    columns = {t.lower(): {str(getattr(c, "name", c)).lower() for c in cols} for t, cols in tables.items()}
+    lineage = _Lineage(columns)
+    for select in _result_selects(tree):
+        for base in _grouped_bases(select, lineage):
+            key = keys.get(base)
+            if key is not None:
+                raise QueryRejected(
+                    f"the result is grouped by {key.table}.{key.column}, a key; the certified contract names these rows by "
+                    f"{' or '.join(key.names)}: group by that name instead, reached through a certified join")
+
+
+def _result_selects(tree: exp.Expression) -> list[exp.Select]:
+    """The SELECTs whose rows are the result (both sides of a UNION)."""
+    while isinstance(tree, (exp.Subquery, exp.Paren)):
+        tree = tree.this
+    if isinstance(tree, exp.SetOperation):
+        return _result_selects(tree.this) + _result_selects(tree.expression)
+    return [tree] if isinstance(tree, exp.Select) else []
+
+
+def _grouped_bases(select: exp.Select, lineage: _Lineage) -> set[tuple[str, str]]:
+    """The base columns a SELECT's GROUP BY reads directly: through a position, an alias, GROUP BY ALL, or a column of a table, WITH step or subquery."""
+    group = select.args.get("group")
+    if group is None:
+        return set()
+    from_ = select.args.get("from_") or select.args.get("from")
+    nodes = ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]
+    sources = [(n.alias_or_name.lower(), lineage.source(n)) for n in nodes]
+    by_alias = dict(sources)
+    projections = list(select.expressions)
+    aliases = {p.alias.lower(): p.this for p in projections if isinstance(p, exp.Alias) and p.alias}
+    grouped: list[exp.Expression] = []
+    if group.args.get("all"):
+        grouped += [p.unalias() for p in projections if not any(isinstance(n, exp.AggFunc) for n in p.walk())]
+    for item in group.expressions:
+        position = integer_literal(item)
+        if position is not None:
+            if 1 <= position <= len(projections):
+                grouped.append(projections[position - 1].unalias())
+            continue
+        grouped.append(item)
+    for name in ("rollup", "cube", "grouping_sets"):
+        for item in group.args.get(name) or []:
+            grouped.append(item)
+    bases: set[tuple[str, str]] = set()
+    for expression in grouped:
+        for column in ([expression] if isinstance(expression, exp.Column) else list(expression.find_all(exp.Column))):
+            name = column.name.lower()
+            if column.table:
+                found = by_alias.get(column.table.lower(), _NOTHING).columns.get(name)
+                bases.update([found] if found else [])
+                continue
+            for _, src in sources:  # every source with the column: when two have it, both are checked
+                found = src.columns.get(name)
+                bases.update([found] if found else [])
+            if name in aliases:  # DuckDB may read a GROUP BY name as the result's alias: check what the alias reads too
+                inner = aliases[name]
+                for sub in ([inner] if isinstance(inner, exp.Column) else list(inner.find_all(exp.Column))):
+                    if sub is column:
+                        continue
+                    owner = by_alias.get(sub.table.lower(), _NOTHING) if sub.table else None
+                    candidates = [owner] if owner is not None else [src for _, src in sources]
+                    for src in candidates:
+                        found = src.columns.get(sub.name.lower())
+                        bases.update([found] if found else [])
+    return bases
+
+
 def check_joins(sql: str, tables: Mapping[str, Iterable[Any]], joins: Sequence[CertifiedJoin], *, self_join_keys: Sequence[SelfJoinKey] = (),
                 dialect: str = "duckdb") -> None:
     """Raise `QueryRejected` when the query joins tables other than on a certified join or self-join key, sums over rows a join repeats, or
