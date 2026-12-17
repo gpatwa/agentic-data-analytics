@@ -171,7 +171,7 @@ def test_a_standard_answer_over_the_spend_cap_says_why_and_never_calls_the_model
 
 def test_fix_my_query_counts_as_a_question_for_the_person(folder):  # noqa: F811
     usage = limiter(questions_per_person=1)
-    service = StandardAnswerService(lambda _rid: Writer(), lambda _t: sessions(folder), usage=usage)
+    service = StandardAnswerService(lambda _rid: Writer(), lambda _t: sessions(folder), usage=usage, fix_query_tenants=frozenset({"*"}))
     assert service.fix_query("t1", "q", "SELECT count(*) AS n FROM lesson_sessions", person="ana").status == "answered"
     assert refused(lambda: service.fix_query("t1", "q", "SELECT 1 AS n", person="ana")).code == RATE_LIMITED_PERSON
 

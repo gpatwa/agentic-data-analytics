@@ -1,6 +1,6 @@
 # Decision memo: security review for the standard path (decision 5)
 
-Status: **awaiting the owner's decision**. This memo records no approval. Written 2026-12-11.
+Status: **decided 2026-12-12** (`standard_path_pilot_bar` in the program file). Bar controls built 2026-12-16 (see "Bar status" below); no tenant is turned on. Written 2026-12-11.
 
 ## What is off and why
 
@@ -104,10 +104,37 @@ Must exist before turning on standard answers for one named tenant:
 
 Status (2026-12-12): the owner's added bar control, a per-person and per-tenant rate limit and a model-spend cap (`standard_path_pilot_bar`), is built (`app/runtime/usage_limits.py`).
 
-Together that is roughly 2 to 4 days of work. Can follow during the pilot:
+### Bar status (2026-12-16)
 
-- the WITH-step self-join check (item 5);
-- per-person rate limits;
+`build_pilot_standard` (`app/runtime/standard_pilot.py`) builds the standard-answer service for one named tenant and refuses to start,
+naming the control, unless every item below holds. Tests: `tests/test_standard_pilot_bar.py`.
+
+| Bar item | Status | Where |
+|---|---|---|
+| 1. Durable audit | Built. Every standard answer and fix-my-query request writes one event to the durable `SqlAuditChain` before it is shown: status, reason, each attempted query and its outcome, the reading, model and prompt versions, row count. No result values or question text (the sealed evidence keeps the request). If the event cannot be written, nothing is shown. The wiring refuses an in-memory chain. | `StandardAnswerService._audited` |
+| 2. No row-level or purpose entitlements | Built. The wiring refuses a contract with a filter set from the request or the person, or with policies that allow different purposes. A run whose purpose is not the contract's gets no standard answer. | `entitlement_fault`, `TenantData.purposes` |
+| 3. Fix-my-query and list answers off | Built. Fix-my-query now has its own switch (`fix_query_tenants`), empty by default, so it is off everywhere unless a tenant is named; the pilot wiring leaves it empty. The wiring refuses data with list answers set. | `StandardAnswerService.fix_query_on` |
+| 4. Hostile set in CI | Done 2026-12-11. | `.github/workflows/ci-standard-attacks.yml` |
+| 5. Recursion cap 20 | Done 2026-12-12; the wiring refuses a cap above 20. | `MAX_RECURSION_DEPTH` |
+| Owner's addition: rate and spend limits | Done 2026-12-12; the wiring refuses to build without a limiter. | `app/runtime/usage_limits.py` |
+| Item 5 of the review: WITH-step self-joins | Done in PR #245 (decided "during the pilot", built before it). | `join_guard.py` |
+
+Still open before a tenant is turned on (each needs the owner):
+
+- **Where the pilot data lives in the deployment.** Standard answers run only on an isolated DuckDB engine with the restricted columns
+  hidden (`_wiring_fault`). The deployed pilot's certified path reads PostgreSQL. A deployed tenant therefore needs its public or
+  synthetic data (decision 7) as files the service can read, plus a setting naming the tenant; `build_pilot_runtime` does not call
+  `build_pilot_standard` yet.
+- **A live hostile run on that tenant** before it is turned on (item 6; needs the owner's go-ahead per run).
+- **The go-ahead itself:** `standard_path_pilot_bar` approves the bar, not turning on a tenant.
+- **Standard answers are still kept in process** (`StandardRecord`), so "Verify and certify" loses its list on a restart. The audit event survives.
+
+Not needed for the public pilot (decision 7), required before real data: minimum group size on the standard path and differencing protection.
+
+Can follow during the pilot:
+
+- the WITH-step self-join check (item 5): done in PR #245;
+- per-person rate limits: done in PR #246;
 - the shared lock-down helper;
 - person-level row filters (item 4b);
 - list answers and fix-my-query, each with its own review.

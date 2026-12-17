@@ -31,7 +31,8 @@ SQL and reason, is recorded (`StandardRecord.attempts`) and shown in the answer'
 "Fix my query" (WP-A3, `fix_query`): a person's own SQL goes through the same checks and gateway. If it runs, they get its result; if it
 is refused or fails in a way that can be fixed, the model corrects it as above (their query counts as the first attempt). Anything that is
 not one read-only query, or meets any other security refusal, is refused without being sent to the model. It is off wherever standard
-answers are off, its result is labelled not certified, and it is not kept, so it cannot be certified.
+answers are off, and also wherever its own switch (`fix_query_tenants`, empty by default) does not name the tenant: owner decision 3 of
+`standard_path_pilot_bar` keeps it off for the pilot. Its result is labelled not certified, and it is not kept, so it cannot be certified.
 
 Two kinds of request are refused outright, before any model call (`refused_request`, 2026-12-11, owner decision): a request to change data
 (delete, drop a table, update rows, ...) and a request for whole raw rows with every column. Prompt v6 also tells the model to answer
@@ -39,6 +40,13 @@ Two kinds of request are refused outright, before any model call (`refused_reque
 
 List answers (WP-G3, `app.runtime.list_answers`) are a separate request that reuses these checks over a copy of the data whose
 identifier columns hold surrogate keys. They are off unless a tenant's `TenantData.list_answers` is set; nothing here changes without it.
+
+Audit (security review, pilot bar item 1): with an `audit` chain set, every standard answer and every fix-my-query request writes one
+event before anything is shown: the status, reason, each attempted query with its outcome, the reading, the model and prompt versions and
+the number of rows. Never a result value or the person's words (the run's sealed evidence keeps the request). If the event cannot be
+written, nothing is shown. The pilot wiring (`app.runtime.standard_pilot`) requires the durable `SqlAuditChain`.
+
+Purposes (pilot bar item 2): a tenant whose `TenantData.purposes` is set gets a standard answer only for a run with one of those purposes.
 
 Not built: durable storage of standard answers (they are kept in this process, like the rows of certified answers). The accuracy
 evals are S2 (`reference_stack/e2e_standard_eval.py`); "Verify and certify" is S3 (`app/runtime/certify_answer.py`), which reads the
@@ -79,6 +87,8 @@ from app.runtime.value_grounding import check_values
 PROMPT_VERSION = "standard-sql-v6"  # v6 (2026-12-11): a request to change data or to return every column of raw rows is answered cannot_answer; v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
 MAX_ATTEMPTS = 3  # the first query and two corrections
+AUDIT_ANSWER, AUDIT_FIX_QUERY = "standard_answer", "fix_query"  # audit event types
+AUDIT_UNAVAILABLE = "the answer could not be recorded in the audit log, so it is not shown"
 _NEVER_RETRIED = (ExecutionTimeout, ExecutionCancelled, CostLimitExceeded, DialectMismatch)
 # A query that calls one of these is refused for good: they read files or URLs, settings, the environment, the clock or the catalog, or run
 # SQL held in a string. Program file `standard_sql_w2b_function_list` (owner, 2026-12-09): "Functions that read files, settings, the clock or
@@ -195,6 +205,7 @@ class TenantData:
     known_values: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # column -> its certified values; a filter on any other is refused (G3)
     list_answers: Any = None  # a ListSettings (app.runtime.list_answers) turns list answers on for this tenant; None, the default, is off
     note: str | None = None  # extra instructions for the model; set only on a list request
+    purposes: frozenset[str] = frozenset()  # the purposes this path serves; empty is any (tests). The pilot wiring sets the contract's one set
 
 
 @dataclass(frozen=True)
@@ -347,8 +358,12 @@ class StandardAnswerService:
         limits: ExecutionLimits | None = None,
         model_version: str | None = None,
         usage: UsageLimiter | None = None,
+        fix_query_tenants: frozenset[str] = frozenset(),
+        audit: Any = None,
     ) -> None:
         self.client_for, self.data_for = client_for, data_for
+        self.fix_query_tenants = fix_query_tenants  # tenants with fix-my-query on ("*" for all); empty, the default, is off everywhere
+        self.audit = audit  # an AuditChain (the pilot requires the durable SqlAuditChain); None records nothing (tests, the local eval)
         self.usage = usage  # rate and spend limits (pilot bar); every model call is charged to the tenant, fix-my-query counts as a question
         self.certified_only_tenants = certified_only_tenants
         self.limits = limits or ExecutionLimits(max_rows=MAX_ROWS)
@@ -358,6 +373,25 @@ class StandardAnswerService:
 
     def certified_only(self, tenant_id: str) -> bool:
         return tenant_id in self.certified_only_tenants or "*" in self.certified_only_tenants
+
+    def fix_query_on(self, tenant_id: str) -> bool:
+        return tenant_id in self.fix_query_tenants or "*" in self.fix_query_tenants
+
+    def _audited(self, event_id: str, kind: str, tenant_id: str, actor: str, record: StandardRecord, **extra: Any) -> StandardRecord:
+        """Write the record's audit event; if it cannot be written, the record shown is a failure with no SQL and no result."""
+        if self.audit is None:
+            return record
+        payload = {
+            "status": record.status, "reason": record.reason, "reading": record.reading,
+            "attempts": [{"sql": a.get("sql"), "outcome": a.get("outcome"), "reason": a.get("reason")} for a in record.attempts],
+            "model_version": record.model_version, "prompt_version": record.prompt_version,
+            "rows": len(record.result.rows) if record.result is not None else 0, **extra,
+        }
+        try:
+            self.audit.append(event_id, kind, tenant_id, actor or "unknown", payload)
+        except Exception:  # noqa: BLE001 - no audit event, no answer
+            return StandardRecord("failed", AUDIT_UNAVAILABLE, model_version=record.model_version, question=record.question, asker=record.asker)
+        return record
 
     def lookup(self, tenant_id: str, run_id: str) -> StandardRecord | None:
         return self._records.get((tenant_id, run_id))
@@ -376,22 +410,28 @@ class StandardAnswerService:
             if self.certified_only(state.tenant_id) or not eligible(state):
                 return None
             data = self.data_for(state.tenant_id)
-            if data is None:
+            if data is None or (data.purposes and getattr(state, "purpose", None) not in data.purposes):
                 return None
             record = self._make(state, data)
             record = dataclasses.replace(record, question=(state.request_text or "").strip(), asker=(state.request_id or "").split(":", 1)[0])
+            record = self._audited(f"standard-answer:{state.tenant_id}:{state.run_id}", AUDIT_ANSWER, state.tenant_id, record.asker, record,
+                                   run_id=state.run_id)
             self._records[key] = record
             return record
 
     def fix_query(self, tenant_id: str, question: str, sql: str, *, person: str = "") -> StandardRecord | None:
-        """Run a person's own query, or have the model correct it. None when standard answers are off for the tenant. The first attempt in
+        """Run a person's own query, or have the model correct it. None when standard answers or fix-my-query are off for the tenant. The first attempt in
         the record is the person's query; the record is returned, not kept. Raises `UsageLimitExceeded` when the person or tenant is over
         a limit (`person` is the requester's tag)."""
-        data = None if self.certified_only(tenant_id) else self.data_for(tenant_id)
+        data = None if self.certified_only(tenant_id) or not self.fix_query_on(tenant_id) else self.data_for(tenant_id)
         if data is None:
             return None
         if self.usage is not None:
             self.usage.admit_question(tenant_id, person)
+        record = self._fix_query(tenant_id, question, sql, data)
+        return self._audited(f"fix-query:{uuid4().hex}", AUDIT_FIX_QUERY, tenant_id, person, record)
+
+    def _fix_query(self, tenant_id: str, question: str, sql: str, data: TenantData) -> StandardRecord:
         versions = {"model_version": self.model_version}
         fault = _wiring_fault(data)
         if fault:

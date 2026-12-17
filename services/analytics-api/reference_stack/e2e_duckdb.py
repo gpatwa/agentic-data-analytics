@@ -193,6 +193,7 @@ class Env:
             self.standard = StandardAnswerService(
                 lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
                 certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),
+                fix_query_tenants=frozenset({"*"}),  # the local harness exercises fix-my-query; the pilot keeps it off
                 limits=ExecutionLimits(max_rows=1_000, max_cost_units=cost_cap or 1_000_000.0, **({} if standard_timeout is None else {"timeout_seconds": standard_timeout})),
                 model_version="live" if live is not None else "recorded replies",
             )
