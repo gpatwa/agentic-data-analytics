@@ -639,6 +639,12 @@ milestones:
       approved_at: 2026-12-16
       scope: "Remove the legacy v1 route POST /api/v1/analytics/query (the prototype where the model writes SQL against the hard-coded Olist schema with only a basic SQL check and cost guard), its schema route, its engine (app/analytics/), app/service.py, app/llm.py, the ADS-046 shadow adapter that compared it with the governed graph, and the web app's Workspace and History screens that called it. Model-written SQL remains available only as standard answers on the governed v2 route, with every standard-path guard, labelled as model-written and never certified. Does not change the two-path decision or enable the standard path anywhere."
       record: "Shown a comparison of the v1 endpoint with standard answers and asked whether to retire it or only turn it off by default, the owner said \"Yes, retire it\" on 2026-12-16."
+    standard_named_key_grouping:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Security setting for the standard path (model-written SQL), answering finding R08 of the 2026-12-12 live F1 run. The result may not be grouped by a key column that the certified contract names by a categorical dimension (certified_named_keys: the one side of a many-to-one join, approved or not, whose single-column key is its whole grain, with no metric on it and a categorical dimension; a key that is itself a dimension, a date or restricted is not listed). The refusal names the certified dimension to group by. Only the result's own GROUP BY is checked (columns, positions, aliases, GROUP BY ALL, ROLLUP), traced through WITH steps and subqueries; a WITH step may group by a key. The pilot bar (build_pilot_standard) also requires the tenant's data to list every such key. Only stricter: it refuses more, never less."
+      record: "Shown the diagnosis of the multi-table misses (R08 answered by grouping on menu_items.restaurant_id, P03 grouped by restaurant id) and asked \"Should I build fixes 1 and 3 on one branch, with every existing refusal test left unchanged?\", where fix 3 was named as needing approval as a security change, the owner said \"Build fixes 1 and 3\" on 2026-12-16. Fix 1 (echo check reading more phrasings) was tried and not kept: without word gaps it gained no question offline, and with gaps it contradicted a pinned coverage test (test_a_domain_word_is_covered_by_a_certified_synonym_never_by_the_neutral_list), which was left unchanged."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user

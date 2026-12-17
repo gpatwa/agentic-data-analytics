@@ -16,7 +16,8 @@ and `build_pilot_runtime` does not call this module.
 6. Rate and spend limits (`usage_limits_both_paths`): a `UsageLimiter` is required.
 
 Also required: the tenant's restricted and confidential columns are hidden at an isolated gateway (`_wiring_fault`), and the data is
-public or synthetic (decision 7), which code cannot check: the owner names the tenant and its data.
+public or synthetic (decision 7), which code cannot check: the owner names the tenant and its data. The data lists every key column its
+contract names by a dimension (`certified_named_keys`), so a result grouped by such a key is refused (`standard_named_key_grouping`, 2026-12-16).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import dataclasses
 from typing import Any, Callable
 
 from app.connect.sql_store import SqlAuditChain
+from app.context.registry_context import certified_named_keys
 from app.execution.join_guard import MAX_RECURSION_DEPTH
 from app.runtime.standard_answers import StandardAnswerService, TenantData, _wiring_fault, restricted_columns
 from app.runtime.usage_limits import UsageLimiter
@@ -88,6 +90,8 @@ def build_pilot_standard(
         raise refuse("list answers must stay off for the pilot")
     if not restricted_columns([document]) <= data.restricted_columns:
         raise refuse("the tenant's data does not list every restricted or confidential column of its contract")
+    if not set(certified_named_keys(document)) <= set(data.named_keys):
+        raise refuse("the tenant's data does not list every key column its contract names by a dimension")
     if (fault := _wiring_fault(data)) is not None:
         raise refuse(fault)
     pilot = dataclasses.replace(data, purposes=pilot_purposes(document))
