@@ -117,7 +117,7 @@ def test_a_question_that_is_not_refused_still_reaches_the_model():
 
 def test_fix_query_does_not_ask_the_model_about_a_refused_request():
     model = Counting()
-    service = StandardAnswerService(lambda _rid: model, lambda _t: DATA)
+    service = StandardAnswerService(lambda _rid: model, lambda _t: DATA, fix_query_tenants=frozenset({"*"}))
     record = service.fix_query("tenant", "Delete all the cancellation lines", "SELECT nope FROM t")
     assert model.prompts == [] and record.status in ("rejected", "failed")
 
