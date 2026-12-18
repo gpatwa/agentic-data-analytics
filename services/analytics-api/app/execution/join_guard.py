@@ -14,6 +14,12 @@ Two tables may be joined only on a join the certified contract states, and a sum
   average, a median or a non-distinct count over that table's columns, in the same query step, would count each row several times, so it is
   refused with the fix (aggregate the "many" table first in a WITH step and join the result). A distinct count, MIN and MAX are unaffected.
 
+- Unmatched rows: a certified join is `left` unless the contract certifies it `inner`, so the certified answer keeps every A row of a join
+  from A to B; those with no B row form an empty (NULL) group when the result is grouped by a column of B. Where the contract's profiled
+  join evidence records such rows (orphan or null keys), an inner join to B in a step grouped by a column of B silently drops them, so it is
+  refused with the fix (FROM A ... LEFT JOIN B). Without recorded evidence the guard cannot know whether any row is lost, and most such joins
+  lose none, so it does not refuse; the prompt asks for the left join instead. An inner join that does not group by B's columns is left alone,
+  and so is an outer join written either way round: keeping every B row instead (every day, including days with none) is a choice.
 - A series (`range`, `generate_series`) joined to a table can repeat its rows too, and has no certified key, so a sum or average over a
   table's column is refused in a query step that also reads a series: aggregate the table in a WITH step and join that to the series.
 
@@ -59,12 +65,18 @@ class CertifiedJoin:
     right: str
     right_columns: tuple[str, ...]
     cardinality: str
+    join_type: str = "left"  # the contract's certified join type: `left` keeps every left row, `inner` drops those with no match
+    unmatched_rows: int = 0  # left rows with no right row (orphan or null keys), from the contract's profiled join evidence; 0 when unprofiled
 
     def describe(self) -> str:
         keys = " AND ".join(f"{self.left}.{a} = {self.right}.{b}" for a, b in zip(self.left_columns, self.right_columns))
         words = {"many_to_one": f"many {self.left} rows to one {self.right} row", "one_to_many": f"one {self.left} row to many {self.right} rows",
                  "one_to_one": f"one {self.left} row to one {self.right} row", "many_to_many": "many to many"}
-        return f"{keys} ({words.get(self.cardinality, self.cardinality)})"
+        kept = (f"LEFT JOIN: every {self.left} row is kept, with NULLs where no {self.right} row matches" if self.join_type == "left"
+                else f"INNER JOIN: {self.left} rows with no {self.right} row are left out")
+        if self.join_type == "left" and self.unmatched_rows:
+            kept += f"; {self.unmatched_rows} {self.left} rows have no {self.right} row"
+        return f"{keys} ({words.get(self.cardinality, self.cardinality)}; {kept})"
 
 
 @dataclass(frozen=True)
@@ -312,6 +324,7 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
     if from_ is not None:
         seen.append((from_.this.alias_or_name.lower(), lineage.source(from_.this), add(from_.this) is not None))
     edges: list[tuple[str, str, str | None]] = []  # (alias, alias, the alias on the "one" side, or None)
+    optional: list[tuple[str, str]] = []  # (kept alias, optional alias): a certified left join with unmatched rows, written so that they drop
     self_joined = False
     for join in select.args.get("joins") or []:
         earlier = dict(base)
@@ -338,6 +351,7 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
         for other, keys in pairs.items():
             if base[other] != base[right]:
                 edges.append(_certified_edge(other, right, keys, base, joins))
+                optional.extend(_optional_side(join, other, right, keys, base, joins))
                 continue
             # A self-join: the key must hold for every row pair, so only equalities joined to the rest with AND count.
             required = keys if using else {k for part in _conjuncts(on) if isinstance(part, exp.EQ)
@@ -345,6 +359,14 @@ def _check_step(select: exp.Select, columns: dict[str, set[str]], steps: set[str
             _check_self_join(base[right], keys, required, self_join_keys)
             edges.append((other, right, None))
             self_joined = True
+    if optional:
+        grouped = _grouped_aliases(select, base, columns)
+        for kept, dropped in optional:
+            if dropped in grouped:
+                raise QueryRejected(
+                    f"{base[kept]} rows with no matching {base[dropped]} row must stay (the certified join is a left join), but an inner join to "
+                    f"{base[dropped]} in a query grouped by its columns drops them; write FROM {base[kept]} ... LEFT JOIN {base[dropped]} ON ... "
+                    f"so they show as an empty group")
     if series:
         for alias, column, function in _aggregated_columns(select, base, columns):
             raise QueryRejected(
@@ -693,6 +715,46 @@ def _certified_edge(other: str, right: str, keys: set[tuple[str, str]], base: di
         return other, right, (right if t_right == one_table else other)  # a certified join never connects a table to itself
     shown = ", ".join(f"{t_other}.{a} = {t_right}.{b}" for a, b in sorted(keys))
     raise QueryRejected(f"{shown} is not a certified join; certified joins: {_listing(joins)}")
+
+
+def _optional_side(join: exp.Join, other: str, right: str, keys: set[tuple[str, str]], base: dict[str, str],
+                   joins: Sequence[CertifiedJoin]) -> list[tuple[str, str]]:
+    """For a certified left join with recorded unmatched rows, written as a plain (inner) join, which drops them: [(kept alias, optional
+    alias)], else []. `right` is the table this JOIN brings in and `other` the earlier one. An outer join (LEFT, RIGHT or FULL) is a choice of
+    which rows to keep, for example every calendar day including days with none, so it is left alone."""
+    if (join.side or "").strip() or (join.kind or "").upper() not in ("", "INNER"):
+        return []
+    t_other, t_right = base[other], base[right]
+    for j in joins:
+        if j.join_type != "left" or not j.unmatched_rows:
+            continue
+        if j.left == t_other and j.right == t_right and keys == set(zip(j.left_columns, j.right_columns)):
+            return [(other, right)]
+        if j.left == t_right and j.right == t_other and keys == {(b, a) for a, b in zip(j.left_columns, j.right_columns)}:
+            return [(right, other)]
+    return []
+
+
+def _grouped_aliases(select: exp.Select, base: dict[str, str], columns: dict[str, set[str]]) -> set[str]:
+    """The base-table aliases whose columns this step groups by (a GROUP BY expression, or a SELECT position it names)."""
+    group = select.args.get("group")
+    if group is None:
+        return set()
+    found: set[str] = set()
+    for expression in group.expressions:
+        position = integer_literal(expression)
+        if position is not None and 1 <= position <= len(select.expressions):
+            expression = select.expressions[position - 1]
+        for column in expression.find_all(exp.Column):
+            if column.table:
+                found.add(column.table.lower())
+                continue
+            projected = next((p.unalias() for p in select.expressions if p.alias_or_name.lower() == column.name.lower() and isinstance(p, exp.Alias)), None)
+            for inner in (projected.find_all(exp.Column) if projected is not None else (column,)):
+                owner = _owner(inner, base, columns)
+                if owner is not None:
+                    found.add(owner)
+    return found
 
 
 def _listing(joins: Sequence[CertifiedJoin]) -> str:

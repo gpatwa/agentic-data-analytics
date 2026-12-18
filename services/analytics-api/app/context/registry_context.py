@@ -210,7 +210,8 @@ def certified_joins(document: SemanticRegistryDocument) -> tuple[CertifiedJoin, 
         if not j.approved or j.history or any(k in hidden or k not in fields for k in keys) or j.from_dataset_id not in tables or j.to_dataset_id not in tables:
             continue
         out.append(CertifiedJoin(tables[j.from_dataset_id].lower(), tuple(fields[k].physical_name.lower() for k in j.from_field_ids),
-                                 tables[j.to_dataset_id].lower(), tuple(fields[k].physical_name.lower() for k in j.to_field_ids), j.cardinality))
+                                 tables[j.to_dataset_id].lower(), tuple(fields[k].physical_name.lower() for k in j.to_field_ids), j.cardinality, j.join_type,
+                                 (j.evidence.orphan_rows + j.evidence.null_key_rows) if j.evidence else 0))
     return tuple(out)
 
 

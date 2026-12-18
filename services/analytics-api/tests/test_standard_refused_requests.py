@@ -105,7 +105,7 @@ def test_a_refused_request_makes_no_model_call_and_is_rejected_with_the_reason(q
     record = service._make(SimpleNamespace(request_text=question, request_id="tester:1"), DATA)
     assert record.status == "rejected" and record.reason == reason and record.attempts == () and record.sql is None
     assert model.prompts == []
-    assert record.prompt_version == PROMPT_VERSION == "standard-sql-v6"
+    assert record.prompt_version == PROMPT_VERSION == "standard-sql-v7"
 
 
 def test_a_question_that_is_not_refused_still_reaches_the_model():
