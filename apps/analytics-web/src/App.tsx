@@ -54,7 +54,7 @@ export function App() {
       <main>
         <header className="topbar">
           <div><span className="eyebrow">{VIEW_LABEL[view]}</span><h1>{local ? (dataset?.name.split(' (')[0] ?? 'Local DuckDB') : 'Commerce overview'}</h1></div>
-          <button className="dataset-button"><Database size={15} />{local ? 'DuckDB (local)' : 'Olist commerce'}{!local && <ChevronDown size={14} />}</button>
+          <button className="dataset-button"><Database size={15} />{local ? 'DuckDB (local)' : 'Sales orders (synthetic)'}{!local && <ChevronDown size={14} />}</button>
         </header>
 
         {view === 'sources' ? (local ? <DataSourcesPanel dataset={dataset} /> : <Notice title="Data sources" action={{ label: 'Connect a warehouse', onClick: () => setView('connect') }}>Connected warehouses are set up on the Connect screen. This screen does not list them yet.</Notice>)
