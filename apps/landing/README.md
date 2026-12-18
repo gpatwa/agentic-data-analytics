@@ -1,4 +1,4 @@
-# KoraIQ marketing site
+# KoraIQ Analytics marketing site
 
 Static site for the public landing page and persona pages. It is a separate deployable from the product apps
 (`apps/analytics-web`) so marketing copy ships on its own cadence and carries no

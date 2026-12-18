@@ -33,10 +33,10 @@ function PublicHeader() {
         aria-label="Primary"
         className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center gap-6"
       >
-        <Link to="/welcome" className="flex items-center gap-2 group" aria-label="KoraIQ home">
+        <Link to="/welcome" className="flex items-center gap-2 group" aria-label="KoraIQ Analytics home">
           <img src="/compass-mark.svg" alt="" width={22} height={22} aria-hidden="true" />
           <span className="font-semibold tracking-tight text-fg group-hover:text-accent transition">
-            KoraIQ
+            KoraIQ <span className="font-normal text-fg-muted">Analytics</span>
           </span>
         </Link>
         <ul className="hidden md:flex items-center gap-1 text-sm">
@@ -107,9 +107,9 @@ function PublicFooter() {
     <footer className="border-t border-border/40 mt-24">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
         <div className="col-span-2 md:col-span-1">
-          <Link to="/welcome" className="flex items-center gap-2" aria-label="KoraIQ home">
+          <Link to="/welcome" className="flex items-center gap-2" aria-label="KoraIQ Analytics home">
             <img src="/compass-mark.svg" alt="" width={20} height={20} aria-hidden="true" />
-            <span className="font-semibold">KoraIQ</span>
+            <span className="font-semibold">KoraIQ <span className="font-normal text-fg-muted">Analytics</span></span>
           </Link>
           <p className="text-fg-muted mt-3 leading-relaxed">
             Ask. Verify. Act. The unified answer-and-action layer for enterprise data.
@@ -118,7 +118,7 @@ function PublicFooter() {
         <FooterColumn
           heading="Product"
           links={[
-            { label: 'Try KoraIQ', href: APP_URL },
+            { label: 'Try KoraIQ Analytics', href: APP_URL },
             { label: 'How it works', href: '#how-it-works' },
             { label: 'Follow a question', href: '#journey' },
             { label: 'Security', href: '#trust' },
@@ -138,6 +138,7 @@ function PublicFooter() {
           links={[
             { label: 'Talk to us', href: '#book-demo' },
             { label: 'Sign in', href: APP_URL },
+            { label: 'About KoraIQ', href: 'https://koraiq.dev/' },
           ]}
         />
       </div>
