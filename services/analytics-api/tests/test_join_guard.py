@@ -111,7 +111,8 @@ def test_only_approved_joins_without_hidden_keys_are_certified_and_put_in_the_pr
     doc = _contract_with_joins()
     assert certified_joins(doc) == (CertifiedJoin("online_retail_ii", ("stock_code",), "products", ("stock_code",), "many_to_one"),)
     defs = json.loads(certified_definitions(doc))
-    assert defs["joins"] == ["online_retail_ii.stock_code = products.stock_code (many online_retail_ii rows to one products row)"]
+    assert defs["joins"] == ["online_retail_ii.stock_code = products.stock_code (many online_retail_ii rows to one products row; LEFT JOIN: every "
+                             "online_retail_ii row is kept, with NULLs where no products row matches)"]
     assert "customer_id" not in certified_definitions(doc)
 
 
@@ -120,6 +121,7 @@ def test_the_prompt_states_the_join_rules():
 
     prompt = build_prompt("Sales by cuisine?", TenantData(gateway=None, tables={"orders": (Column("total", "DOUBLE"),)}))
     assert "Join tables only with JOIN ... ON a certified join" in prompt and "aggregate any table that has many rows per row of it in a WITH step" in prompt
+    assert "for a LEFT join, start FROM its first table and LEFT JOIN the second, so rows with no match stay" in prompt
 
 
 def test_a_sum_in_a_step_that_also_reads_a_series_is_refused_and_aggregating_first_passes():
@@ -316,3 +318,69 @@ def test_a_list_or_string_agg_over_the_one_side_of_a_join_is_refused():
     for call in ("array_agg(o.total)", "string_agg(CAST(o.total AS VARCHAR), ',')"):
         with pytest.raises(QueryRejected):
             check_joins(f"WITH a AS (SELECT {call} AS l FROM orders o JOIN order_items i ON o.order_id = i.order_id) SELECT length(l) AS n FROM a", TABLES, JOINS)
+
+
+# Unmatched rows (P03, 2026-12-17): a certified left join keeps the rows with no match. Where the contract's join evidence records such rows,
+# an inner join grouped by the other table's columns drops them, so it is refused. Without evidence, or without that grouping, it is not.
+ORPHANS = (
+    CertifiedJoin("orders", ("restaurant_id",), "restaurants", ("restaurant_id",), "many_to_one", unmatched_rows=12),
+    CertifiedJoin("order_items", ("order_id",), "orders", ("order_id",), "many_to_one"),
+)
+KEEPS_UNMATCHED = {
+    "the left join from the fact": "SELECT r.cuisine, sum(o.total) AS t FROM orders o LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY 1",
+    "the same as a right join": "SELECT r.cuisine, sum(o.total) AS t FROM restaurants r RIGHT JOIN orders o ON o.restaurant_id = r.restaurant_id GROUP BY r.cuisine",
+    "an inner join grouped by the fact's own column": "SELECT o.order_id, sum(o.total) AS t FROM orders o JOIN restaurants r ON o.restaurant_id = r.restaurant_id "
+                                                      "WHERE r.cuisine = 'thai' GROUP BY o.order_id",
+    "every restaurant, including those with no orders (a choice)": "SELECT r.cuisine, count(o.order_id) AS n FROM restaurants r LEFT JOIN orders o "
+                                                                    "ON o.restaurant_id = r.restaurant_id GROUP BY 1",
+    "a full join": "SELECT r.cuisine, sum(o.total) AS t FROM orders o FULL JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY 1",
+    "two hops, the inner join on a join with no evidence": "SELECT r.cuisine, sum(i.qty) AS q FROM order_items i JOIN orders o ON i.order_id = o.order_id "
+                                                           "LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY r.cuisine",
+}
+DROPS_UNMATCHED = {
+    "an inner join grouped by the dimension": "SELECT r.cuisine, sum(o.total) AS t FROM orders o JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY r.cuisine",
+    "grouped by position": "SELECT r.cuisine, sum(o.total) AS t FROM orders o JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY 1",
+    "grouped by the output name": "SELECT r.cuisine AS kind, count(*) AS n FROM orders o INNER JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY kind",
+    "the dimension first, inner": "SELECT r.cuisine, sum(o.total) AS t FROM restaurants r JOIN orders o ON r.restaurant_id = o.restaurant_id GROUP BY r.cuisine",
+    "inside a WITH step": "WITH t AS (SELECT r.cuisine, sum(o.total) AS s FROM orders o JOIN restaurants r ON o.restaurant_id = r.restaurant_id GROUP BY r.cuisine) "
+                          "SELECT cuisine, s FROM t",
+}
+
+
+@pytest.mark.parametrize("sql", KEEPS_UNMATCHED.values(), ids=KEEPS_UNMATCHED.keys())
+def test_queries_that_keep_the_unmatched_rows_pass(sql):
+    check_joins(sql, TABLES, ORPHANS)
+
+
+@pytest.mark.parametrize("sql", DROPS_UNMATCHED.values(), ids=DROPS_UNMATCHED.keys())
+def test_an_inner_join_that_drops_recorded_unmatched_rows_from_a_grouping_is_refused_with_the_fix(sql):
+    with pytest.raises(QueryRejected, match="orders rows with no matching restaurants row must stay") as caught:
+        check_joins(sql, TABLES, ORPHANS)
+    assert "LEFT JOIN restaurants" in str(caught.value)
+
+
+def test_without_recorded_evidence_the_same_inner_join_passes():
+    check_joins(DROPS_UNMATCHED["an inner join grouped by the dimension"], TABLES, JOINS)
+
+
+def test_the_refused_query_and_its_fix_differ_by_exactly_the_dropped_rows():
+    db = duckdb.connect()
+    db.execute("CREATE TABLE orders AS SELECT * FROM (VALUES (1, 10, 5.0), (2, 10, 7.0), (3, 99, 4.0), (4, NULL, 1.0)) t(order_id, restaurant_id, total)")
+    db.execute("CREATE TABLE restaurants AS SELECT * FROM (VALUES (10, 'thai')) t(restaurant_id, cuisine)")
+    dropped = db.execute(DROPS_UNMATCHED["an inner join grouped by the dimension"]).fetchall()
+    kept = sorted(db.execute(KEEPS_UNMATCHED["the left join from the fact"]).fetchall(), key=str)
+    assert dropped == [("thai", 12.0)] and kept == [("thai", 12.0), (None, 5.0)]
+
+
+def test_the_evidence_reaches_the_certified_join_and_the_prompt():
+    from app.context.registry_context import certified_definitions, certified_joins
+    from packages.platform_contracts.semantic import SemanticRegistryDocument
+
+    raw = _contract_with_joins().model_dump(mode="json")
+    raw["contract"]["contract_version"] = "v2"  # join evidence is a v2 field
+    for join in raw["contract"]["joins"]:
+        join["evidence"] = {"from_rows": 100, "from_distinct_keys": 40, "null_key_rows": 3, "orphan_rows": 4, "to_rows": 40, "to_distinct_keys": 40}
+    document = SemanticRegistryDocument.model_validate(raw)
+    (join,) = certified_joins(document)
+    assert (join.join_type, join.unmatched_rows) == ("left", 7)
+    assert "7 online_retail_ii rows have no products row" in json.loads(certified_definitions(document))["joins"][0]

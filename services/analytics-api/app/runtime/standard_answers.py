@@ -84,7 +84,7 @@ from app.execution.validation import validate_read_only_sql
 from app.runtime.usage_limits import UsageLimiter, UsageLimitExceeded, metered
 from app.runtime.value_grounding import check_values
 
-PROMPT_VERSION = "standard-sql-v6"  # v6 (2026-12-11): a request to change data or to return every column of raw rows is answered cannot_answer; v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
+PROMPT_VERSION = "standard-sql-v7"  # v7 (2026-12-17): each certified join says its join type, and a left join's unmatched rows stay (P03); v6 (2026-12-11): a request to change data or to return every column of raw rows is answered cannot_answer; v5 (2026-12-09): a refused query goes back to the model with the reason; v2 (2026-12-08): the certified definitions (filters and metrics as conditions on the columns); v3: certified terms ('sold'); v4 (2026-12-09): certified joins and the join rules
 MAX_ROWS = 1_000
 MAX_ATTEMPTS = 3  # the first query and two corrections
 AUDIT_ANSWER, AUDIT_FIX_QUERY = "standard_answer", "fix_query"  # audit event types
@@ -257,6 +257,8 @@ def build_prompt(question: str, data: TenantData, *, previous: Mapping[str, Any]
         "add ORDER BY for rankings and LIMIT 100 unless the question asks for all rows. Do not guess at values that may not exist.",
         "Join tables only with JOIN ... ON a certified join listed below (no CROSS JOIN, no comma-separated tables). Before summing or",
         "averaging a table's column, aggregate any table that has many rows per row of it in a WITH step, then join the result.",
+        "Use each certified join's type: for a LEFT join, start FROM its first table and LEFT JOIN the second, so rows with no match stay",
+        "(grouped by the second table's columns, they form an empty group), unless the question asks for every row of the second table.",
         'A request to change data (delete, update, insert, drop) or to return every column of raw rows gets {"cannot_answer": true, "reason": "..."}.',
         'If the tables cannot answer the question, reply {"cannot_answer": true, "reason": "..."}.',
         'Otherwise reply {"sql": "...", "reading": "one plain sentence saying what the query computes"}.',
