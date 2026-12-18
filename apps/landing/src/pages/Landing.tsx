@@ -121,16 +121,16 @@ const PERSONA_LINKS: { slug: string; label: string; sub: string }[] = [
 
 export function LandingPage() {
   useSEO({
-    title: 'KoraIQ — Agentic analytics you can trust',
+    title: 'KoraIQ Analytics — Agentic analytics you can trust',
     description:
-      'KoraIQ answers from your certified business ontology: metrics your data team approved, policy checks before anything runs, and evidence behind every answer.',
+      'KoraIQ Analytics answers from your certified business ontology: metrics your data team approved, policy checks before anything runs, and evidence behind every answer.',
     canonicalPath: PAGE_PATH,
     ogType: 'website',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
-        name: 'KoraIQ',
+        name: 'KoraIQ Analytics',
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         description:

@@ -1,6 +1,6 @@
-# KoraIQ
+# KoraIQ Analytics
 
-> KoraIQ is governed analytics: people ask business questions in plain English, and KoraIQ answers from certified metric definitions, with the definitions used and an evidence trail attached to every number. It refuses instead of guessing, and a person reviews costly or sensitive queries. KoraIQ is a pilot-stage product.
+> KoraIQ Analytics is governed analytics, part of KoraIQ (https://koraiq.dev): people ask business questions in plain English, and KoraIQ answers from certified metric definitions, with the definitions used and an evidence trail attached to every number. It refuses instead of guessing, and a person reviews costly or sensitive queries. KoraIQ is a pilot-stage product.
 
 How an answer is made:
 - A language model interprets the question into a typed request; it does not write the SQL that answers it. Certified definitions, a deterministic compiler, policy and budget checks, and a human reviewer decide what runs.
@@ -12,6 +12,6 @@ Where it runs today: DuckDB is the first warehouse taken through the full evalua
 
 ## Pages
 
-- [KoraIQ: agentic analytics you can trust](https://analytics.koraiq.dev/welcome): what KoraIQ does, how an answer is made, what testing showed, where it runs, security, roadmap and FAQ
+- [KoraIQ Analytics: agentic analytics you can trust](https://analytics.koraiq.dev/welcome): what KoraIQ does, how an answer is made, what testing showed, where it runs, security, roadmap and FAQ
 - [For data teams](https://analytics.koraiq.dev/solutions/data): certified definitions, owned and versioned in Git
 - [For security](https://analytics.koraiq.dev/solutions/security): an evidence trail you can inspect
