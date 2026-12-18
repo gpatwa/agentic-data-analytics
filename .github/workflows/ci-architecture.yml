@@ -40,4 +40,4 @@ jobs:
         run: make architecture-build
 
       - name: Reject stale generated diagrams
-        run: git diff --exit-code -- docs/diagrams/agentic-data-stack-system.html docs/diagrams/agentic-data-stack-request.html
+        run: git diff --exit-code -- docs/diagrams/agentic-data-stack-system.html docs/diagrams/agentic-data-stack-request.html docs/diagrams/question-to-certified-answer.html

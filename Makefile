@@ -116,10 +116,12 @@ format:
 architecture-check:
 	./scripts/architecture/archify.sh validate architecture docs/diagrams/agentic-data-stack.architecture.json --quality showcase --json
 	./scripts/architecture/archify.sh validate workflow docs/diagrams/agentic-data-stack-request.workflow.json --quality showcase --json
+	./scripts/architecture/archify.sh validate workflow docs/diagrams/question-to-certified-answer.workflow.json --quality showcase --json
 
 architecture-build: architecture-check
 	./scripts/architecture/archify.sh deliver architecture docs/diagrams/agentic-data-stack.architecture.json docs/diagrams/agentic-data-stack-system.html --quality showcase --json
 	./scripts/architecture/archify.sh deliver workflow docs/diagrams/agentic-data-stack-request.workflow.json docs/diagrams/agentic-data-stack-request.html --quality showcase --json
+	./scripts/architecture/archify.sh deliver workflow docs/diagrams/question-to-certified-answer.workflow.json docs/diagrams/question-to-certified-answer.html --quality showcase --json
 
 up:
 	docker compose up -d
