@@ -651,6 +651,12 @@ milestones:
       approved_at: 2026-12-17
       scope: "Certifying four synonym groups on the synthetic food-delivery star contract (reference_stack/synthetic_star_contract.py, SYNONYMS): items_sold: items, sold; amount_charged: charged; order_count: orders were placed; week_start: calendar week. Words only: no definition changes, and the contract stays a DRAFT (lifecycle draft, metrics candidate); the pattern evaluation still sets it to certified in memory only. Here 'sold' names the quantity metric items_sold, not an amount. Measured offline on DuckDB (e2e_patterns_eval.py): certified path 33 to 38 of 78, both paths 74 to 75, no wrong answer, must-refuse 24 of 24, mutants 20 of 20, probes 6 of 6. A contract with synonyms is served only with the coverage check on (synonyms_need_coverage). It does NOT approve 'bring in' or the P38 city phrases, certifying the contract or any metric, serving it anywhere, any warehouse step or a live run."
       record: "Shown the specialist agent's alias list with the rerun figures and asked \"Do you certify the four synonym groups (items/sold, charged, orders were placed, calendar week)?\", the owner said \"Certify all four\" on 2026-12-17."
+    star_join_evidence_and_p03_live_run:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-17
+      scope: "Two steps after PR #267 (prompt standard-sql-v7; the join guard refuses a plain inner join grouped by the other table only where profiled join evidence records unmatched rows). (1) Profile the synthetic food-delivery star data (reference_stack/join_profile.py) and give every approved join of the star contract its join evidence (orphan and null-key rows), in the evaluation fixture as already done for the history join, so the guard applies to P03. Evidence is profiled from the data, never hand-written; the draft on disk stays a DRAFT and no metric, join or the contract is certified by this. (2) A live run of the pattern question sets on the standard path to see whether the model now keeps P03's unmatched rows, on the owner's subscription. Does NOT approve deploying, enabling the standard path anywhere, or any warehouse step."
+      record: "Asked which gated step \"approved\" meant, the owner chose both \"Live P03 run\" and \"Star join evidence\" on 2026-12-17."
     fix_my_query_off_by_default:
       status: approved
       approved_by: user

@@ -74,8 +74,9 @@ def generate(folder: Path) -> Path:
 
 
 def fixture_document(data_dir: Path) -> SemanticRegistryDocument:
-    """The WP-D1 draft as an evaluation fixture: contract v2; the history join written as a history join, approved and given the evidence profiled
-    from this data (`join_profile`, as WP-E5's tests do; the compiler refuses a history join without it); the change rule "previous calendar
+    """The WP-D1 draft as an evaluation fixture: contract v2; the history join written as a history join and approved; every approved join given
+    the evidence profiled from this data (`join_profile`, as WP-E5's tests do; the compiler refuses a history join without it, and the standard
+    path's join guard reads the unmatched rows); the change rule "previous calendar
     period, n/a on zero" on three metrics; every metric marked certified. In memory only: the draft on disk is unchanged and nothing here
     certifies it. The harness then sets the lifecycle to certified in a temporary copy, as for every fixture."""
     from packages.platform_contracts.semantic import SemanticContract
@@ -86,8 +87,12 @@ def fixture_document(data_dir: Path) -> SemanticRegistryDocument:
     contract["contract_version"] = "v2"
     join = next(j for j in contract["joins"] if j["id"] == HISTORY_JOIN)
     join.update(history=dict(HISTORY), approved=True)
-    evidence = join_profile.profile(SemanticContract.model_validate(contract), star.sources(data_dir))[HISTORY_JOIN]
-    join["evidence"] = evidence.model_dump(mode="json")
+    # Every approved join gets the evidence profiled from this data (owner, 2026-12-17, `star_join_evidence_and_p03_live_run`): the orphan and
+    # null-key rows tell the standard path's join guard which left joins have rows an inner join would drop (P03).
+    evidence = join_profile.profile(SemanticContract.model_validate(contract), star.sources(data_dir))
+    for each in contract["joins"]:
+        if each["approved"]:
+            each["evidence"] = evidence[each["id"]].model_dump(mode="json")
     for metric in contract["metrics"]:
         metric["certification"] = "certified"
         if metric["id"] in CHANGE_RULE_METRICS:

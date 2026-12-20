@@ -109,3 +109,25 @@ def test_the_pairs_question_is_refused_on_the_standard_path_with_no_certified_se
     pairs = [r for r in result["paths"]["standard"] if r["id"] == "P29"]
     assert len(pairs) == 2 and all(r["status"] == "not_covered" for r in pairs), pairs
     assert all("to itself" in str(r) for r in pairs), pairs
+
+
+def test_p03_with_an_inner_join_is_refused_on_the_profiled_star_joins_and_the_recorded_left_join_passes(tmp_path):
+    """Owner, 2026-12-17 (`star_join_evidence_and_p03_live_run`): every approved star join carries the evidence profiled from the data, so the
+    standard path's join guard knows that some orders have no restaurant. The live run's P03 query (an inner join) dropped them."""
+    from app.context.registry_context import certified_definitions, certified_joins, certified_self_join_keys
+    from app.execution.gateway import QueryRejected
+    from app.execution.join_guard import check_joins
+
+    document = pe.fixture_document(pe.generate(tmp_path))
+    document = document.model_copy(update={"lifecycle": "certified"})
+    joins = certified_joins(document)
+    by_pair = {(j.left, j.right): j for j in joins}
+    assert by_pair[("star_orders", "restaurants")].unmatched_rows > 0 and by_pair[("star_orders", "couriers")].unmatched_rows > 0
+    assert by_pair[("star_order_items", "star_orders")].unmatched_rows == 0
+    assert "star_orders rows have no restaurants row" in certified_definitions(document)
+    tables = {d.physical_name: [f.physical_name for f in document.contract.fields if f.dataset_id == d.id] for d in document.contract.datasets}
+    recorded = json.loads(pe.STANDARD_REPLIES.read_text())["replies"]["What are the items sold by restaurant name?"]["sql"]
+    check_joins(recorded, tables, joins, self_join_keys=certified_self_join_keys(document))
+    dropped = recorded.replace("LEFT JOIN restaurants", "JOIN restaurants")
+    with pytest.raises(QueryRejected, match="star_orders rows with no matching restaurants row must stay"):
+        check_joins(dropped, tables, joins, self_join_keys=certified_self_join_keys(document))
