@@ -526,6 +526,16 @@ def _refusal(base: dict[str, Any], references: list[str]) -> AnalyticsRefuseOutc
     )
 
 
+def _rows_capped_at(intent: dict[str, Any] | None, result: Any) -> int | None:
+    """The row limit, when a grouped answer (or an analysis) has exactly that many rows: more groups may exist and the person must be told (the result
+    check's `limit_reached` warning, which only the evidence record and agents saw before). None otherwise. It adds a field only; the rows are unchanged."""
+    intent = intent or {}
+    limit = int(intent.get("limit") or 100)
+    if getattr(result, "truncated", False) or getattr(result, "row_count", 0) != limit:
+        return None
+    return limit if intent.get("group_by") or intent.get("analysis") else None
+
+
 def _empty_match_note(intent: dict[str, Any] | None, result: Any) -> list[str]:
     """A bare 0 (or an empty total) after a filter can mean "nothing matched" as easily as "the count is zero". Say which conditions were applied, so a person reads it as the former.
     It adds a note only; the number, the claims and the evidence are unchanged."""
@@ -673,6 +683,7 @@ def _answer(base: dict[str, Any], state: AgentRunState, material: AnswerMaterial
             "units": list(material.units),
             "join_ids": list(material.joins),
             **({"analysis": material.analysis[0], "analysis_check": material.analysis[1]} if material.analysis else {}),
+            **({"rows_capped_at": capped} if (capped := _rows_capped_at(state.intent, result)) else {}),
             "result_fingerprint": explanation.result_fingerprint,
         },
     )

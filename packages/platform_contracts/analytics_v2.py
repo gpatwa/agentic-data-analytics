@@ -83,6 +83,7 @@ class AnalyticsAnswerEvidence(BaseModel):
     join_ids: list[str] = Field(default_factory=list)  # the certified joins the query used, by their contract ids; empty when it read one table
     analysis: str | None = Field(default=None, max_length=500)  # the analysis operator and its parameters in plain words; absent when the answer has none
     analysis_check: str | None = Field(default=None, max_length=500)  # what the operator's result check established, and what it cannot see
+    rows_capped_at: int | None = Field(default=None, ge=1)  # the answer has exactly the request's row limit of groups, so more may exist; absent otherwise
     generated_sql: str | None = None
     attempts: list[AnalyticsQueryAttempt] = Field(default_factory=list, max_length=3)  # a standard answer: every query tried, in order
     reading: str | None = Field(default=None, max_length=500)  # a standard answer: the model's one-sentence reading of what its query computes
