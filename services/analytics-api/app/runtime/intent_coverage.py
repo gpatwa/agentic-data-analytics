@@ -54,7 +54,10 @@ _FILTER_STEMS = frozenset(stem(w) for w in FILTER_WORDS)
 # before a grouped dimension are accounted for a partitioning operator only when that dimension is its partition. "total" counts for a running total
 # or a share only when the question also says running/cumulative or share/percent; "over" for a change only in "month over month" or "over the previous".
 # "new", "added", "removed" and "gone" are no longer compare_snapshots' words: "which cities are new" selects rows, and the operator returns them all.
-OPERATOR_WORDS_VERSION = "operator-words-v2"
+# operator-words-v3 (owner, 2026-12-21, from the 2026-12-19 live run): a few two-word phrases, each accounted only with its operator, never alone:
+# "make up" and "comes from" for a share (only when share/percent/proportion is also said), "against" for a change vs the previous period, and
+# "hold" and "when ranked" for a rank. A number written as a word ("two") counts exactly where its digit would: the intent's limit or the operator's n.
+OPERATOR_WORDS_VERSION = "operator-words-v3"
 _CALENDAR = frozenset(
     """january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec
     monday tuesday wednesday thursday friday saturday sunday q1 q2 q3 q4 ytd mtd""".split()
@@ -81,6 +84,13 @@ _SIGNALS = {
     "share_of_total": (frozenset(stem(w) for w in "share shares percent percentage proportion fraction portion".split()), ()),
 }
 _NEEDS_SIGNAL = frozenset(stem(w) for w in "total totals so far to date".split())
+_OPERATOR_PHRASES = {
+    "share_of_total": (("make", "up"), ("come", "from")),
+    "change_vs_previous": (("against",),),
+    "rank": (("hold",), ("when", "ranked")),
+}
+_NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen "
+                 "twenty").split()
 _PARTITIONING = frozenset({"rank", "share_of_total", "top_n_within"})
 _PARTITION_LEADS = (("within",), ("inside",), ("in", "each"), ("in", "every"), ("for", "each"), ("for", "every"), ("per",))
 _PARTITION_FILLERS = frozenset({"each", "every", "the"})
@@ -135,7 +145,7 @@ def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontolo
     if intent.sort:
         cover_stems(_SORT_STEMS)
     if intent.limit != DEFAULT_LIMIT:
-        cover_stems(frozenset({"top", "first", "bottom", str(intent.limit)}))
+        cover_stems(frozenset({"top", "first", "bottom", str(intent.limit)}) | _number_word(intent.limit))
     refused: set[int] = set()
     if intent.analysis is not None:
         _cover_analysis(intent, cover, cover_stems, toks, covered, operator_terms)
@@ -150,12 +160,16 @@ def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str
     a = intent.analysis
     stems = [stem(t) for t in toks]
     words = _OPERATOR_STEMS[a.operator]
+    named = True
     if a.operator in _SIGNALS:
         single, phrases = _SIGNALS[a.operator]
         named = any(s in single for s in stems) or any(tuple(stems[i : i + len(p)]) == p for p in phrases for i in range(len(stems)))
         if not named:
             words = words - _NEEDS_SIGNAL
     cover_stems(words)
+    if a.operator in _OPERATOR_PHRASES and (a.operator not in _SIGNALS or named):
+        for phrase in _OPERATOR_PHRASES[a.operator]:
+            cover(" ".join(stem(w) for w in phrase))
     if a.operator == "change_vs_previous":  # "month over month", "over the previous month": never "over 100"
         covered.update(i for i in range(len(stems) - 1) if stems[i] == "over" and (stems[i + 1] in _TIME_STEMS or stems[i + 1] in {"previous", "prior"}
                                                                                    or stems[i + 1:i + 3] == ["the", "previous"]))
@@ -164,6 +178,8 @@ def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str
         text = str(int(number)) if float(number).is_integer() else str(number)
         for form in {text, f"{int(number):,}" if float(number).is_integer() else text}:
             cover(" ".join(stem(t) for t in tokens(form)))
+        if float(number).is_integer():
+            cover_stems(_number_word(int(number)))
     for moment in (a.first_period, a.second_period):
         if moment is not None:
             cover(" ".join(tokens(moment.date().isoformat())))
@@ -172,6 +188,11 @@ def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str
             covered.update(i for i, t in enumerate(toks) if t in names or (t == "sept" and moment.month == 9))
     for phrase in operator_terms:
         cover(" ".join(stem(t) for t in tokens(phrase)))
+
+
+def _number_word(number: int) -> frozenset[str]:
+    """"two" for 2: the word counts only where the digit would."""
+    return frozenset({stem(_NUMBER_WORDS[number])}) if 0 <= number < len(_NUMBER_WORDS) else frozenset()
 
 
 def _partition_phrases(intent: AnalyticalIntent, stems: list[str], terms: dict, covered: set[int]) -> set[int]:

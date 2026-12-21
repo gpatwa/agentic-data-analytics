@@ -50,7 +50,7 @@ def rank(partition=None):
 
 
 def test_the_version_moved_on():
-    assert ic.OPERATOR_WORDS_VERSION == "operator-words-v2"
+    assert ic.OPERATOR_WORDS_VERSION == "operator-words-v3"  # v3 (2026-12-21): test_intent_coverage_phrasing.py
 
 
 # ---- W3: "total" is not a running total (nor a share) unless the question says so ----------------------------------------------------------------

@@ -651,6 +651,12 @@ milestones:
       approved_at: 2026-12-17
       scope: "Certifying four synonym groups on the synthetic food-delivery star contract (reference_stack/synthetic_star_contract.py, SYNONYMS): items_sold: items, sold; amount_charged: charged; order_count: orders were placed; week_start: calendar week. Words only: no definition changes, and the contract stays a DRAFT (lifecycle draft, metrics candidate); the pattern evaluation still sets it to certified in memory only. Here 'sold' names the quantity metric items_sold, not an amount. Measured offline on DuckDB (e2e_patterns_eval.py): certified path 33 to 38 of 78, both paths 74 to 75, no wrong answer, must-refuse 24 of 24, mutants 20 of 20, probes 6 of 6. A contract with synonyms is served only with the coverage check on (synonyms_need_coverage). It does NOT approve 'bring in' or the P38 city phrases, certifying the contract or any metric, serving it anywhere, any warehouse step or a live run."
       record: "Shown the specialist agent's alias list with the rerun figures and asked \"Do you certify the four synonym groups (items/sold, charged, orders were placed, calendar week)?\", the owner said \"Certify all four\" on 2026-12-17."
+    coverage_check_operator_words_v3:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-21
+      scope: "Three narrow changes to the certified path's question checks, from the 2026-12-19 live run's false refusals: (1) a number written as a word (\"two\") counts only where its digit would, the intent's limit or the operator's n; (2) operator-words-v3: \"make up\" and \"comes from\" count only with a share and a share word, \"against\" only with a change vs the previous period, \"hold\" and \"when ranked\" only with a rank. No domain word is added and no contract synonym is certified. Does NOT approve the certified synonyms (restaurant, menu category, reorders, bring in, orders), deploying, or enabling anything. A third change offered with these (\"by <metric>\" read as the ordering of a plain sort, P09) was left out: three existing guard tests require that wording to stay refused, which was not said when it was offered."
+      record: "Offered the three changes as loosening a guard narrowly; the owner chose \"Check changes first\" on 2026-12-21."
     star_join_evidence_and_p03_live_run:
       status: approved
       approved_by: user
