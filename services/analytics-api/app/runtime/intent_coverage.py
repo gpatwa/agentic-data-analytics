@@ -25,14 +25,15 @@ from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.ontology import OntologySnapshot
 from packages.platform_contracts.semantic_terms import GROUPING_WORDS, TIME_WORDS, normalize_term, stem, tokens
 
-NEUTRAL_VERSION = "neutral-v1"
+# neutral-v2 (owner, 2026-12-22): the phrase "bring in" is neutral, not a synonym of any metric; "bring" alone is not neutral.
+NEUTRAL_VERSION = "neutral-v2"
 DEFAULT_LIMIT = 100
 NEUTRAL_WORDS = frozenset(
     """a an the is are was were be been being am there here what which who whom how many much show me give tell us please can could would
     should will you i we our my your do does did done have has had having of in on at for to and or that this these those it its any all
     every some get got see list display find provide need want like also just only overall s t re ve ll d m""".split()
 )
-NEUTRAL_PHRASES = ("in total",)
+NEUTRAL_PHRASES = ("in total", "bring in")
 TIME_MODIFIERS = frozenset(
     """last this next previous past current ago since until from between during within before after yesterday today tomorrow
     january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec

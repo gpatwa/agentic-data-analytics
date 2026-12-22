@@ -105,3 +105,21 @@ def test_a_number_word_counts_only_where_its_digit_would():
 def test_each_phrase_counts_only_with_its_operator(question, reading, kept):
     words = left(question, reading)
     assert all(word in words for word in kept), words
+
+
+CUISINE_SALES = intent("gross_sales", ITEMS, group_by=[{"dimension_id": "cuisine"}])
+
+
+def test_bring_in_is_neutral():
+    question = "How much gross sales did each cuisine bring in?"                                                        # P02-2
+    assert left(question, CUISINE_SALES) == []
+    assert echo_problems(question, CUISINE_SALES, ONT) == []
+
+
+def test_bring_alone_is_not_neutral():
+    assert left("What did each cuisine bring?", CUISINE_SALES) == ["bring"]
+
+
+def test_bring_in_does_not_stand_in_for_a_metric():
+    question = "How much did each cuisine bring in?"
+    assert echo_problems(question, CUISINE_SALES, ONT) != []
