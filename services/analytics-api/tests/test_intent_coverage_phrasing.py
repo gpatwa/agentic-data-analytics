@@ -1,4 +1,4 @@
-"""`operator-words-v3` (owner, 2026-12-21), from the certified refusals of the 2026-12-19 live run.
+"""`operator-words-v3` and `v4` (owner, 2026-12-21), from the certified refusals of the 2026-12-19 live run.
 
 Each reading below is the one the live model returned for a pattern question's second phrasing; the questions were refused although the reading was
 right. Each change is paired with the refusals it must keep: a phrase counts only with its operator (and a share's signal word), a number word only
@@ -34,9 +34,45 @@ def test_the_live_readings_now_pass_both_checks(question, reading):
     assert echo_problems(question, reading, ONT) == []
 
 
-def test_a_number_word_counts_for_the_operators_n_but_best_selling_is_still_refused():
+def test_a_number_word_counts_for_the_operators_n_and_best_selling_for_its_top_n():
     question = "In each order city, what are the two best-selling categories by gross sales?"                             # P10-2
-    assert left(question, CITY_TOP2) == ["selling"]
+    assert left(question, CITY_TOP2) == []
+    assert echo_problems(question, CITY_TOP2, ONT) == []
+
+
+def _directed(reading, direction):
+    return intent("gross_sales", ITEMS, group_by=reading.model_dump()["group_by"],
+                  analysis={**reading.model_dump()["analysis"], "direction": direction})
+
+
+@pytest.mark.parametrize("question, reading", [
+    ("What are the best-selling cuisines by gross sales?", CUISINE_RANK),
+    ("Rank the top selling cuisines by gross sales.", CUISINE_RANK),
+    ("Rank the cuisines by gross sales, best selling first.", _directed(CUISINE_RANK, None)),                             # no direction is desc
+    ("In each order city, what are the two worst-selling categories by gross sales?", _directed(CITY_TOP2, "asc")),
+])
+def test_selling_counts_with_a_rank_or_top_n_of_the_same_direction(question, reading):
+    assert left(question, reading) == []
+
+
+@pytest.mark.parametrize("question, reading", [
+    # no rank or top-N: no operator, a plain sort with a limit, another operator
+    ("What are the best-selling cuisines by gross sales?", intent("gross_sales", ITEMS, group_by=[{"dimension_id": "cuisine"}])),
+    ("What are the top two best-selling cuisines by gross sales?",
+     intent("gross_sales", ITEMS, group_by=[{"dimension_id": "cuisine"}],
+            sort=[{"target_kind": "metric", "target_id": "gross_sales", "direction": "desc"}], limit=2)),
+    ("What share of gross sales do the best-selling categories in each cuisine have?", CUISINE_SHARE),
+    # "selling" without "best", "top" or "worst" next to it
+    ("In each order city, what are the two selling categories by gross sales?", CITY_TOP2),
+    ("What are the selling categories by gross sales?", CUISINE_RANK),
+    ("What are the best categories selling in each order city by gross sales?", CITY_TOP2),
+    # the other direction
+    ("In each order city, what are the two worst-selling categories by gross sales?", CITY_TOP2),
+    ("In each order city, what are the two best-selling categories by gross sales?", _directed(CITY_TOP2, "asc")),
+    ("What are the top-selling cuisines by gross sales?", _directed(CUISINE_RANK, "asc")),
+])
+def test_selling_stays_refused_otherwise(question, reading):
+    assert "selling" in left(question, reading)
 
 
 def test_a_number_word_counts_only_where_its_digit_would():
