@@ -25,14 +25,15 @@ from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.ontology import OntologySnapshot
 from packages.platform_contracts.semantic_terms import GROUPING_WORDS, TIME_WORDS, normalize_term, stem, tokens
 
-NEUTRAL_VERSION = "neutral-v1"
+# neutral-v2 (owner, 2026-12-22): the phrase "bring in" is neutral, not a synonym of any metric; "bring" alone is not neutral.
+NEUTRAL_VERSION = "neutral-v2"
 DEFAULT_LIMIT = 100
 NEUTRAL_WORDS = frozenset(
     """a an the is are was were be been being am there here what which who whom how many much show me give tell us please can could would
     should will you i we our my your do does did done have has had having of in on at for to and or that this these those it its any all
     every some get got see list display find provide need want like also just only overall s t re ve ll d m""".split()
 )
-NEUTRAL_PHRASES = ("in total",)
+NEUTRAL_PHRASES = ("in total", "bring in")
 TIME_MODIFIERS = frozenset(
     """last this next previous past current ago since until from between during within before after yesterday today tomorrow
     january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec
@@ -57,7 +58,9 @@ _FILTER_STEMS = frozenset(stem(w) for w in FILTER_WORDS)
 # operator-words-v3 (owner, 2026-12-21, from the 2026-12-19 live run): a few two-word phrases, each accounted only with its operator, never alone:
 # "make up" and "comes from" for a share (only when share/percent/proportion is also said), "against" for a change vs the previous period, and
 # "hold" and "when ranked" for a rank. A number written as a word ("two") counts exactly where its digit would: the intent's limit or the operator's n.
-OPERATOR_WORDS_VERSION = "operator-words-v3"
+# operator-words-v4 (owner, 2026-12-21): "best-selling" and "top-selling" count with a rank or top-N of the highest, "worst-selling" with one of the
+# lowest; never with the other direction, never without the operator, and "selling" alone never.
+OPERATOR_WORDS_VERSION = "operator-words-v4"
 _CALENDAR = frozenset(
     """january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec
     monday tuesday wednesday thursday friday saturday sunday q1 q2 q3 q4 ytd mtd""".split()
@@ -89,6 +92,9 @@ _OPERATOR_PHRASES = {
     "change_vs_previous": (("against",),),
     "rank": (("hold",), ("when", "ranked")),
 }
+# "<lead>-selling" (tokenised as two words), for the operators that order groups by a metric. The lead must agree with the direction asked.
+_ORDERING = frozenset({"rank", "top_n_within"})
+_SELLING_LEADS = {"desc": ("best", "top"), "asc": ("worst",)}
 _NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen "
                  "twenty").split()
 _PARTITIONING = frozenset({"rank", "share_of_total", "top_n_within"})
@@ -170,6 +176,9 @@ def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str
     if a.operator in _OPERATOR_PHRASES and (a.operator not in _SIGNALS or named):
         for phrase in _OPERATOR_PHRASES[a.operator]:
             cover(" ".join(stem(w) for w in phrase))
+    if a.operator in _ORDERING:
+        for lead in _SELLING_LEADS[a.direction or "desc"]:
+            cover(f"{stem(lead)} {stem('selling')}")
     if a.operator == "change_vs_previous":  # "month over month", "over the previous month": never "over 100"
         covered.update(i for i in range(len(stems) - 1) if stems[i] == "over" and (stems[i + 1] in _TIME_STEMS or stems[i + 1] in {"previous", "prior"}
                                                                                    or stems[i + 1:i + 3] == ["the", "previous"]))
