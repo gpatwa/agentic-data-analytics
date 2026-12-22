@@ -59,7 +59,10 @@ E7_CASES = [
     ("long-name-near", "What is the order value per city at order time?", reading("order_value", group_by=by("order_city")), False),
     ("rank-by-metric", "Within each country, how do the platforms rank by number of orders?",
      reading("order_count", group_by=by("country", "platform"), analysis=RANK), True),
-    ("plain-sort-guard", "Top 5 restaurant names by order value?", reading("order_value", group_by=by("restaurant_name"), sort=SORT, limit=5), False),
+    # owner decision 2026-12-22: a plain sort by the metric returned is the ordering (narrow rule); the near misses keep the old refusal
+    ("plain-sort-ordering", "Top 5 restaurant names by order value?", reading("order_value", group_by=by("restaurant_name"), sort=SORT, limit=5), True),
+    ("plain-sort-no-sort", "How many orders by order value?", reading("order_count"), False),
+    ("plain-sort-direction-mismatch", "Lowest 5 restaurant names by order value?", reading("order_value", group_by=by("restaurant_name"), sort=SORT, limit=5), False),
     ("filter-by-dimension-name", "What is the gross sales by cuisine for the app platform?",
      reading("gross_sales", "order_items", group_by=by("cuisine"), filters=APP), True),
     ("filter-near", "What is the gross sales by cuisine for the app order city?",
@@ -100,12 +103,12 @@ def test_contract_review_gives_the_runtime_verdict_on_the_e7_cases(case_id, ques
 
 
 def test_a_filter_question_the_runtime_answers_is_now_answered_by_contract_review():
-    case_id, question, intent, _ = E7_CASES[9]
+    case_id, question, intent, _ = E7_CASES[11]
     verdict = verdict_for(EvalCase(case_id=case_id, question=question, recorded_intent=intent, expect={"outcome": "answered"}), DOC)
     assert verdict.outcome == "answered" and verdict.metric_ids == ("order_value",)  # it was intent_coverage_mismatch on "platform" before
 
 
 def test_the_near_miss_the_runtime_refuses_is_still_refused_by_contract_review():
-    case_id, question, intent, _ = E7_CASES[10]
+    case_id, question, intent, _ = E7_CASES[12]
     verdict = verdict_for(EvalCase(case_id=case_id, question=question, recorded_intent=intent, expect={"outcome": "answered"}), DOC)
     assert verdict.outcome == "refused" and verdict.code == "intent_coverage_mismatch"

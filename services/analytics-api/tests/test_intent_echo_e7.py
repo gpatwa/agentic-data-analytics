@@ -8,7 +8,7 @@ from reference_stack import synthetic_star_contract as star
 from test_intent_coverage_operators import ONT, intent
 
 from app.runtime import intent_coverage as ic
-from app.runtime.intent_echo import echo_problems
+from app.runtime.intent_echo import _plain_sort_phrases, _terms, echo_problems
 from app.runtime.ontology_node import field_dimensions
 from packages.platform_contracts.semantic_terms import tokens
 
@@ -40,11 +40,48 @@ def test_the_ranking_metric_named_with_order_is_the_ordering_for_a_rank():
     assert echo_problems("Within each country, how do the platforms rank by number of orders?", reading, ONT) == []
 
 
-def test_a_plain_sort_by_a_metric_is_still_an_unknown_grouping():
-    """Unchanged (a guard): without a rank or top-N operator, "by order value" is not read as the ordering."""
-    reading = intent("order_value", group_by=by("restaurant_name"), sort=[{"target_kind": "metric", "target_id": "order_value", "direction": "desc"}],
-                     limit=5)
-    assert "unrecognized_grouping:value" in echo_problems("Top 5 restaurant names by order value?", reading, ONT)
+def _sorted(metric, direction="desc", limit=5, metrics_extra=()):
+    return intent(metric, group_by=by("restaurant_name"), sort=[{"target_kind": "metric", "target_id": metric, "direction": direction}], limit=limit)
+
+
+# Owner decision 2026-12-22: a plain sort ("by order value") is the ordering, not an unknown grouping, under a narrow rule. The accepted case and the
+# refusals below are a pair; the refusals keep what the old guard test protected.
+def test_a_plain_sort_by_its_own_metric_is_the_ordering_not_an_unknown_grouping():
+    """P09-2 with its real reading: one sort, on the metric returned, descending for "top", limit 5."""
+    assert echo_problems("Top 5 restaurant names by order value?", _sorted("order_value"), ONT) == []
+
+
+def test_a_plain_sort_by_a_metric_is_still_an_unknown_grouping_outside_the_narrow_rule():
+    """The refusal side of the pair: each case breaks one condition of the narrow rule, so "by <metric>" stays an unknown grouping."""
+    sort_desc = [{"target_kind": "metric", "target_id": "order_value", "direction": "desc"}]
+    refused = "unrecognized_grouping:value"
+    # no sort at all
+    assert refused in echo_problems("How many orders by order value?", intent("order_value"), ONT)
+    # the sort is on a different metric
+    other = intent("order_value", group_by=by("restaurant_name"), limit=5, metrics=[{"metric_id": "order_value"}, {"metric_id": "order_count"}],
+                   sort=[{"target_kind": "metric", "target_id": "order_count", "direction": "desc"}])
+    assert refused in echo_problems("Top 5 restaurant names by order value?", other, ONT)
+    # direction mismatch: "lowest" read as descending
+    assert refused in echo_problems("Lowest 5 restaurant names by order value?", _sorted("order_value", "desc"), ONT)
+    assert echo_problems("Lowest 5 restaurant names by order value?", _sorted("order_value", "asc"), ONT) == []  # the matching direction is accepted
+    # two sorts
+    two = intent("order_value", group_by=by("restaurant_name"), limit=5,
+                 sort=sort_desc + [{"target_kind": "dimension", "target_id": "restaurant_name", "direction": "asc"}])
+    assert refused in echo_problems("Top 5 restaurant names by order value?", two, ONT)
+    # no top or sort word and the default limit
+    assert refused in echo_problems("Restaurant names by order value?", _sorted("order_value", limit=100), ONT)
+
+
+def test_a_phrase_that_is_also_a_dimension_name_is_never_the_ordering():
+    """Condition 6. No certified dimension shares a name with a metric in this contract, so the rule is checked on its own: a metric name that a dimension
+    also carries gives no ordering phrase; and a real dimension after "by" is still a grouping the intent must have."""
+    reading = _sorted("order_value")
+    tokens_ = tokens("Top 5 restaurant names by order value?")
+    terms = _terms(ONT)
+    assert _plain_sort_phrases(tokens_, reading, terms, set()) == terms["order_value"]
+    assert _plain_sort_phrases(tokens_, reading, terms, {"order value"}) == set()
+    problems = echo_problems("Top 5 order value by cuisine?", _sorted("order_value"), ONT)
+    assert "question_groups_by:cuisine_but_intent_does_not" in problems
 
 
 def test_a_filter_is_accounted_by_its_dimension_name_too():
