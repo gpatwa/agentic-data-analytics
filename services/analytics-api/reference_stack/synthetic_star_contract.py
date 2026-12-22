@@ -1,7 +1,7 @@
 """A DRAFT multi-table contract over the synthetic star schema (WP-D1, `reference_stack/synthetic/star.py`). SYNTHETIC DATA.
 
 NOT CERTIFIED. Its lifecycle is `draft` and every metric is `candidate`. Certification is the owner's decision. The one certified part is
-the synonym words in `SYNONYMS` (owner, 2026-12-17); they certify words, not any definition.
+the synonym words in `SYNONYMS` (owner, 2026-12-17; "menu category" and "reorder" added 2026-12-22); they certify words, not any definition.
 
 What the contract format (v1) cannot say yet is written under `metadata["todo_contract_v2"]` for WP-E1 to turn into real fields:
 dataset kinds, the as-of history join, a two-level metric and join evidence. Until then the history join is `approved: false`, because a
@@ -109,6 +109,8 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "amount_charged": ("charged",),
     "order_count": ("orders were placed",),
     "week_start": ("calendar week",),
+    "category": ("menu category",),
+    "reordered": ("reorder",),
 }
 
 TODO_CONTRACT_V2 = {
