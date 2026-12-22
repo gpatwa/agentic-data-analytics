@@ -516,8 +516,8 @@ FINDINGS = (
     "(MC5) before it runs.",
     "**Partly fixed in WP-E7: the echo check refused some right readings.** Fixed: a grouping phrase that is, word for word, a certified name of a "
     "grouped dimension or of the ranking metric is read in full (up to four words, \"order\" kept), so \"by order city\", \"per city at order time\" and "
-    "\"rank by number of orders\" are recognised; a filter is also accounted by its dimension's certified name (\"platform\" for `orders.platform`). Left "
-    "as it is: a plain sort read from \"by order value\" (P09, second phrasing) is still an unknown grouping, which a guard test requires; other second "
+    "\"rank by number of orders\" are recognised; a filter is also accounted by its dimension's certified name (\"platform\" for `orders.platform`). A plain "
+    "sort read from \"by order value\" (P09, second phrasing) is read as the ordering under a narrow rule (owner, 2026-12-22). Left as it is: other second "
     "phrasings use words no certified name has. None of these gave a wrong number.",
     "**Fixed in WP-E7: a history join with no profiled evidence ended as \"The run failed.\"** The compiler still refuses it (`unsafe_join`, unchanged); "
     "the person now gets a refusal (`unsupported_request`) that says the join is not approved or its versions are not checked. The fixture carries the "

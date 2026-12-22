@@ -235,16 +235,32 @@ def test_state_transition_is_answered_and_matches_an_independent_statement(tmp_p
 
 
 def test_the_operator_words_are_accounted_only_with_their_operator(tmp_path):
-    """Without an analysis the echo and coverage checks are exactly as before: "by sales amount" is still an unknown grouping for a plain sorted
-    reading, and "running" is still an unaccounted word for a plain monthly total."""
+    """Without an analysis the echo and coverage checks are exactly as before for the operator words: "running" is still an unaccounted word for a
+    plain monthly total, and a plain sorted reading with "by sales amount" and no sort word is still an unknown grouping. (Since the owner's decision
+    of 2026-12-22 a plain sort WITH a top word and a matching sort is the ordering; see `test_a_plain_sort_by_its_own_metric_*` below.)"""
     write_retail(tmp_path)
-    plain_top = {**OPERATORS["top_n_within"][1], "analysis": None, "group_by": [{"dimension_id": "product"}],
-                 "sort": [{"target_kind": "metric", "target_id": "sales_amount", "direction": "desc"}], "limit": 1}
+    plain_sort = {**OPERATORS["top_n_within"][1], "analysis": None, "group_by": [{"dimension_id": "product"}], "limit": 100,
+                  "sort": [{"target_kind": "metric", "target_id": "sales_amount", "direction": "desc"}]}
     plain_month = {**OPERATORS["running_total"][1], "analysis": None}
-    cases = (e.Case("P1", OPERATORS["top_n_within"][0], "refuse"), e.Case("P2", OPERATORS["running_total"][0], "refuse"))
+    cases = (e.Case("P1", "What is the product by sales amount?", "refuse"), e.Case("P2", OPERATORS["running_total"][0], "refuse"))
     dataset = dataclasses.replace(retail.build(tmp_path, 3), document=retail_document(), cases=cases)
-    env = e.Env(dataset, tmp_path / "work", {"P1": {k: v for k, v in plain_top.items() if v is not None},
+    env = e.Env(dataset, tmp_path / "work", {"P1": {k: v for k, v in plain_sort.items() if v is not None},
                                               "P2": {k: v for k, v in plain_month.items() if v is not None}}, cost_cap=1e9)
     first, second = (env.ask(c)["outcome"] for c in cases)
-    assert first["outcome"] == "refuse" and "unrecognized grouping:sales" in first["explanation"], first
+    assert first["outcome"] == "refuse" and "unrecognized grouping:sales" in first["explanation"], first  # no sort word, default limit: refused
     assert second["outcome"] == "refuse" and '"running"' in second["explanation"], second
+
+
+def test_a_plain_sort_by_its_own_metric_is_the_ordering_with_a_top_word(tmp_path):
+    """The accepted side of the pair (owner decision 2026-12-22): "top 1 product by sales amount" with one descending sort on sales amount is read as
+    the ordering, so the echo check no longer calls "sales amount" an unknown grouping. (This reading names no country grouping, so the question's
+    "in each country" is still refused, for that reason and no other.)"""
+    write_retail(tmp_path)
+    plain_top = {**OPERATORS["top_n_within"][1], "analysis": None, "group_by": [{"dimension_id": "product"}], "limit": 1,
+                 "sort": [{"target_kind": "metric", "target_id": "sales_amount", "direction": "desc"}]}
+    case = e.Case("P1", OPERATORS["top_n_within"][0], "refuse")
+    dataset = dataclasses.replace(retail.build(tmp_path, 3), document=retail_document(), cases=(case,))
+    env = e.Env(dataset, tmp_path / "work", {"P1": {k: v for k, v in plain_top.items() if v is not None}}, cost_cap=1e9)
+    outcome = env.ask(case)["outcome"]
+    assert outcome["outcome"] == "refuse" and "unrecognized grouping" not in outcome["explanation"], outcome
+    assert "question groups by:country but intent does not" in outcome["explanation"], outcome
