@@ -273,6 +273,7 @@ function AnswerView({ outcome, runId, actions, question, reading, dimensions, on
       {actions.onFeedback && <FeedbackBox key={runId} onSubmit={actions.onFeedback} />}
       <h2>{story ? 'In words' : 'Answer'}</h2>
       {!answerRepeatsClaims(outcome.answer, outcome.claims) && <p className="gv-answer">{outcome.answer}</p>}
+      {outcome.evidence.rows_capped_at && <RowsCappedNote limit={outcome.evidence.rows_capped_at} />}
       {outcome.explanation_status === 'evidence_only' && (
         <p className="gv-note" data-testid="evidence-only">
           No narrative could be verified against the result, so only the evidence is shown.
@@ -415,6 +416,16 @@ function ReviewView({ outcome, actions }: { outcome: ReviewOutcome; actions: Out
           onClick={() => fingerprint && actions.onDecide('rejected', fingerprint)}>Reject</button>
       </div>
     </section>
+  );
+}
+
+/** The answer stopped at its row limit: say so where the answer is read, not only in the evidence. */
+function RowsCappedNote({ limit }: { limit: number }) {
+  const n = limit.toLocaleString('en-US');
+  return (
+    <p className="gv-note" role="note" data-testid="rows-capped">
+      Only the first {n} rows are shown, and there may be more. Anything past row {n} is missing from this answer, so ask a narrower question to see the rest.
+    </p>
   );
 }
 

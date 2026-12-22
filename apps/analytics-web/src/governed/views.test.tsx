@@ -35,6 +35,14 @@ test('a claim the browser cannot verify is flagged instead of trusted', () => {
   assert.match(html, /9,999 is not in a cited cell/);
 });
 
+test('an answer that stopped at its row limit says more rows may exist; one under the limit does not', () => {
+  const capped = render({ run_id: 'r', state: 'terminal', outcome: { ...base, evidence: { ...base.evidence, rows_capped_at: 100 } } });
+  assert.match(capped, /data-testid="rows-capped"/);
+  assert.match(capped, /Only the first 100 rows are shown, and there may be more/);
+  const whole = render({ run_id: 'r', state: 'terminal', outcome: base });
+  assert.doesNotMatch(whole, /rows-capped/);
+});
+
 test('evidence-only answers say so and show no claims', () => {
   const html = render({ run_id: 'r', state: 'terminal', outcome: { ...base, explanation_status: 'evidence_only', claims: [], answer: 'The validated result is returned without narrative.' } });
   assert.match(html, /data-testid="evidence-only"/);

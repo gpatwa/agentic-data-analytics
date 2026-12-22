@@ -55,6 +55,8 @@ export interface AnswerEvidence {
   limits?: AppliedFilter[];
   /** What each metric's number is measured in, when its certified contract says: a currency code or a counted thing. */
   units?: MetricUnit[];
+  /** Set when the answer has exactly the request's row limit of rows, so more may exist; absent otherwise. */
+  rows_capped_at?: number | null;
   result_fingerprint: string | null;
   /** A standard answer: the query the model wrote, its one-sentence reading, and the model and prompt versions. */
   generated_sql?: string | null;
