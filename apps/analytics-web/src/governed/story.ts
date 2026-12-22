@@ -114,15 +114,19 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   // A monthly series (every point the first of a month) reads as "Dec 2009" in the words; the chart keeps the raw dates.
   const monthly = viz.kind === 'line' && ordered.length > 1 && ordered.every((p) => /^\d{4}-\d{2}-01(?:[T ]00:00:00(?:\.0+)?)?$/.test(p.x));
   const when = (x: string) => (monthly ? `${MONTHS[Number(x.slice(5, 7)) - 1]} ${x.slice(0, 4)}` : x);
+  // A result that stopped at its row limit may not hold the true highest, lowest or latest row, so every such fact is scoped to the rows drawn here.
+  const capped = Boolean(answer.evidence?.rows_capped_at);
+  const shown = points.length.toLocaleString('en-US');
+  const ofShown = capped ? ` of the first ${shown} shown` : '';
   const highlights: { label: string; value: string }[] = [];
   if (viz.kind === 'line') {
-    highlights.push({ label: 'Peak', value: `${when(highest.x)}: ${highest.text}` });
-    highlights.push({ label: 'Latest', value: `${when(last.x)}: ${last.text}` });
-    if (first.value !== 0) highlights.push({ label: `Change since ${when(first.x)}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
+    highlights.push({ label: `Peak${ofShown}`, value: `${when(highest.x)}: ${highest.text}` });
+    highlights.push({ label: capped ? 'Last shown' : 'Latest', value: `${when(last.x)}: ${last.text}` });
+    if (first.value !== 0) highlights.push({ label: capped ? `Change, ${when(first.x)} to ${when(last.x)}` : `Change since ${when(first.x)}`, value: percent(((last.value - first.value) / Math.abs(first.value)) * 100) });
   } else {
-    highlights.push({ label: 'Highest', value: `${highest.x}: ${highest.text}` });
-    highlights.push({ label: 'Lowest', value: `${lowest.x}: ${lowest.text}` });
-    if (lowest.value > 0 && highest.value !== lowest.value) highlights.push({ label: 'Highest vs lowest', value: `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(highest.value / lowest.value)}x` });
+    highlights.push({ label: `Highest${ofShown}`, value: `${highest.x}: ${highest.text}` });
+    highlights.push({ label: `Lowest${ofShown}`, value: `${lowest.x}: ${lowest.text}` });
+    if (!capped && lowest.value > 0 && highest.value !== lowest.value) highlights.push({ label: 'Highest vs lowest', value: `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(highest.value / lowest.value)}x` });
   }
   const topRow = indexed.find((entry) => entry.point === highest)!.row;
   const ratio = lowest.value > 0 && highest.value !== lowest.value ? highest.value / lowest.value : null;
@@ -130,7 +134,14 @@ export function buildStory(answer: AnswerOutcome): Story | null {
   if (viz.kind === 'line') {
     const move = first.value === 0 ? '' : ` (${percent(((last.value - first.value) / Math.abs(first.value)) * 100)})`;
     const verb = last.value > first.value ? 'rose' : last.value < first.value ? 'fell' : 'was unchanged';
-    takeaway = `${metric} ${verb} from ${first.text} in ${when(first.x)} to ${last.text} in ${when(last.x)}${last.value === first.value ? '' : move}; the peak was ${highest.text} in ${when(highest.x)}.`;
+    const course = `${verb} from ${first.text} in ${when(first.x)} to ${last.text} in ${when(last.x)}${last.value === first.value ? '' : move}`;
+    takeaway = capped
+      ? `Among the first ${shown} rows shown, ${metric.toLowerCase()} ${course}; the highest of these was ${highest.text} in ${when(highest.x)}.`
+      : `${metric} ${course}; the peak was ${highest.text} in ${when(highest.x)}.`;
+  } else if (capped) {
+    takeaway = highest.value === lowest.value
+      ? `The first ${shown} rows shown all have the same ${metric.toLowerCase()}: ${highest.text}. Rows not shown may differ.`
+      : `Among the first ${shown} rows shown, ${highest.x} has the highest ${metric.toLowerCase()} at ${highest.text}. A row not shown could be higher.`;
   } else if (highest.value === lowest.value) {
     takeaway = `All ${points.length} ${dimension?.toLowerCase() ?? 'item'} values have the same ${metric.toLowerCase()}: ${highest.text}.`;
   } else {
@@ -143,7 +154,7 @@ export function buildStory(answer: AnswerOutcome): Story | null {
     kind: viz.kind,
     metric,
     dimension,
-    hero: { caption: viz.kind === 'line' ? `${metric}, peak (${when(highest.x)})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactWith(highest.value, unit) },
+    hero: { caption: viz.kind === 'line' ? `${metric}, peak${ofShown} (${when(highest.x)})` : `${metric}, top ${dimension?.toLowerCase() ?? 'item'}${ofShown}: ${highest.x}`, value: highest.text, exact: String(topRow[yIndex]), compact: compactWith(highest.value, unit) },
     highlights,
     points: ordered,
     note,
