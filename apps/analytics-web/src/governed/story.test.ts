@@ -168,3 +168,39 @@ test('bars and their facts carry the currency sign, and a metric with no stated 
   assert.equal(buildStory(stat('sales_amount', '5'))?.hero.value, '5');
   assert.equal(buildStory(withUnits(stat('sales_amount', '5'), [{ metric_id: 'other', kind: 'currency', code: 'GBP' }]))?.hero.value, '5');
 });
+
+const cappedAt = (a: ReturnType<typeof answer>, limit: number) => ({ ...a, evidence: { ...a.evidence, rows_capped_at: limit } }) as ReturnType<typeof answer>;
+
+test('a capped bar answer scopes its highest and lowest to the rows shown and drops the ratio; an uncapped one is unchanged', () => {
+  const rows = [['France', '356944.6'], ['United Kingdom', '17712301.637'], ['Germany', '431262.461']];
+  const story = buildStory(cappedAt(bar(rows), 3))!;
+  assert.deepEqual(story.highlights.map((h) => h.label), ['Highest of the first 3 shown', 'Lowest of the first 3 shown']);
+  assert.equal(story.hero.caption, 'Sales amount, top country of the first 3 shown: United Kingdom');
+  assert.equal(story.takeaway, 'Among the first 3 rows shown, United Kingdom has the highest sales amount at 17,712,301.64. A row not shown could be higher.');
+  const whole = buildStory(bar(rows))!;
+  assert.deepEqual(whole.highlights.map((h) => h.label), ['Highest', 'Lowest', 'Highest vs lowest']);
+  assert.equal(whole.hero.caption, 'Sales amount, top country: United Kingdom');
+  assert.equal(whole.takeaway, 'United Kingdom has the highest sales amount at 17,712,301.64, 49.6x France.');
+});
+
+test('a capped answer counts the rows actually drawn, and equal values do not speak for the rows left out', () => {
+  const drawn = cappedAt(bar([['a', 5], ['b', 5], ['c', 9]], { visualization: { kind: 'bar', x_column: 0, y_columns: [1], semantic_ids: ['country', 'sales_amount'], row_limit: 2 } }), 3);
+  const story = buildStory(drawn)!;
+  assert.equal(story.highlights[0].label, 'Highest of the first 2 shown');
+  assert.equal(story.takeaway, 'The first 2 rows shown all have the same sales amount: 5. Rows not shown may differ.');
+});
+
+test('a capped time series scopes its peak, last period and change to the rows shown; an uncapped one is unchanged', () => {
+  const series = answer({
+    result: { columns: ['month', 'm'], rows: [['2010-12-01T00:00:00', '100'], ['2011-01-01T00:00:00', '300'], ['2011-02-01T00:00:00', '150']], row_count: 3 },
+    visualization: { kind: 'line', x_column: 0, y_columns: [1], semantic_ids: ['month', 'sales_amount'], row_limit: 50 },
+  });
+  const story = buildStory(cappedAt(series, 3))!;
+  assert.deepEqual(story.highlights.map((h) => h.label), ['Peak of the first 3 shown', 'Last shown', 'Change, Dec 2010 to Feb 2011']);
+  assert.equal(story.hero.caption, 'Sales amount, peak of the first 3 shown (Jan 2011)');
+  assert.equal(story.takeaway, 'Among the first 3 rows shown, sales amount rose from 100 in Dec 2010 to 150 in Feb 2011 (+50%); the highest of these was 300 in Jan 2011.');
+  const whole = buildStory(series)!;
+  assert.deepEqual(whole.highlights.map((h) => h.label), ['Peak', 'Latest', 'Change since Dec 2010']);
+  assert.equal(whole.hero.caption, 'Sales amount, peak (Jan 2011)');
+  assert.equal(whole.takeaway, 'Sales amount rose from 100 in Dec 2010 to 150 in Feb 2011 (+50%); the peak was 300 in Jan 2011.');
+});
