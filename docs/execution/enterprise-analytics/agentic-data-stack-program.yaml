@@ -651,6 +651,12 @@ milestones:
       approved_at: 2026-12-17
       scope: "Certifying four synonym groups on the synthetic food-delivery star contract (reference_stack/synthetic_star_contract.py, SYNONYMS): items_sold: items, sold; amount_charged: charged; order_count: orders were placed; week_start: calendar week. Words only: no definition changes, and the contract stays a DRAFT (lifecycle draft, metrics candidate); the pattern evaluation still sets it to certified in memory only. Here 'sold' names the quantity metric items_sold, not an amount. Measured offline on DuckDB (e2e_patterns_eval.py): certified path 33 to 38 of 78, both paths 74 to 75, no wrong answer, must-refuse 24 of 24, mutants 20 of 20, probes 6 of 6. A contract with synonyms is served only with the coverage check on (synonyms_need_coverage). It does NOT approve 'bring in' or the P38 city phrases, certifying the contract or any metric, serving it anywhere, any warehouse step or a live run."
       record: "Shown the specialist agent's alias list with the rerun figures and asked \"Do you certify the four synonym groups (items/sold, charged, orders were placed, calendar week)?\", the owner said \"Certify all four\" on 2026-12-17."
+    coverage_check_grouping_phrases_v1:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-22
+      scope: "grouping-phrases-v1 in the certified path's coverage check, from P01-2 and P08-2 of the 2026-12-22 live run: only when the intent groups by something, (1) \"break/broken <up to five words> down\" followed by by/into/per/across, and \"breakdown\", are accounted; (2) \"not\" is accounted only as the question's last word, in \"... or not\" or after \"how many/much <verb>\". Everywhere else \"not\" stays a filter word accounted only with a filter. No synonym is certified and no domain word is added. Does NOT approve deploying or enabling anything."
+      record: "Offered as loosening the coverage check narrowly, with the refusals it keeps; the owner chose \"Approve, open a PR\" on 2026-12-22."
     star_synonyms_and_p09_plain_sort:
       status: approved
       approved_by: user
