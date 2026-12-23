@@ -143,6 +143,7 @@ def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontolo
             cover(" ".join(stem(t) for t in tokens(str(value))))
     if intent.group_by:
         cover_stems(_GROUP_STEMS)
+        covered.update(_grouping_phrases(stems))
     if intent.filters:
         cover_stems(_FILTER_STEMS)
     if intent.time_range:
@@ -159,6 +160,29 @@ def unaccounted_positions(question: str | None, intent: AnalyticalIntent, ontolo
     for phrase in NEUTRAL_PHRASES:
         cover(phrase)
     return [i for i, s in enumerate(stems) if i in refused or (i not in covered and s not in _NEUTRAL_STEMS)]
+
+
+# grouping-phrases-v1 (owner, 2026-12-22, P01-2 and P08-2): two fixed shapes that only ask for the grouping the intent already has, accounted only when it groups by something.
+# "break/broken <up to five words> down by|into|per|across" and "breakdown"; and a closing complement, "... and how many were not" or "... or not",
+# where "not" is the last word and names no filter. "not" anywhere else is still a filter word, accounted only with a filter.
+GROUPING_PHRASES_VERSION = "grouping-phrases-v1"
+_BREAK_STEMS = frozenset({"break", "breaking", "broken"})
+_AFTER_DOWN = frozenset({"by", "into", "per", "across"})
+_COMPLEMENT_VERBS = frozenset({"were", "was", "are", "is", "did", "do", "does", "have", "has", "had"})
+
+
+def _grouping_phrases(stems: list[str]) -> set[int]:
+    found: set[int] = {i for i, s in enumerate(stems) if s == "breakdown"}
+    for i, s in enumerate(stems):
+        if s in _BREAK_STEMS:
+            for j in range(i + 1, min(i + 7, len(stems) - 1)):
+                if stems[j] == "down" and stems[j + 1] in _AFTER_DOWN:
+                    found.update({i, j})
+                    break
+    if stems[-2:] == ["or", "not"] or (len(stems) >= 4 and stems[-1] == "not" and stems[-2] in _COMPLEMENT_VERBS
+                                        and stems[-4] == "how" and stems[-3] in {"many", "much"}):
+        found.add(len(stems) - 1)
+    return found
 
 
 def _cover_analysis(intent: AnalyticalIntent, cover, cover_stems, toks: list[str], covered: set[int], operator_terms: tuple[str, ...]) -> None:

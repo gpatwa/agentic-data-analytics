@@ -34,13 +34,13 @@ def test_restaurant_as_a_synonym_is_still_refused_by_the_contract_guard():
 
 
 @pytest.mark.parametrize("question, reading, still_left", [
-    ("Break gross sales down by menu category.", BY_CATEGORY, ["break", "down"]),                              # P01-2
-    ("How many items were reorders and how many were not?", BY_REORDERED, ["not"]),                            # P08-2
+    ("Break gross sales down by menu category.", BY_CATEGORY, []),                    # P01-2 ("break ... down by": grouping-phrases-v1)
+    ("How many items were reorders and how many were not?", BY_REORDERED, []),        # P08-2 (a closing "how many were not": grouping-phrases-v1)
     ("What are the items sold by reorder status?", BY_REORDERED, None),
 ])
 def test_the_echo_check_now_finds_the_named_grouping(question, reading, still_left):
     assert echo_problems(question, reading, ONT) == []
-    if still_left is not None:  # coverage still refuses the words no certified term or operator accounts for
+    if still_left is not None:  # and coverage accounts for every other word
         assert left(question, reading) == still_left
 
 
