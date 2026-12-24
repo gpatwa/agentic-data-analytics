@@ -107,9 +107,12 @@ def check_named_keys(sql: str, tables: Mapping[str, Iterable[Any]], named_keys: 
 
     Grouping the result by an id answers by a route the contract does not certify: `menu_items.restaurant_id` reaches restaurants through a join
     the contract refuses, and even a certified key shows ids where the contract certifies names. The fix is to group by the certified name,
-    through a certified join. Only the result's own GROUP BY is checked (its columns, positions, aliases and GROUP BY ALL), traced through WITH
-    steps and subqueries to base columns; a WITH step may group by a key, as aggregating first needs. A key that is itself a certified dimension is
-    never listed. A computed expression over a key (lower(id)) is not traced: the join guard and the not-certified label still apply."""
+    through a certified join. The result's own GROUP BY is checked (its columns, positions, aliases and GROUP BY ALL), traced through WITH steps
+    and subqueries to base columns. So is a result with no GROUP BY that lists the rows of a step grouped by a key, whether or not it shows the
+    key (two rows can then share a name; finding P03-2 of the 2026-12-24 live run). A WITH step may still group by a key on the way to a result
+    that groups by the name, totals the step's rows into one row, or lists the rows of a table that refers to the key (each order beside its
+    restaurant's total). A key that is itself a certified dimension is never listed. Not traced: a computed expression over a key (lower(id)),
+    and SELECT DISTINCT over a key; the join guard and the not-certified label still apply."""
     if not named_keys:
         return
     try:
@@ -126,6 +129,45 @@ def check_named_keys(sql: str, tables: Mapping[str, Iterable[Any]], named_keys: 
                 raise QueryRejected(
                     f"the result is grouped by {key.table}.{key.column}, a key; the certified contract names these rows by "
                     f"{' or '.join(key.names)}: group by that name instead, reached through a certified join")
+        for key in _listed_keys(select, keys, lineage):
+            raise QueryRejected(
+                f"the result lists rows that a step grouped by {key.table}.{key.column}, a key; the certified contract names these rows by "
+                f"{' or '.join(key.names)}: group the result by that name instead, reached through a certified join")
+
+
+def _listed_keys(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], lineage: _Lineage) -> list[NamedKey]:
+    """The named keys that a SELECT with no GROUP BY lists one row per, because a step it reads was grouped by them. None when it also lists the
+    rows of a base table that refers to the same named rows (orders, for a restaurant key): its rows are then that table's, not the key's."""
+    if select.args.get("group") is not None:
+        return []
+    found, tables = _row_origins(select, keys, lineage, frozenset())
+    referring = {k.names for k in keys.values() if k.table in tables and not any(n.startswith(f"{k.table}.") for n in k.names)}
+    return [keys[base] for base in sorted(found) if keys[base].names not in referring]
+
+
+def _row_origins(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], lineage: _Lineage,
+                 seen: frozenset[int]) -> tuple[set[tuple[str, str]], set[str]]:
+    """What a SELECT's rows are rows of: the named keys a step grouped them by, and the base tables read row by row. Neither once the SELECT
+    totals its rows into one."""
+    if id(select) in seen:
+        return set(), set()  # a recursive step reading itself
+    if select.args.get("group") is not None:
+        return {base for base in _grouped_bases(select, lineage) if base in keys}, set()
+    if any(a.find_ancestor(exp.Window, exp.Select) in (None, select) for p in select.expressions for a in p.find_all(exp.AggFunc)):
+        return set(), set()
+    found: set[tuple[str, str]] = set()
+    tables: set[str] = set()
+    from_ = select.args.get("from_") or select.args.get("from")
+    for node in ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]:
+        step = lineage.definition(node)
+        if step is None:
+            tables |= lineage.source(node).tables
+            continue
+        for inner in _result_selects(step):
+            inner_found, inner_tables = _row_origins(inner, keys, lineage, seen | {id(select)})
+            found |= inner_found
+            tables |= inner_tables
+    return found, tables
 
 
 def _result_selects(tree: exp.Expression) -> list[exp.Select]:
@@ -420,6 +462,15 @@ class _Lineage:
         else:  # a series, a table function, LATERAL or UNNEST: whatever base tables it reads, with no column traced
             found = _Source(self._tables_inside(node), {})
         return _renamed(found, node.args.get("alias"))
+
+    def definition(self, node: exp.Expression) -> exp.Expression | None:
+        """The query a source stands for: a subquery's, or a WITH step's. None for a base table, a series or a table function."""
+        if isinstance(node, exp.Subquery):
+            return node.this
+        if isinstance(node, exp.Table) and isinstance(node.this, exp.Identifier) and not node.args.get("db"):
+            cte = self._step_named(node)
+            return cte.this if cte is not None else None
+        return None
 
     def query(self, node: exp.Expression) -> _Source:
         while isinstance(node, (exp.Subquery, exp.Paren)):
