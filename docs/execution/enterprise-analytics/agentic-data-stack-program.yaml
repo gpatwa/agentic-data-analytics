@@ -651,6 +651,12 @@ milestones:
       approved_at: 2026-12-24
       scope: "Extends standard_named_key_grouping (security setting for the standard path), answering finding P03-2 of the 2026-12-24 claude-sonnet-5-6 live run. A result with no GROUP BY of its own may not list the rows of a WITH step or subquery that was grouped by a named key, whether or not it shows the key. A step may still group by a key on the way to a result that groups by something else, totals the rows into one row, only filters by the step, or lists the rows of a base table that refers to the same names (each order beside its restaurant's total). Not covered: SELECT DISTINCT over a key and a computed expression over a key. Only stricter: it refuses more, never less; every earlier test is unchanged. Does NOT approve deploying, enabling the standard path or any live run."
       record: "Shown the finding and the proposed rule (\"The guard would also refuse results that list rows grouped by ID in an inner step, while still allowing that grouping as an intermediate step. It makes the guard stricter, so it needs your approval.\") and asked \"Should I fix the named-key gap?\", the owner said \"Fix the named-key gap\" on 2026-12-24."
+    standard_named_key_distinct:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-24
+      scope: "Extends standard_named_key_listing (security setting for the standard path). A result that shows a named key may not be SELECT DISTINCT over it, in the result itself or in a WITH step or subquery whose rows it lists. A DISTINCT step that only filters, is counted, or is regrouped by something else is still allowed. Not covered: a computed expression over a key and the duplicates a UNION removes. Only stricter: it refuses more, never less; every earlier test is unchanged. Does NOT approve deploying, enabling the standard path or any live run."
+      record: "Shown the rule (\"The rule would refuse DISTINCT results that show an ID the contract has a name for. Like the last fix, it makes the guard stricter, so it needs your approval.\") and asked \"Should I extend the guard to cover SELECT DISTINCT on an ID?\", the owner said \"Cover SELECT DISTINCT\" on 2026-12-24."
     star_contract_synonyms:
       status: approved
       approved_by: user

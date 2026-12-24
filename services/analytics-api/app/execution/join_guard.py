@@ -111,8 +111,10 @@ def check_named_keys(sql: str, tables: Mapping[str, Iterable[Any]], named_keys: 
     and subqueries to base columns. So is a result with no GROUP BY that lists the rows of a step grouped by a key, whether or not it shows the
     key (two rows can then share a name; finding P03-2 of the 2026-12-24 live run). A WITH step may still group by a key on the way to a result
     that groups by the name, totals the step's rows into one row, or lists the rows of a table that refers to the key (each order beside its
-    restaurant's total). A key that is itself a certified dimension is never listed. Not traced: a computed expression over a key (lower(id)),
-    and SELECT DISTINCT over a key; the join guard and the not-certified label still apply."""
+    restaurant's total). SELECT DISTINCT over a key is grouping by it, so a result that shows a named key and is DISTINCT over it, itself or in a
+    step whose rows it lists, is refused too; a DISTINCT step that only filters is not. A key that is itself a certified dimension is never
+    listed. Not traced: a computed expression over a key (lower(id)), and the rows a UNION removes as duplicates; the join guard and the
+    not-certified label still apply."""
     if not named_keys:
         return
     try:
@@ -133,6 +135,10 @@ def check_named_keys(sql: str, tables: Mapping[str, Iterable[Any]], named_keys: 
             raise QueryRejected(
                 f"the result lists rows that a step grouped by {key.table}.{key.column}, a key; the certified contract names these rows by "
                 f"{' or '.join(key.names)}: group the result by that name instead, reached through a certified join")
+        for key in _distinct_keys(select, keys, lineage):
+            raise QueryRejected(
+                f"the result shows one row per {key.table}.{key.column}, a key, through SELECT DISTINCT; the certified contract names these rows by "
+                f"{' or '.join(key.names)}: group by that name instead, reached through a certified join")
 
 
 def _listed_keys(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], lineage: _Lineage) -> list[NamedKey]:
@@ -140,22 +146,56 @@ def _listed_keys(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], l
     rows of a base table that refers to the same named rows (orders, for a restaurant key): its rows are then that table's, not the key's."""
     if select.args.get("group") is not None:
         return []
-    found, tables = _row_origins(select, keys, lineage, frozenset())
-    referring = {k.names for k in keys.values() if k.table in tables and not any(n.startswith(f"{k.table}.") for n in k.names)}
+    found, _, tables = _row_origins(select, keys, lineage, frozenset())
+    referring = _referring(keys, tables)
     return [keys[base] for base in sorted(found) if keys[base].names not in referring]
 
 
+def _distinct_keys(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], lineage: _Lineage) -> list[NamedKey]:
+    """The named keys a SELECT shows after DISTINCT over them, in the SELECT itself or in a step whose rows it lists."""
+    shown = {keys[base].names for base in _shown_bases(select, lineage) if base in keys}
+    if not shown:
+        return []
+    _, distinct, tables = _row_origins(select, keys, lineage, frozenset())
+    referring = _referring(keys, tables)
+    return [keys[base] for base in sorted(distinct) if keys[base].names in shown and keys[base].names not in referring]
+
+
+def _referring(keys: Mapping[tuple[str, str], NamedKey], tables: set[str]) -> set[tuple[str, ...]]:
+    """The names that these base tables refer to by a key, leaving out the table that holds the names."""
+    return {k.names for k in keys.values() if k.table in tables and not any(n.startswith(f"{k.table}.") for n in k.names)}
+
+
+def _shown_bases(select: exp.Select, lineage: _Lineage) -> set[tuple[str, str]]:
+    """The base columns a SELECT shows as they are (`*` included). A name that two sources share (JOIN ... USING) counts for both."""
+    from_ = select.args.get("from_") or select.args.get("from")
+    nodes = ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]
+    sources = [(n.alias_or_name.lower(), lineage.source(n)) for n in nodes]
+    bases: set[tuple[str, str]] = set()
+    for projection in select.expressions:
+        shown = projection.unalias()
+        star = isinstance(shown, exp.Star) or (isinstance(shown, exp.Column) and isinstance(shown.this, exp.Star))
+        if not star and not isinstance(shown, exp.Column):
+            continue
+        table = shown.table.lower() if isinstance(shown, exp.Column) else ""
+        for alias, src in sources:
+            if table in ("", alias):
+                bases.update(b for name, b in src.columns.items() if b and (star or name == shown.name.lower()))
+    return bases
+
+
 def _row_origins(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], lineage: _Lineage,
-                 seen: frozenset[int]) -> tuple[set[tuple[str, str]], set[str]]:
-    """What a SELECT's rows are rows of: the named keys a step grouped them by, and the base tables read row by row. Neither once the SELECT
-    totals its rows into one."""
+                 seen: frozenset[int]) -> tuple[set[tuple[str, str]], set[tuple[str, str]], set[str]]:
+    """What a SELECT's rows are rows of: the named keys a step grouped them by, those a DISTINCT was taken over, and the base tables read row by
+    row. None of them once the SELECT totals its rows into one."""
     if id(select) in seen:
-        return set(), set()  # a recursive step reading itself
+        return set(), set(), set()  # a recursive step reading itself
     if select.args.get("group") is not None:
-        return {base for base in _grouped_bases(select, lineage) if base in keys}, set()
+        return {base for base in _grouped_bases(select, lineage) if base in keys}, set(), set()
     if any(a.find_ancestor(exp.Window, exp.Select) in (None, select) for p in select.expressions for a in p.find_all(exp.AggFunc)):
-        return set(), set()
+        return set(), set(), set()
     found: set[tuple[str, str]] = set()
+    distinct: set[tuple[str, str]] = set()
     tables: set[str] = set()
     from_ = select.args.get("from_") or select.args.get("from")
     for node in ([from_.this] if from_ is not None else []) + [j.this for j in select.args.get("joins") or []]:
@@ -164,10 +204,15 @@ def _row_origins(select: exp.Select, keys: Mapping[tuple[str, str], NamedKey], l
             tables |= lineage.source(node).tables
             continue
         for inner in _result_selects(step):
-            inner_found, inner_tables = _row_origins(inner, keys, lineage, seen | {id(select)})
+            inner_found, inner_distinct, inner_tables = _row_origins(inner, keys, lineage, seen | {id(select)})
             found |= inner_found
+            distinct |= inner_distinct
             tables |= inner_tables
-    return found, tables
+    if select.args.get("distinct") is not None:
+        own = {base for base in _shown_bases(select, lineage) if base in keys}
+        if own:
+            return found, distinct | own, set()  # one row per key, no longer the rows of the tables it reads
+    return found, distinct, tables
 
 
 def _result_selects(tree: exp.Expression) -> list[exp.Select]:
