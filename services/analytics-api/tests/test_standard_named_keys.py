@@ -116,6 +116,40 @@ def test_a_step_grouped_by_a_key_may_feed_a_result_that_does_not_list_it(sql):
     allowed(sql)
 
 
+@pytest.mark.parametrize("sql", [
+    "SELECT DISTINCT restaurant_id, SUM(subtotal) OVER (PARTITION BY restaurant_id) AS total FROM star_orders",  # GROUP BY by another name
+    "SELECT DISTINCT restaurant_id FROM star_orders",
+    "SELECT DISTINCT restaurant_id AS place FROM star_orders",
+    "SELECT DISTINCT r.restaurant_name, o.restaurant_id FROM star_orders o LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id",
+    "SELECT DISTINCT restaurant_id FROM star_orders JOIN restaurants USING (restaurant_id)",
+    "WITH d AS (SELECT DISTINCT restaurant_id, SUM(subtotal) OVER (PARTITION BY restaurant_id) AS total FROM star_orders) SELECT * FROM d",
+    "WITH d AS (SELECT DISTINCT restaurant_id AS place FROM star_orders), e AS (SELECT place FROM d) SELECT e.place FROM e",
+    "WITH d AS (SELECT DISTINCT restaurant_id FROM star_orders) SELECT r.restaurant_id, r.restaurant_name FROM d JOIN restaurants r "
+    "ON d.restaurant_id = r.restaurant_id",
+    "WITH o AS (SELECT restaurant_id FROM star_orders) SELECT DISTINCT * FROM o",
+    "SELECT DISTINCT o.restaurant_id, d.d FROM star_orders o JOIN calendar d ON o.order_date = d.d",
+])
+def test_distinct_over_a_shown_key_is_refused(sql):
+    reason = refused(sql)
+    assert "SELECT DISTINCT" in reason and "restaurants.restaurant_name" in reason
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT DISTINCT r.restaurant_name FROM star_orders o LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id",
+    "SELECT DISTINCT platform, SUM(subtotal) OVER (PARTITION BY platform) FROM star_orders",
+    "SELECT COUNT(DISTINCT restaurant_id) FROM star_orders",
+    "WITH d AS (SELECT DISTINCT restaurant_id FROM star_orders) SELECT COUNT(*) FROM d",
+    "WITH d AS (SELECT DISTINCT restaurant_id, platform FROM star_orders) SELECT platform, COUNT(*) FROM d GROUP BY platform",
+    # a DISTINCT step that only filters
+    "WITH d AS (SELECT DISTINCT restaurant_id FROM star_orders WHERE platform = 'app') SELECT r.restaurant_name FROM restaurants r "
+    "JOIN d ON d.restaurant_id = r.restaurant_id",
+    "WITH d AS (SELECT DISTINCT restaurant_id FROM star_orders WHERE platform = 'app') SELECT o.order_id, o.restaurant_id FROM star_orders o "
+    "JOIN d ON d.restaurant_id = o.restaurant_id",
+])
+def test_distinct_that_does_not_show_a_key_per_row_is_allowed(sql):
+    allowed(sql)
+
+
 def test_unnamed_keys_dates_and_plain_dimensions_are_allowed():
     allowed("SELECT order_id, SUM(quantity) FROM star_order_items GROUP BY order_id")  # orders are measured: a fact, not a lookup
     allowed("SELECT order_date, COUNT(*) FROM star_orders GROUP BY order_date")
