@@ -8,10 +8,14 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, Sparkles, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { APP_URL, PILOT_MAILTO } from '@/config';
+import { APP_URL, PILOT_MAILTO, SITE_URL } from '@/config';
+import { useSEO } from '@/lib/useSEO';
 
 export interface SolutionsContent {
   persona: string;
+  /** Page title and description for search results and link previews. */
+  seoTitle: string;
+  seoDescription: string;
   heroEyebrow: string;
   heroHeadline: string;
   heroSubhead: string;
@@ -23,6 +27,9 @@ export interface SolutionsContent {
 export const PERSONA_CONTENT: Record<string, SolutionsContent> = {
   data: {
     persona: 'Data leaders',
+    seoTitle: 'KoraIQ Analytics for Data Teams — Definitions certified in Git',
+    seoDescription:
+      'KoraIQ answers only from the metric definitions your people certified, and shows the definitions and evidence behind every number.',
     heroEyebrow: 'KoraIQ for Data Teams',
     heroHeadline: 'Definitions your team owns, certified in Git.',
     heroSubhead:
@@ -46,6 +53,9 @@ export const PERSONA_CONTENT: Record<string, SolutionsContent> = {
   },
   security: {
     persona: 'Security & Compliance',
+    seoTitle: 'KoraIQ Analytics for Security — An evidence trail for every query',
+    seoDescription:
+      'Tenant scope, purpose-bound access, a configurable minimum group size, and a tamper-evident, hash-chained evidence trail on every run.',
     heroEyebrow: 'KoraIQ for Security',
     heroHeadline: 'See who asked what, on which data, when, for every query.',
     heroSubhead:
@@ -82,6 +92,25 @@ export function SolutionsPage() {
   if (!content) {
     return <Navigate to="/solutions/data" replace />;  // a removed or unknown page goes to the first remaining one
   }
+
+  return <PersonaPage persona={persona} content={content} />;
+}
+
+function PersonaPage({ persona, content }: { persona: string; content: SolutionsContent }) {
+  const path = `/solutions/${persona}`;
+  useSEO({
+    title: content.seoTitle,
+    description: content.seoDescription,
+    canonicalPath: path,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL + '/welcome' },
+        { '@type': 'ListItem', position: 2, name: content.heroEyebrow, item: SITE_URL + path },
+      ],
+    },
+  });
 
   const tone = PERSONA_TONES[persona] ?? PERSONA_TONES.data;
   const otherPersonas = Object.entries(PERSONA_CONTENT).filter(([k]) => k !== persona);

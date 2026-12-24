@@ -4,7 +4,7 @@ Static site for the public landing page and persona pages. It is a separate depl
 (`apps/analytics-web`) so marketing copy ships on its own cadence and carries no
 product code, API URLs or keys.
 
-- `npm run dev` serves on :5174. `npm run build` type-checks, builds, templates the sitemap/robots, and prerenders `/welcome`
+- `npm run dev` serves on :5174. `npm run build` type-checks, builds, templates the sitemap/robots, and prerenders every sitemap page
   with Playwright (`npx playwright install chromium` once).
 - Build-time settings: `VITE_SITE_URL` (canonical origin), `VITE_APP_URL` (where "Try KoraIQ" and "Sign in" go; defaults to
   the analytics pilot app), `VITE_PILOT_MAILTO` (pilot-request link; defaults to demo@koraiq.dev).
