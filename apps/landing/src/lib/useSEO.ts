@@ -31,7 +31,7 @@ export interface SEOMeta {
 }
 
 const DEFAULT_OG_IMAGE = '/koraiq-og.png';
-const SITE_NAME = 'KoraIQ';
+const SITE_NAME = 'KoraIQ Analytics';
 
 function setMeta(name: string, content: string, attr: 'name' | 'property' = 'name') {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`);
