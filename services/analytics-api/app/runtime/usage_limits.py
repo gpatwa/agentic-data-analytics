@@ -13,8 +13,9 @@ Three limits, each in a fixed window that starts again on its own:
 Going over a limit raises `UsageLimitExceeded`: a stable code, plain words for the person, and when to try again. It never fails silently.
 A refused question uses up nothing. A question is counted when it starts, before any model call.
 
-The counts live in memory (`InMemoryUsageStore`). `UsageStore` is the interface a durable store (a SQL table, Redis) can replace: it has to
-check and add every charge of one request in one atomic step.
+Deployed wiring keeps the counts in the control database (`app.runtime.usage_store.SqlUsageStore`), so a restart or a second process does not
+reset them. `InMemoryUsageStore` is for tests and local use. A `UsageStore` has to check and add every charge of one request in one atomic
+step.
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ class UsageStore(Protocol):
 
 
 class InMemoryUsageStore:
-    """Fixed-window counters in this process. Lost on restart; one process only. Replace with a durable `UsageStore` for more."""
+    """Fixed-window counters in this process. Lost on restart; one process only. Deployments use `SqlUsageStore`."""
 
     def __init__(self) -> None:
         self._counts: dict[tuple[str, int], tuple[int, int]] = {}  # (key, window length) -> (window index, count)

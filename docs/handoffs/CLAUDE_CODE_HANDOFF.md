@@ -38,7 +38,8 @@ Test and eval figures below are as the PRs and docs report them; this note did n
   2026-12-11), 72 of 72 should-refuse refused. S16 phrasing 2 is still wrong (it applies "sold" but not the goods filter);
   that was measured before v4 and has not been re-measured.
 - **Usage limits** (PR 246, `app/runtime/usage_limits.py`, `usage_limits_both_paths`): per-person and per-tenant question rate
-  limits and a per-tenant daily model allowance, on both paths. Counts live in process memory and **reset on restart**. The
+  limits and a per-tenant daily model allowance, on both paths. Since 2026-12-24 the counts live in the control
+  database (`app/runtime/usage_store.py`, migration `0016_usage_counts`) and survive a restart; not deployed. The
   recursion depth cap is now 20 (was 100).
 - **Other 2026-12-11 and 2026-12-12 merges:** hostile-question set runs in CI on prompt changes (PR 240); streak floor counts
   only streakers (PR 242); contract-review echo (PR 243); WITH-step self-join guard (PR 245); KoraIQ customer-visible name
@@ -66,7 +67,7 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 - Pilot bar items 1 and 2 are built: `build_pilot_standard` (`app/runtime/standard_pilot.py`, tests
   `tests/test_standard_pilot_bar.py`) refuses to build the standard path unless the audit chain is the durable `SqlAuditChain`
   and the contract has no row-level or purpose entitlements (`entitlement_fault`). Enabling any tenant still needs the owner's
-  go-ahead and decision 5 (security review). Usage-limit counts still reset on restart.
+  go-ahead and decision 5 (security review).
 - Whether `units_sold` should match the new meaning of "sold": options with numbers in
   `docs/design/UNITS_SOLD_ALIGNMENT_OPTIONS.md`.
 - Check that the `demo@koraiq.dev` mailbox exists and is read. PR 251 only changed the link; nothing here shows the mailbox
