@@ -1,6 +1,6 @@
 # Claude Code Handoff: agentic-data-analytics
 
-Updated: 2026-12-14, current through PR 253 (merged 2026-12-13). Originally written 2026-11-11 (extracted from the monorepo `gpatwa/enterprise-agentic-rag` on 2026-11-10).
+Updated: 2026-12-24, current through PR 277 (merged 2026-12-23). Originally written 2026-11-11 (extracted from the monorepo `gpatwa/enterprise-agentic-rag` on 2026-11-10).
 
 ## Where this came from
 
@@ -63,21 +63,27 @@ Test and eval figures below are as the PRs and docs report them; this note did n
   the new check never the recorded final reason). P03 on the standard path dropped orders with no restaurant (the model wrote an inner join). Addressed 2026-12-17 (prompt `standard-sql-v7`): the prompt now states each certified join's type and asks for LEFT JOIN so unmatched rows stay; the join guard refuses a plain inner join grouped by the other table only where the contract's profiled join evidence records unmatched rows. The eval fixture now profiles join evidence for every approved star join (draft stays a draft; owner approval 2026-12-17). Run live 2026-12-19, three runs: standard path P03 correct 6 of 6 asks, every SQL a LEFT JOIN (`docs/evaluation/p03-live-run-2026-12-19.md`); certified phrasing 2 is still refused by the echo check. Full pattern sets live 2026-12-19 on ed40921: certified 34, standard 62, both 63 of 78; must-refuse 24 of 24 on every path; no standard regression from v7 (`docs/evaluation/pattern-question-sets-live-run-2026-12-19.md`). `operator-words-v3` (owner 2026-12-21): number words and operator-scoped phrases; replaying the 2026-12-19 replies, certified 38 of 78 (was 34), must-refuse still 24 of 24. Owner decisions 2026-12-22 (PRs #272 to #275): synonyms "menu category" and "reorder" ("restaurant" refused by the contract's id guard, kept), "bring in" neutral, "best-selling" with a rank, a narrow P09 plain-sort rule, capped answers say so. Live 2026-12-22 on 111eaca: certified 41, standard 61, both 65 of 78; must-refuse 24 of 24 on every path (`docs/evaluation/pattern-question-sets-live-run-2026-12-22.md`). `grouping-phrases-v1` (owner 2026-12-22): "break ... down by" and a closing "how many were not" count only with a grouping, so P01-2 and P08-2 pass offline (certified 47 of 78 offline, not yet run live). Still open: pilot deploy (owner: "Not now", 2026-12-22).
 - Star contract synonyms certified 2026-12-17 (`star_contract_synonyms`): items/sold, charged, orders were placed, calendar week.
   Offline certified path 33 to 38 of 78. Not offered: `bring in`, the P38 city phrases (owner's call). Not yet run live.
-- Pilot bar still open: an audit trail that survives a restart (`SqlAuditChain`, memo bar item 1), and the check that the pilot
-  tenant has no row-level or purpose entitlements (bar item 2). Not verified here whether either has been built; the memo does
-  not mark them done. Enabling any tenant needs the owner's go-ahead. Usage-limit counts also reset on restart.
+- Pilot bar items 1 and 2 are built: `build_pilot_standard` (`app/runtime/standard_pilot.py`, tests
+  `tests/test_standard_pilot_bar.py`) refuses to build the standard path unless the audit chain is the durable `SqlAuditChain`
+  and the contract has no row-level or purpose entitlements (`entitlement_fault`). Enabling any tenant still needs the owner's
+  go-ahead and decision 5 (security review). Usage-limit counts still reset on restart.
 - Whether `units_sold` should match the new meaning of "sold": options with numbers in
   `docs/design/UNITS_SOLD_ALIGNMENT_OPTIONS.md`.
 - Check that the `demo@koraiq.dev` mailbox exists and is read. PR 251 only changed the link; nothing here shows the mailbox
   works. Not verified.
+- AI evaluation and training-data product (owner 2026-12-16: separate product, one product with two modules, Evaluate and
+  Train): plan only, `docs/design/EVAL_PRODUCT_PLAN.md` and `docs/design/EVAL_PRODUCT_USE_CASES.md`. No repository or code.
+- Research behind the insight-to-action proposal: `docs/design/insight-to-action-research/` (report and notes).
+- Open PRs not yet merged or closed: #266 (landing name "KoraIQ Analytics"), #170 (withdraw the cuisine dimension), #81
+  (Databricks spike results).
 - Still open from before: any licence other than MIT, and the other human gates listed in `CLAUDE.md`.
 
 ## Next actions
 
 1. Read `CLAUDE.md`, then verify real state (`git status -sb`, `gh pr list`) and report.
 2. The owner decides what comes next. Candidates, none started: answer the open items above; re-run the live standard eval on
-   v4 (it needs the owner's go-ahead for a live run) to see whether S16 phrasing 2 is fixed; build the restart-proof audit
-   trail and the entitlement check if the pilot bar is to be met.
+   v4 (it needs the owner's go-ahead for a live run) to see whether S16 phrasing 2 is fixed; run `grouping-phrases-v1` live; make usage-limit counts
+   survive a restart if the pilot is to be enabled.
 3. Infra drift check after the 2026-11-11 deploy: done 2026-11-12 via a throwaway PR (plan only, never merged); the plan
    reported no changes. Do not use `workflow_dispatch` on main for a plan-only check: it also auto-applies non-destructive
    changes.
