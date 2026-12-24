@@ -75,6 +75,47 @@ def test_a_with_step_may_group_by_a_key_when_the_result_groups_by_the_name():
             "SELECT r.restaurant_name, SUM(per.n) FROM per JOIN restaurants r ON per.restaurant_id = r.restaurant_id GROUP BY r.restaurant_name")
 
 
+PER = "WITH per AS (SELECT restaurant_id, COUNT(*) AS n FROM star_orders GROUP BY restaurant_id) "
+
+
+@pytest.mark.parametrize("sql", [
+    # P03-2 of the 2026-12-24 live run, as the model wrote it
+    "WITH sold AS (SELECT o.restaurant_id, SUM(i.quantity) AS items_sold FROM star_order_items AS i LEFT JOIN star_orders AS o ON i.order_id = o.order_id "
+    "WHERE i.order_status <> 'cancelled' GROUP BY o.restaurant_id) SELECT r.restaurant_id AS restaurant_id, r.restaurant_name AS restaurant_name, "
+    "COALESCE(s.items_sold, 0) AS items_sold FROM restaurants AS r LEFT JOIN sold AS s ON s.restaurant_id = r.restaurant_id "
+    "ORDER BY items_sold DESC, r.restaurant_id",
+    PER + "SELECT * FROM per",
+    PER + "SELECT r.restaurant_name, per.n FROM per JOIN restaurants r ON per.restaurant_id = r.restaurant_id",  # the key not shown: names can repeat
+    PER + ", b AS (SELECT restaurant_id AS place, n FROM per WHERE n > 5) SELECT place, n FROM b",  # through a second step
+    PER + "SELECT restaurant_id, n, SUM(n) OVER () AS total FROM per",  # a window total keeps every row
+    PER + "SELECT per.restaurant_id, per.n, c.d FROM calendar c CROSS JOIN per",  # calendar does not refer to restaurants
+    PER + "SELECT restaurant_id, n FROM per UNION ALL SELECT 'all', SUM(n) FROM per",
+    "SELECT s.place, s.n FROM (SELECT restaurant_id AS place, COUNT(*) AS n FROM star_orders GROUP BY 1) s",
+])
+def test_a_result_that_lists_a_steps_rows_grouped_by_a_key_is_refused(sql):
+    reason = refused(sql)
+    assert "lists rows" in reason and "star_orders.restaurant_id" in reason and "restaurants.restaurant_name" in reason
+
+
+def test_listing_items_by_id_with_the_name_beside_it_is_refused():
+    assert "menu_items.name" in refused("WITH q AS (SELECT item_id, SUM(quantity) AS n FROM star_order_items GROUP BY item_id) "
+                                        "SELECT m.name, q.n FROM q JOIN menu_items m ON q.item_id = m.item_id")
+
+
+@pytest.mark.parametrize("sql", [
+    PER + "SELECT AVG(n) FROM per",  # one row
+    PER + "SELECT n, COUNT(*) AS restaurants FROM per GROUP BY n",  # grouped by something else
+    PER + "SELECT o.order_id, per.n FROM star_orders o JOIN per ON o.restaurant_id = per.restaurant_id",  # the rows are orders
+    PER + ", o AS (SELECT * FROM star_orders) SELECT o.order_id, per.n FROM o JOIN per ON o.restaurant_id = per.restaurant_id",
+    PER + "SELECT order_id FROM star_orders WHERE restaurant_id IN (SELECT restaurant_id FROM per WHERE n > 5)",  # only a filter
+    "WITH named AS (SELECT r.restaurant_name, COUNT(*) AS n FROM star_orders o LEFT JOIN restaurants r ON o.restaurant_id = r.restaurant_id "
+    "GROUP BY r.restaurant_name) SELECT restaurant_name, n FROM named",
+    "WITH m AS (SELECT order_date, COUNT(*) AS n FROM star_orders GROUP BY order_date) SELECT order_date, n, LAG(n) OVER (ORDER BY order_date) FROM m",
+])
+def test_a_step_grouped_by_a_key_may_feed_a_result_that_does_not_list_it(sql):
+    allowed(sql)
+
+
 def test_unnamed_keys_dates_and_plain_dimensions_are_allowed():
     allowed("SELECT order_id, SUM(quantity) FROM star_order_items GROUP BY order_id")  # orders are measured: a fact, not a lookup
     allowed("SELECT order_date, COUNT(*) FROM star_orders GROUP BY order_date")
