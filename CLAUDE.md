@@ -8,6 +8,7 @@ owner's work; never discard or overwrite unrelated changes. Read `docs/handoffs/
 ## Boundaries
 
 - This repository is one product: Governed natural-language analytics: an LLM interprets a question into a typed, validated intent, and a deterministic compiler, policy checks and human review do the rest. Callable by agents through typed tools and MCP. Includes the public landing site.
+- Two answer paths (ADR-ADS-010): the certified path above always wins when it covers the question. A standard path (model-written SQL, `certified: false`, bounded by the gateway) answers only after a coverage refusal; it is off in every deployment until the owner decides the security review (decision 5). Never label a standard answer as certified; only a certifier, never an agent, can turn one into a certified definition.
 - Do not import code from the sibling products. They live in separate repositories:
 - `agentic-search-discovery`
 - `agentic-resolution-intelligence`

@@ -1,6 +1,6 @@
 # End to end on DuckDB: Synthetic food delivery, tier S, the owner's CERTIFIED orders_current contract
 
-Contract: certified by the owner (tenant id rewritten in memory for the harness). `food-delivery-orders-current-v1` as certified (counts and eight dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.
+Contract: certified by the owner (tenant id rewritten in memory for the harness). `food-delivery-orders-current-v1` as certified (counts and seven dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.
 Model: a Claude agent standing in for the model, given the exact prompt the product builds and nothing else
 Answer keys: computed outside the product (plain Python over the source files, or an independent statement), never through the compiler.
 30 questions: 11 the contract can answer and 19 it should refuse (a refusal that names a missing definition is a gap, not a failure).

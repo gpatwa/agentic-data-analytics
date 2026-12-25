@@ -2,7 +2,7 @@
 
 Source: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository, https://doi.org/10.24432/C5CG6D (CC BY 4.0).
 
-What it adds to fixture-1: a **sales invoices** metric, a **product** dimension (the line description), and `customer_id` classified **restricted** (the model is never offered a restricted field, so a per-customer filter cannot be asked for).
+What it adds to fixture-1: a **sales invoices** metric, a **product** dimension (the line description), and `customer_id` classified **restricted** (the model is never offered it, and the compiler refuses a restricted field as a filter or a grouping, whatever the intent's source).
 
 Measured on the real data (`docs/evaluation/e2e-duckdb-online-retail-draft2-report.md`): with confirm-instead-of-refuse and a careful user, 13 of 13 answerable questions correct and every refusal held; with a habitual user, also 13 of 13 and **no** question wrongly answered (the per-customer question is no longer reachable).
 

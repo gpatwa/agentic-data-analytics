@@ -22,7 +22,7 @@ export function validateDbxDetails(input: DbxDetails): string[] {
   }
   if (!input.catalog.trim()) problems.push('Name the catalog');
   if (/[`*%]/.test(input.catalog)) problems.push('The catalog name cannot contain ` * or %');
-  if (!input.warehouse.trim()) problems.push('Name the SQL warehouse Compass may use');
+  if (!input.warehouse.trim()) problems.push('Name the SQL warehouse KoraIQ may use');
   problems.push(...parseTables(input.tablesText).problems);
   return problems;
 }
@@ -47,7 +47,7 @@ export function validateCredentials(input: CredentialInput): string[] {
 /** The text an admin runs: what to do in Databricks, then the SQL. The digest lets the screen, the file and the record be compared. */
 export function dbxScriptText(view: DbxScriptView): string {
   return [
-    `-- Compass Connect registration for ${view.host}`,
+    `-- KoraIQ Connect registration for ${view.host}`,
     `-- Digest ${view.digest}`,
     '-- Run as a workspace admin who can create service principals and grant on the catalog.',
     '',
@@ -58,7 +58,7 @@ export function dbxScriptText(view: DbxScriptView): string {
 
 export function dbxRemovalText(view: DbxScriptView): string {
   return [
-    `-- Compass Connect removal for ${view.host}`,
+    `-- KoraIQ Connect removal for ${view.host}`,
     `-- Digest ${view.digest}`,
     '',
     ...view.removal.map((step) => (step.kind === 'sql' ? `${step.text};` : `-- ${step.text}`)),
@@ -76,7 +76,7 @@ export const ROTATE_WITHIN_DAYS = 30;
 
 /** Plain words for when a connection's secret stops working. */
 export function expiryText(status: string, days: number | null): string {
-  if (status === 'suspended') return 'Paused: Compass could not read the tables, or the secret ended. Rotate the secret to resume.';
+  if (status === 'suspended') return 'Paused: KoraIQ could not read the tables, or the secret ended. Rotate the secret to resume.';
   if (days === null) return 'Secret expiry unknown.';
   if (days < 0) return 'The secret has expired. Rotate it.';
   if (days <= ROTATE_WITHIN_DAYS) return `The secret ends in ${days} day${days === 1 ? '' : 's'}. Rotate it before then.`;
@@ -92,7 +92,7 @@ export function enrolStatusText(status: DbxEnrolStatus | null): string {
   if (!status) return 'Waiting for your admin to run the file.';
   if (status.state === 'waiting') return `Waiting for your admin to run the file. It stops working in ${status.expires_in_minutes} minute${status.expires_in_minutes === 1 ? '' : 's'}.`;
   if (status.state === 'expired') return 'The file expired before it was run. Get a new one.';
-  if (status.state === 'connected') return 'Connected. Compass read each table you named.';
+  if (status.state === 'connected') return 'Connected. KoraIQ read each table you named.';
   return 'Not connected. The file removed what it had created, so nothing is left behind.';
 }
 
@@ -104,7 +104,7 @@ export function rotateStatusText(status: DbxEnrolStatus | null): string {
   if (!status) return 'Waiting for your admin to run the file.';
   if (status.state === 'waiting') return `Waiting for your admin to run the file. It stops working in ${status.expires_in_minutes} minute${status.expires_in_minutes === 1 ? '' : 's'}.`;
   if (status.state === 'expired') return 'The file expired before it was run. Get a new one.';
-  if (status.state === 'connected') return 'Rotated. Compass read each table with the new secret, and the older secrets were revoked.';
+  if (status.state === 'connected') return 'Rotated. KoraIQ read each table with the new secret, and the older secrets were revoked.';
   return 'Not rotated. The new secret was deleted and the connection is as it was.';
 }
 

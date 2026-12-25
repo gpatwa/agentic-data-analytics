@@ -320,6 +320,7 @@ def test_build_pilot_runtime_migrates_and_answers_against_postgresql(tmp_path):
             ANALYTICS_MIN_COHORT=None,
             ANALYTICS_REVIEW_COST_THRESHOLD=1e9,
             ANALYTICS_RUN_MAX_COST_UNITS=1e9,
+            ANALYTICS_EXECUTION_MAX_COST_UNITS=1e9,
             ANALYTICS_RUN_ID_KEY="k" * 32,
         )
         runtime = build_pilot_runtime(

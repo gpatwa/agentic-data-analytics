@@ -29,15 +29,46 @@ export interface Visualization {
   row_limit: number;
 }
 
+export interface AppliedFilter {
+  field_id: string;
+  operator: string;
+  value?: string | number | boolean | null;
+}
+
+export interface MetricUnit {
+  metric_id: string;
+  kind: 'currency' | 'count' | string;
+  code?: string | null;
+  label?: string | null;
+}
+
+/** The unit alone, without the metric it belongs to. */
+export type UnitShape = Pick<MetricUnit, 'kind' | 'code' | 'label'>;
+
 export interface AnswerEvidence {
   semantic_contract_version: string | null;
   metric_ids: string[];
   dimension_ids: string[];
+  /** The conditions the question applied (its filters and time period). */
+  filters?: AppliedFilter[];
+  /** The limits the metric itself always applies, from its certified contract. */
+  limits?: AppliedFilter[];
+  /** What each metric's number is measured in, when its certified contract says: a currency code or a counted thing. */
+  units?: MetricUnit[];
+  /** Set when the answer has exactly the request's row limit of rows, so more may exist; absent otherwise. */
+  rows_capped_at?: number | null;
   result_fingerprint: string | null;
+  /** A standard answer: the query the model wrote, its one-sentence reading, and the model and prompt versions. */
+  generated_sql?: string | null;
+  reading?: string | null;
+  model_version?: string | null;
+  prompt_version?: string | null;
 }
 
 export interface AnswerOutcome extends OutcomeBase {
   outcome: 'answer';
+  /** False for a standard answer: the model wrote the query and no certified definition covers the question. Absent means certified. */
+  certified?: boolean;
   answer: string;
   explanation_status: 'grounded' | 'evidence_only' | null;
   claims: Claim[];

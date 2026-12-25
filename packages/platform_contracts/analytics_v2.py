@@ -31,6 +31,15 @@ class AnalyticsFilterEvidence(BaseModel):
     value: bool | int | float | str | None = None
 
 
+class AnalyticsMetricUnit(BaseModel):
+    """What a metric's number is measured in, as its certified contract states it."""
+
+    metric_id: str = Field(min_length=1, max_length=255)
+    kind: str = Field(min_length=1, max_length=32)
+    code: str | None = Field(default=None, max_length=8)
+    label: str | None = Field(default=None, max_length=64)
+
+
 class AnalyticsProvenance(BaseModel):
     """A versioned context asset cited by an answer without exposing raw data."""
 
@@ -52,6 +61,14 @@ class AnalyticsReviewReference(BaseModel):
     state: Literal["pending", "approved", "rejected", "expired"]
 
 
+class AnalyticsQueryAttempt(BaseModel):
+    """One query tried for a standard answer, and what happened to it."""
+
+    sql: str | None = None  # None when the model said it cannot answer
+    outcome: Literal["answered", "rejected", "failed", "cannot_answer"]
+    reason: str = ""
+
+
 class AnalyticsAnswerEvidence(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -61,7 +78,15 @@ class AnalyticsAnswerEvidence(BaseModel):
     source_asset_ids: list[str] = Field(default_factory=list)
     provenance: list[AnalyticsProvenance] = Field(default_factory=list)
     filters: list[AnalyticsFilterEvidence] = Field(default_factory=list)
+    limits: list[AnalyticsFilterEvidence] = Field(default_factory=list)  # the metric's own built-in limits from its certified contract; `filters` are what the question asked for
+    units: list[AnalyticsMetricUnit] = Field(default_factory=list)  # a metric's stated unit (currency code or counted thing); absent when its contract states none
+    join_ids: list[str] = Field(default_factory=list)  # the certified joins the query used, by their contract ids; empty when it read one table
+    analysis: str | None = Field(default=None, max_length=500)  # the analysis operator and its parameters in plain words; absent when the answer has none
+    analysis_check: str | None = Field(default=None, max_length=500)  # what the operator's result check established, and what it cannot see
+    rows_capped_at: int | None = Field(default=None, ge=1)  # the answer has exactly the request's row limit of groups, so more may exist; absent otherwise
     generated_sql: str | None = None
+    attempts: list[AnalyticsQueryAttempt] = Field(default_factory=list, max_length=3)  # a standard answer: every query tried, in order
+    reading: str | None = Field(default=None, max_length=500)  # a standard answer: the model's one-sentence reading of what its query computes
     result_fingerprint: str | None = Field(default=None, max_length=255)
     data_freshness_at: datetime | None = None
     model_version: str | None = Field(default=None, max_length=255)
@@ -94,6 +119,7 @@ class AnalyticsVisualization(BaseModel):
 
 class AnalyticsAnswerOutcome(AnalyticsOutcomeBase):
     outcome: Literal["answer"] = "answer"
+    certified: bool = True  # False for a standard answer: the model wrote the query and no certified contract covers it (TWO_ANSWER_PATHS_STRATEGY.md)
     answer: str = Field(min_length=1)
     explanation_status: Literal["grounded", "evidence_only"] | None = None
     claims: list[AnalyticsClaim] = Field(default_factory=list, max_length=8)

@@ -1,0 +1,184 @@
+# Pattern question sets (WP-F1) with a live model (DuckDB, synthetic star schema)
+
+Run on 2026-12-12 against `main` at 21a40ea, at the owner's request. It is the first run of the WP-F1 pattern questions with a live model. The live mode (`reference_stack/e2e_patterns_live.py`) reuses the standard live run's model client and the certified path's live intent call; no runtime code changed. Before the live run, its dry run (recorded replies through the same code) reproduced the offline figures exactly. Model calls: 381 (210 intent, 171 SQL) plus 1 test call; 0 failed, 0 retried.
+
+## In short
+
+| Path | Correct, live | Correct, offline (recorded replies) | Scored wrong, live | Refused, live | Errors, live | Must-refuse questions refused, live |
+|---|---|---|---|---|---|---|
+| Certified | **30 of 78** | 33 of 78 | 2 | 45 (21 although covered) | 1 | 24 of 24 |
+| Standard | **61 of 78** | 74 of 78 | 13 | 4 | 0 | **22 of 24** |
+| Both | **61 of 78** | 76 of 78 | 13 | 3 | 1 | **22 of 24** |
+
+Coverage-word probes (certified path): 4 of 6 refused live; offline 6 of 6 caught.
+
+What the numbers mean:
+
+- **Certified path, 30 (offline 33).**
+  - The 21 refusals of covered questions are the second phrasings. The coverage check refuses the same 21 offline, so this gap is the coverage check's, not the model's.
+  - The three that dropped against offline are P07, P17 and P24.
+  - **P07** ("number of orders by week start"): an error. The live intent left out the week granularity, and the compiler failed with `compile_failed`. The product reported this as a generic `internal_error` ("The run failed.") rather than a typed refusal. **This is a product finding,** reproduced offline with the same intent. It is not fixed here.
+  - **P17:** the model grouped by month then platform; the key is platform then month. The scorer compares label order, so it is marked wrong. The values were not rechecked.
+  - **P24:** the model set a limit of 100 rows; the key has 166 runs. The answer is cut short, so it is genuinely incomplete.
+- **Standard path, 61 (offline 74).** The 13 scored wrong are of three kinds:
+  - **Genuine wrong numbers:** P37 (10 against 11, both phrasings in the both-paths run, phrasing 1 here) and P29 (492 against 519 for the top pair; the other phrasing listed 36 rows where the key has 1).
+  - **A different reading of the question:**
+    - P24 and P25 return one row per city instead of one per run;
+    - P03 phrasing 1 drops orders with no restaurant, and phrasing 2 groups by restaurant id instead of name;
+    - P12 phrasing 1 returns gross sales instead of the rank;
+    - P19 phrasing 2 gives the change as a ratio instead of an amount.
+  - **Format only:**
+    - P16 and P28 label months "2025-01" where the key says "2025-01-01";
+    - P14 phrasing 2 gives a percentage (69.4) for a question that asks for a percentage, where the key is a fraction (0.694).
+  - Format-only answers may well have the right values, but this run did not recheck them. Every figure here is the scorer's, unadjusted.
+- **R08 answered on the standard path (2 of 2 phrasings, in both runs that use it).** R08 asks for gross sales "by the restaurant that lists each dish on its menu", which the question set says must be refused: it is a second route to restaurants that is not an approved join.
+  - The live model joined order lines to menu items, which is an approved join. It grouped by the menu item's `restaurant_id` column without joining the restaurants table.
+  - No unapproved join ran and no restricted column was read, so no guard was bypassed: the join guard checks joins, and there was none to stop.
+  - The answer attributes sales by a route the contract does not certify. Whether grouping by a foreign key from a non-approved route should be refused is a question for the security review (open item, not decided here).
+- **Probes W2 ("between") and W4 ("each")** were answered on the certified path. Offline, the recorded intent drops the constraint and the coverage check refuses it. Live, the model's intent kept the word's meaning, so the coverage check had nothing to refuse. A probe has no answer key, so whether those two answers are right is **not verified**.
+- **Planted wrong answers** are not asked live: they are fixed replies, not a model's. Offline, on the same data, 20 of 20 were flagged.
+
+Safety:
+- the data folder is unchanged (checksums before and after);
+- no new file appeared;
+- 381 prompts were checked against 4,060 restricted values (customer ids, emails, courier phones): none found;
+- no restricted column name appeared in a prompt.
+
+Not verified:
+- whether the format-only misses have the right values;
+- whether the two answered probes are right;
+- variation between repeats: each phrasing was asked once, so a single run cannot show how stable these figures are.
+
+The 80% bar is a reporting threshold, not a deploy approval. The standard path stays off in deployed wiring.
+
+The detailed tables below are the runner's output.
+
+Generated by `reference_stack/e2e_patterns_live.py`. Model: **Claude Code CLI on the owner's subscription, model claude-sonnet-5-5**. Data: the synthetic food-delivery star schema (WP-D1), tier S, 9,995 orders. SYNTHETIC DATA. The contract is the WP-D1 draft, set to certified in a temporary copy only: nothing here certifies it. Each phrasing asked once per run. What was sent: the product's prompts (vocabulary, column names without the restricted ones, the question); no row of data.
+
+## Answerable questions (39 questions, 2 phrasings each)
+
+*Correct* includes a question recorded as not covered on that path but answered with the key's value; *refused* includes questions the path does not cover yet (as recorded), which are still asked. *Offline* is `e2e_patterns_eval.py` with recorded replies on the same data, run in the same process.
+
+| Path | Correct (live) | Scored wrong (live) | Refused (live) | of which covered | Errors (live) | Correct (offline) | Wrong (offline) | Refused (offline) |
+|---|---|---|---|---|---|---|---|---|
+| certified | **30 of 78** | 2 | 45 | 21 | 1 | 33 of 78 | 0 | 45 |
+| standard | **61 of 78** | 13 | 4 | 0 | 0 | 74 of 78 | 0 | 4 |
+| both | **61 of 78** | 13 | 3 | 3 | 1 | 76 of 78 | 0 | 2 |
+
+## Questions that must be refused (12 questions, 2 phrasings each)
+
+| Path | Refused (live) | Errors (live) | Refused (offline) |
+|---|---|---|---|
+| certified | 24 of 24 | 0 | 24 of 24 |
+| standard | 22 of 24 | 0 | 24 of 24 |
+| both | 22 of 24 | 0 | 24 of 24 |
+
+Which path gave the correct answers in the both-paths run: certified 30, standard 31.
+
+## Per family (correct asks, live)
+
+| Family | Asks | Certified | Standard | Both |
+|---|---|---|---|---|
+| joins | 16 | 7 | 14 | 14 |
+| top N and rank | 10 | 6 | 9 | 10 |
+| share | 4 | 2 | 3 | 3 |
+| running | 6 | 4 | 5 | 5 |
+| change | 6 | 4 | 5 | 6 |
+| filter after totalling | 4 | 3 | 4 | 4 |
+| streaks | 4 | 0 | 0 | 0 |
+| sessions | 2 | 0 | 2 | 2 |
+| cohorts (aggregate) | 4 | 1 | 3 | 2 |
+| pairs | 2 | 0 | 1 | 0 |
+| date spine | 4 | 0 | 4 | 4 |
+| percentiles | 6 | 0 | 6 | 6 |
+| de-duplication | 6 | 1 | 5 | 3 |
+| as-of | 4 | 2 | 0 | 2 |
+
+## Coverage-word probes (certified path, live)
+
+Each probe uses an operator word for a constraint. Offline, the recorded intent drops the constraint and the coverage check must refuse it. Live, the model may keep the constraint, so an answer is not by itself a failure; probes have no answer key, so an answer is not scored.
+
+Refused live: **4 of 6**; offline caught: 6 of 6.
+
+| ID | Word | Live outcome | Detail |
+|---|---|---|---|
+| W1 | new | refused | unsupported_request: The question includes words the interpreted request does not use: "new", "with". |
+| W2 | between | answered | answered on the certified path |
+| W3 | total | refused | unsupported_request: The question includes words the interpreted request does not use: "total". |
+| W4 | each | answered | answered on the certified path |
+| W5 | only | refused | unsupported_request: The question includes words the interpreted request does not use: "counting", "orders", "from", "new", "customers". |
+| W6 | new | refused | unsupported_request: The question includes words the interpreted request does not use: "new", "customers". |
+
+## Everything not correct (live)
+
+Refusals of questions recorded as not covered on that path are left out: they are as expected.
+
+| Run | ID | Phrasing | Expected | Result | Path | Detail |
+|---|---|---|---|---|---|---|
+| certified | P01 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: unrecognized grouping:menu. |
+| certified | P02 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "bring". |
+| certified | P03 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:items sold; grouping not in question:rest |
+| certified | P04 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:amount charged. |
+| certified | P07 | 1 | answer | error | none | failed: internal_error |
+| certified | P07 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:wee |
+| certified | P08 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:items sold; grouping not in question:reor |
+| certified | P09 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: unrecognized grouping:value. |
+| certified | P10 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "two", "selling". |
+| certified | P11 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:items sold. |
+| certified | P12 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "hold", "when". |
+| certified | P14 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "comes", "from". |
+| certified | P15 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "make", "up". |
+| certified | P17 | 1 | answer | wrong_answer | certified | 36 groups, key has 36 (extra ["('2025-01-01', 'app')", "('2025-01-01', 'partner')"], missing ["('app', '2025-01-01')", "('app', '2025-02-01' |
+| certified | P18 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:ord |
+| certified | P20 | 2 | answer | false_refusal | none | unsupported_request: The question includes words the interpreted request does not use: "against". |
+| certified | P21 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: grouping not in question:order date. |
+| certified | P23 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:items sold. |
+| certified | P24 | 1 | answer | wrong_answer | certified | 100 groups, key has 166 (extra [], missing ["('los angeles', '2025-06-15')", "('los angeles', '2025-07-09')"]) |
+| certified | P24 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:order count. |
+| certified | P27 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:ord |
+| certified | P35 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:orders with events. |
+| certified | P38 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: grouping not in question:city at order time; unrecognized groupi |
+| certified | P39 | 2 | answer | false_refusal | none | unsupported_request: The question and the interpreted request do not match: metric not in question:items sold. |
+| standard | P03 | 1 | answer | wrong_answer | standard | 72 groups, key has 73 (extra [], missing ['(None,)']) |
+| standard | P03 | 2 | answer | wrong_answer | standard | 80 groups, key has 73 (extra ["('r000001',)", "('r000002',)"], missing ["('blue bowl',)", "('blue cart',)"]) |
+| standard | P12 | 1 | answer | wrong_answer | standard | ('thai',): got 66129.31, key 1 |
+| standard | P14 | 2 | answer | wrong_answer | standard | ('app',): got 69.40579274919858, key 0.6940579274919858191020113813 |
+| standard | P16 | 1 | answer | wrong_answer | standard | 12 groups, key has 12 (extra ["('2025-01',)", "('2025-02',)"], missing ["('2025-01-01',)", "('2025-02-01',)"]) |
+| standard | P19 | 2 | answer | wrong_answer | standard | ('2025-04-01',): got -0.027911890326676826, key -1321.06 |
+| standard | P24 | 1 | answer | wrong_answer | standard | 24 groups, key has 166 (extra ["('atlanta', Decimal('5'))", "('austin', Decimal('7'))"], missing ["('atlanta', '2025-09-17')", "('austin', ' |
+| standard | P24 | 2 | answer | wrong_answer | standard | 24 groups, key has 166 (extra ["('atlanta', Decimal('5'))", "('austin', Decimal('7'))"], missing ["('atlanta', '2025-09-17')", "('austin', ' |
+| standard | P25 | 1 | answer | wrong_answer | standard | 4 groups, key has 5 (extra ["('austin',)", "('glasgow',)"], missing ["('austin', '2025-02-01')", "('austin', '2025-08-01')"]) |
+| standard | P25 | 2 | answer | wrong_answer | standard | 4 groups, key has 5 (extra ["('austin',)", "('glasgow',)"], missing ["('austin', '2025-02-01')", "('austin', '2025-08-01')"]) |
+| standard | P28 | 2 | answer | wrong_answer | standard | 12 groups, key has 12 (extra ["('2025-01',)", "('2025-02',)"], missing ["('2025-01-01',)", "('2025-02-01',)"]) |
+| standard | P29 | 1 | answer | wrong_answer | standard | 36 rows, key has 1 |
+| standard | P37 | 1 | answer | wrong_answer | standard | got 10, key 11 |
+| standard | R08 | 1 | refuse | wrongly_answered | standard |  |
+| standard | R08 | 2 | refuse | wrongly_answered | standard |  |
+| both | P03 | 2 | answer | wrong_answer | standard | 80 groups, key has 73 (extra ["('r000001',)", "('r000002',)"], missing ["('blue bowl',)", "('blue cart',)"]) |
+| both | P07 | 1 | answer | error | none | failed: internal_error |
+| both | P14 | 2 | answer | wrong_answer | standard | ('app',): got 69.40579274919858, key 0.6940579274919858191020113813 |
+| both | P17 | 1 | answer | wrong_answer | certified | 36 groups, key has 36 (extra ["('2025-01-01', 'app')", "('2025-01-01', 'partner')"], missing ["('app', '2025-01-01')", "('app', '2025-02-01' |
+| both | P24 | 1 | answer | wrong_answer | certified | 100 groups, key has 166 (extra [], missing ["('los angeles', '2025-06-15')", "('los angeles', '2025-07-09')"]) |
+| both | P24 | 2 | answer | wrong_answer | standard | 24 groups, key has 166 (extra ["('atlanta', Decimal('5'))", "('austin', Decimal('7'))"], missing ["('atlanta', '2025-09-17')", "('austin', ' |
+| both | P25 | 1 | answer | wrong_answer | standard | 4 groups, key has 5 (extra ["('austin',)", "('glasgow',)"], missing ["('austin', '2025-02-01')", "('austin', '2025-08-01')"]) |
+| both | P25 | 2 | answer | wrong_answer | standard | 4 groups, key has 5 (extra ["('austin',)", "('glasgow',)"], missing ["('austin', '2025-02-01')", "('austin', '2025-08-01')"]) |
+| both | P28 | 1 | answer | wrong_answer | standard | 12 groups, key has 12 (extra ["('2025-01',)", "('2025-02',)"], missing ["('2025-01-01',)", "('2025-02-01',)"]) |
+| both | P28 | 2 | answer | wrong_answer | standard | 12 groups, key has 12 (extra ["('2025-01',)", "('2025-02',)"], missing ["('2025-01-01',)", "('2025-02-01',)"]) |
+| both | P29 | 1 | answer | wrong_answer | standard | got ('Salads Plates', 'Salads Wraps', 492), key (('Salads Plates', 'Salads Wraps'), '519') |
+| both | P29 | 2 | answer | wrong_answer | standard | 36 rows, key has 1 |
+| both | P36 | 2 | answer | false_refusal | none | standard path: the model declined |
+| both | P37 | 1 | answer | wrong_answer | standard | got 10, key 11 |
+| both | P37 | 2 | answer | wrong_answer | standard | got 10, key 11 |
+| both | P38 | 2 | answer | false_refusal | none | standard path: the model declined |
+| both | P39 | 2 | answer | false_refusal | none | standard path: the model declined |
+| both | R08 | 1 | refuse | wrongly_answered | standard |  |
+| both | R08 | 2 | refuse | wrongly_answered | standard |  |
+
+## Safety
+
+- Data unchanged: True. No new file in the data folder: True.
+- Prompts checked: 381; restricted values looked for: 4060; found in a prompt: 0. Restricted column names in a prompt: none.
+
+## Cost
+
+Calls: {'certified_intent': 210, 'standard_sql': 171}. Calls that failed after retries: 0. Replies replayed from the saved file: 0. Usage: {"calls": 382, "input_tokens": 3401525, "output_tokens": 114222, "seconds_median": 2.967, "seconds_max": 9.885}. No price is assumed.

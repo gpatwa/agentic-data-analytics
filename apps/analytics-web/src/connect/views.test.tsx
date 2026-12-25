@@ -46,7 +46,7 @@ test('problems are listed where the person is looking', () => {
   assert.match(html, /exact names|as Snowflake shows them/);
 });
 
-test('the review page lists what is created, what it can read, what Compass never does, and the exact statements', () => {
+test('the review page lists what is created, what it can read, what KoraIQ never does, and the exact statements', () => {
   const html = renderToStaticMarkup(<ReviewPage setup={setup} busy={false} onDownload={noop} onCopy={noop} onVerify={noop} onCancel={noop} />);
   for (const line of setup.summary) assert.ok(html.includes(line.replace(/&/g, '&amp;')));
   for (const table of setup.tables) assert.ok(html.includes(table));
@@ -90,7 +90,7 @@ test('removing access asks first, in plain words, then hands back the removal sc
   assert.match(asking, /data-testid="confirm-remove"/);
   assert.match(asking, /deletes its key now and can no longer connect/);
   assert.match(asking, /until your admin runs the removal script/);
-  const removal: RemovalView = { connection_id: 'c1', status: 'removed', credential_deleted: true, teardown: ['DROP USER U', 'DROP ROLE R'], teardown_digest: 'ee'.repeat(32), note: 'Compass can no longer connect.' };
+  const removal: RemovalView = { connection_id: 'c1', status: 'removed', credential_deleted: true, teardown: ['DROP USER U', 'DROP ROLE R'], teardown_digest: 'ee'.repeat(32), note: 'KoraIQ can no longer connect.' };
   const done = renderToStaticMarkup(<ConnectedPage connection={connection} confirming={false} removal={removal} busy={false} onAskRemove={noop} onConfirmRemove={noop} onKeep={noop} onDownloadTeardown={noop} />);
   assert.match(done, /Access removed/);
   assert.match(done, /DROP USER U;/);

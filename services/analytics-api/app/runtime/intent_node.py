@@ -6,9 +6,33 @@ import hashlib
 import json
 from typing import Any, Protocol
 
+from app.runtime.usage_limits import UsageLimitExceeded
 from packages.platform_contracts.agent_runtime import EvidenceReference, NodeInput, NodeOutput, RunError
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.context_snapshot import ContextPack
+
+# Bumped when the text a model is shown changes. v1 is the pinned released baseline alone; v2 added the first analysis operators, v3 the ones
+# that compare periods and states, v4 cohort retention and entity-only dimensions (WP-G2).
+INTENT_PROMPT_VERSION = "v4"
+_ANALYSIS_HELP = (
+    "Leave `analysis` out for a plain total or breakdown. When the request needs a calculation over the grouped totals, set `analysis` to exactly one "
+    "operator, with only its own parameters; every metric and dimension it names must also be in metrics and group_by. "
+    "having (metric_id, comparison, value): keep only groups whose total passes, as in countries with more than 100 invoices. "
+    "top_n_within (metric_id, partition_dimension_id, n; direction asc for lowest): the best n per group, as in the 3 top products in each country. "
+    "share_of_total (metric_id; partition_dimension_id to take the share within each group): percent of total. "
+    "running_total (metric_id, order_dimension_id): cumulative total over time. "
+    "rank (metric_id; partition_dimension_id, direction): the position of every group. "
+    "change_vs_previous (metric_id, order_dimension_id with a time_granularity): month-over-month or year-over-year change. "
+    "compare_snapshots (metric_id, order_dimension_id with a time_granularity, first_period, second_period as timestamps): one period against another, "
+    "including what appeared or disappeared. "
+    "consecutive_periods (entity_dimension_id, order_dimension_id with a time_granularity, min_run): streaks of periods in a row. "
+    "cohort_retention (entity_dimension_id, order_dimension_id with a month, quarter or year time_granularity): of those who started in each period, "
+    "the share still active each period after. "
+    "A dimension marked entity_only may be used only as the entity_dimension_id of consecutive_periods or cohort_retention (and must also be in "
+    "group_by); never as a plain grouping, a filter or a sort. "
+    "state_transition (transition_id; no group_by; the metric is the distinct count of the entities): only with a transition_id listed in the "
+    "vocabulary's state_transitions."
+)
 
 
 class StructuredIntentClient(Protocol):
@@ -39,6 +63,8 @@ def structured_intent_node(client: StructuredIntentClient, prompt_builder=None, 
             intent = AnalyticalIntent.model_validate(value)
             if intent.query_id != node_input.request_id or intent.tenant_id != node_input.tenant_id:
                 return _failure(node_input, "intent_identity_mismatch")
+        except UsageLimitExceeded as exc:  # the tenant's model spend cap: no call was made; a typed failure, never retried
+            return _failure(node_input, exc.code, code=exc.code)
         except Exception as exc:  # noqa: BLE001 - malformed model output is a typed failure, never retried.
             return _failure(node_input, f"intent_extraction:{type(exc).__name__}")
         fingerprint = hashlib.sha256(intent.model_dump_json().encode()).hexdigest()
@@ -75,6 +101,7 @@ def _prompt(request_text: str, context: ContextPack, request_id: str = "", vocab
         return base
     addendum = [f"Set query_id to {json.dumps(request_id)} and tenant_id to {json.dumps(context.tenant_id)}."]
     if vocabulary:
+        addendum.append(_ANALYSIS_HELP)
         addendum.append(
             "Certified vocabulary (use these exact ids; if the request needs something not listed, reply "
             f'{{"unsupported_request": true}}): {vocabulary}'

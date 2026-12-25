@@ -19,7 +19,7 @@ VERSION = "2026-11-28"
 METRICS = ("order_count", "gross_order_value", "gross_subtotal", "delivery_fee_total", "service_fee_total", "discount_total")
 LEFT_OUT = ("tip_total",)
 DIMENSIONS = ("order_time", "city", "country", "platform", "order_status", "payment_method")  # cuisine was withdrawn on 2026-11-28 (see WITHDRAWN)
-WITHDRAWN = {"cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification."}
+WITHDRAWN = {"cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is certified, for DuckDB only, in food-delivery-orders-clean (over orders_clean)."}
 
 
 def _draft() -> dict:

@@ -1,0 +1,530 @@
+{
+ "Q01-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000001-Q01-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ]
+ },
+ "Q02-p1": {
+  "unsupported_request": true
+ },
+ "Q03-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000007-Q03-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "time_range": {
+   "dimension_id": "purchase_time",
+   "start": "2017-01-01T00:00:00Z",
+   "end": "2018-01-01T00:00:00Z",
+   "inclusive_end": false
+  }
+ },
+ "Q04-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000010-Q04-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ],
+  "sort": [
+   {
+    "target_kind": "metric",
+    "target_id": "delivered_revenue",
+    "direction": "desc"
+   }
+  ],
+  "limit": 1
+ },
+ "Q05-p1": {
+  "unsupported_request": true
+ },
+ "Q06-p1": {
+  "unsupported_request": true
+ },
+ "Q07-p1": {
+  "unsupported_request": true
+ },
+ "Q08-p1": {
+  "unsupported_request": true
+ },
+ "Q09-p1": {
+  "unsupported_request": true
+ },
+ "Q10-p1": {
+  "unsupported_request": true
+ },
+ "Q11-p1": {
+  "unsupported_request": true
+ },
+ "Q12-p1": {
+  "unsupported_request": true
+ },
+ "Q13-p1": {
+  "unsupported_request": true
+ },
+ "Q14-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000040-Q14-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ],
+  "time_range": {
+   "dimension_id": "purchase_time",
+   "start": "2016-11-01T00:00:00Z",
+   "end": "2017-12-01T00:00:00Z",
+   "inclusive_end": false
+  }
+ },
+ "Q15-p1": {
+  "unsupported_request": true
+ },
+ "Q16-p1": {
+  "unsupported_request": true
+ },
+ "Q17-p1": {
+  "unsupported_request": true
+ },
+ "Q18-p1": {
+  "unsupported_request": true
+ },
+ "Q19-p1": {
+  "unsupported_request": true
+ },
+ "Q20-p1": {
+  "unsupported_request": true
+ },
+ "Q21-p1": {
+  "unsupported_request": true
+ },
+ "Q22-p1": {
+  "unsupported_request": true
+ },
+ "Q23-p1": {
+  "unsupported_request": true
+ },
+ "Q24-p1": {
+  "unsupported_request": true
+ },
+ "Q25-p1": {
+  "unsupported_request": true
+ },
+ "Q26-p1": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000076-Q26-p1",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_status"
+   }
+  ],
+  "filters": [
+   {
+    "field_id": "orders.order_status",
+    "operator": "equals",
+    "values": [
+     "delivered"
+    ]
+   }
+  ]
+ },
+ "Q01-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000002-Q01-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ]
+ },
+ "Q02-p2": {
+  "unsupported_request": true
+ },
+ "Q03-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000008-Q03-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "time_range": {
+   "dimension_id": "purchase_time",
+   "start": "2017-01-01T00:00:00Z",
+   "end": "2018-01-01T00:00:00Z",
+   "inclusive_end": false
+  }
+ },
+ "Q04-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000011-Q04-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ],
+  "sort": [
+   {
+    "target_kind": "metric",
+    "target_id": "delivered_revenue",
+    "direction": "desc"
+   }
+  ],
+  "limit": 1
+ },
+ "Q05-p2": {
+  "unsupported_request": true
+ },
+ "Q06-p2": {
+  "unsupported_request": true
+ },
+ "Q07-p2": {
+  "unsupported_request": true
+ },
+ "Q08-p2": {
+  "unsupported_request": true
+ },
+ "Q09-p2": {
+  "unsupported_request": true
+ },
+ "Q10-p2": {
+  "unsupported_request": true
+ },
+ "Q11-p2": {
+  "unsupported_request": true
+ },
+ "Q12-p2": {
+  "unsupported_request": true
+ },
+ "Q13-p2": {
+  "unsupported_request": true
+ },
+ "Q14-p2": {
+  "unsupported_request": true
+ },
+ "Q15-p2": {
+  "unsupported_request": true
+ },
+ "Q16-p2": {
+  "unsupported_request": true
+ },
+ "Q17-p2": {
+  "unsupported_request": true
+ },
+ "Q18-p2": {
+  "unsupported_request": true
+ },
+ "Q19-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000056-Q19-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ]
+ },
+ "Q20-p2": {
+  "unsupported_request": true
+ },
+ "Q21-p2": {
+  "unsupported_request": true
+ },
+ "Q22-p2": {
+  "unsupported_request": true
+ },
+ "Q23-p2": {
+  "unsupported_request": true
+ },
+ "Q24-p2": {
+  "unsupported_request": true
+ },
+ "Q25-p2": {
+  "unsupported_request": true
+ },
+ "Q26-p2": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000077-Q26-p2",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_status"
+   }
+  ]
+ },
+ "Q01-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000003-Q01-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ]
+ },
+ "Q02-p3": {
+  "unsupported_request": true
+ },
+ "Q03-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000009-Q03-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "time_range": {
+   "dimension_id": "purchase_time",
+   "start": "2017-01-01T00:00:00Z",
+   "end": "2018-01-01T00:00:00Z",
+   "inclusive_end": false
+  }
+ },
+ "Q04-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000012-Q04-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "purchase_time",
+    "time_granularity": "month"
+   }
+  ],
+  "sort": [
+   {
+    "target_kind": "metric",
+    "target_id": "delivered_revenue",
+    "direction": "desc"
+   }
+  ],
+  "limit": 1
+ },
+ "Q05-p3": {
+  "unsupported_request": true
+ },
+ "Q06-p3": {
+  "unsupported_request": true
+ },
+ "Q07-p3": {
+  "unsupported_request": true
+ },
+ "Q08-p3": {
+  "unsupported_request": true
+ },
+ "Q09-p3": {
+  "unsupported_request": true
+ },
+ "Q10-p3": {
+  "unsupported_request": true
+ },
+ "Q11-p3": {
+  "unsupported_request": true
+ },
+ "Q12-p3": {
+  "unsupported_request": true
+ },
+ "Q13-p3": {
+  "unsupported_request": true
+ },
+ "Q14-p3": {
+  "unsupported_request": true
+ },
+ "Q15-p3": {
+  "unsupported_request": true
+ },
+ "Q16-p3": {
+  "unsupported_request": true
+ },
+ "Q17-p3": {
+  "unsupported_request": true
+ },
+ "Q18-p3": {
+  "unsupported_request": true
+ },
+ "Q19-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000057-Q19-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ]
+ },
+ "Q20-p3": {
+  "unsupported_request": true
+ },
+ "Q21-p3": {
+  "unsupported_request": true
+ },
+ "Q22-p3": {
+  "unsupported_request": true
+ },
+ "Q23-p3": {
+  "unsupported_request": true
+ },
+ "Q24-p3": {
+  "unsupported_request": true
+ },
+ "Q25-p3": {
+  "unsupported_request": true
+ },
+ "Q26-p3": {
+  "intent_version": "v1",
+  "query_id": "2591c674ea8032f0:e2e-duckdb-000078-Q26-p3",
+  "tenant_id": "tenant-a",
+  "dataset_id": "orders",
+  "semantic_contract": {
+   "contract_id": "olist-commerce",
+   "contract_version": "2026-08-20"
+  },
+  "metrics": [
+   {
+    "metric_id": "delivered_revenue"
+   }
+  ],
+  "group_by": [
+   {
+    "dimension_id": "order_status"
+   }
+  ]
+ }
+}

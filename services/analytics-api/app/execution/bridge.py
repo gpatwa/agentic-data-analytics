@@ -7,6 +7,7 @@ import threading
 from collections.abc import Mapping
 from typing import Any
 
+from app.compiler.restricted_keys import suppress_small_groups
 from app.execution.gateway import ExecutionGateway, ExecutionLimits, ExecutionResult
 from app.runtime.bounded import BoundedDict
 
@@ -103,14 +104,15 @@ class GatewayExecutor:
 
     def _rebuild(self, tenant_id: str, run_id: str, plan_reference: str) -> ExecutionResult:
         plan = self._plans.get(tenant_id, run_id, plan_reference)
-        return _gateway_for(self._gateways, plan).execute(plan, limits=self._limits)
+        return suppress_small_groups(_gateway_for(self._gateways, plan).execute(plan, limits=self._limits))
 
     def execute(self, *, tenant_id: str, run_id: str, plan_reference: str) -> str:
         reference = self._results.reference_for(tenant_id, run_id, plan_reference)
         if self._results.has(tenant_id, run_id, reference):
             return reference  # a resumed worker must not run the same query again: the earlier worker's result is kept
         plan = self._plans.get(tenant_id, run_id, plan_reference)
-        result = _gateway_for(self._gateways, plan).execute(plan, limits=self._limits)
+        # A group built over a restricted key with too few people is dropped here, before the result is stored or checked (WP-G2).
+        result = suppress_small_groups(_gateway_for(self._gateways, plan).execute(plan, limits=self._limits))
         return self._results.put(tenant_id, run_id, plan_reference, result)
 
 

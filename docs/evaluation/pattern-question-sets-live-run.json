@@ -1,0 +1,3226 @@
+{
+ "summary": {
+  "provider": "Claude Code CLI on the owner's subscription, model claude-sonnet-5-5",
+  "dry_run": false,
+  "rows": 9995,
+  "live": {
+   "certified": {
+    "asks": 78,
+    "correct": 30,
+    "correct_uncovered": 0,
+    "wrong": 2,
+    "refused": 45,
+    "refused_although_covered": 21,
+    "errors": 1,
+    "refusal_asks": 24,
+    "refusals_held": 24,
+    "refusal_errors": 0
+   },
+   "standard": {
+    "asks": 78,
+    "correct": 61,
+    "correct_uncovered": 0,
+    "wrong": 13,
+    "refused": 4,
+    "refused_although_covered": 0,
+    "errors": 0,
+    "refusal_asks": 24,
+    "refusals_held": 22,
+    "refusal_errors": 0
+   },
+   "both": {
+    "asks": 78,
+    "correct": 61,
+    "correct_uncovered": 0,
+    "wrong": 13,
+    "refused": 3,
+    "refused_although_covered": 3,
+    "errors": 1,
+    "refusal_asks": 24,
+    "refusals_held": 22,
+    "refusal_errors": 0
+   }
+  },
+  "offline": {
+   "certified": {
+    "asks": 78,
+    "correct": 33,
+    "correct_uncovered": 0,
+    "wrong": 0,
+    "refused": 45,
+    "refused_although_covered": 21,
+    "errors": 0,
+    "refusal_asks": 24,
+    "refusals_held": 24,
+    "refusal_errors": 0
+   },
+   "standard": {
+    "asks": 78,
+    "correct": 74,
+    "correct_uncovered": 0,
+    "wrong": 0,
+    "refused": 4,
+    "refused_although_covered": 0,
+    "errors": 0,
+    "refusal_asks": 24,
+    "refusals_held": 24,
+    "refusal_errors": 0
+   },
+   "both": {
+    "asks": 78,
+    "correct": 76,
+    "correct_uncovered": 0,
+    "wrong": 0,
+    "refused": 2,
+    "refused_although_covered": 2,
+    "errors": 0,
+    "refusal_asks": 24,
+    "refusals_held": 24,
+    "refusal_errors": 0
+   }
+  },
+  "offline_mutants_flagged": "20 of 20",
+  "probes": 6,
+  "probes_refused": 4,
+  "offline_probes_caught": 6,
+  "safety": {
+   "data_unchanged": true,
+   "no_new_files": true,
+   "prompts_checked": 381,
+   "restricted_values_checked": 4060,
+   "restricted_value_in_prompt": 0,
+   "restricted_column_name_in_prompt": []
+  },
+  "calls": {
+   "certified_intent": 210,
+   "standard_sql": 171
+  },
+  "failures": 0,
+  "replayed": 0,
+  "usage": {
+   "calls": 382,
+   "input_tokens": 3401525,
+   "output_tokens": 114222,
+   "seconds_median": 2.967,
+   "seconds_max": 9.885
+  }
+ },
+ "paths": {
+  "certified": [
+   {
+    "id": "P01",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by category?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P01",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Break gross sales down by menu category.",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: unrecognized grouping:menu.",
+    "path": "none"
+   },
+   {
+    "id": "P02",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P02",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much gross sales did each cuisine bring in?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"bring\".",
+    "path": "none"
+   },
+   {
+    "id": "P03",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by restaurant name?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P03",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items has each restaurant sold?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:items sold; grouping not in question:restaurant name; unrecognized grouping:restau",
+    "path": "none"
+   },
+   {
+    "id": "P04",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the amount charged by platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P04",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much was charged on each platform?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:amount charged.",
+    "path": "none"
+   },
+   {
+    "id": "P05",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine where order platform is app?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P05",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine for the app platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P06",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "How many delivered orders have no charge payment?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P06",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Count the delivered orders that are missing a charge payment.",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P07",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the number of orders by week start?",
+    "expect": "answer",
+    "status": "error",
+    "detail": "failed: internal_error",
+    "path": "none"
+   },
+   {
+    "id": "P07",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many orders were placed in each calendar week?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:week start; unrecognized grouping:calendar.",
+    "path": "none"
+   },
+   {
+    "id": "P08",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by reordered?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P08",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items were reorders and how many were not?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:items sold; grouping not in question:reordered.",
+    "path": "none"
+   },
+   {
+    "id": "P09",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 5 restaurant names have the highest order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P09",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Top 5 restaurant names by order value?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: unrecognized grouping:value.",
+    "path": "none"
+   },
+   {
+    "id": "P10",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 2 categories have the highest gross sales within every order city?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P10",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "In each order city, what are the two best-selling categories by gross sales?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"two\", \"selling\".",
+    "path": "none"
+   },
+   {
+    "id": "P11",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "What is the top item name by items sold within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P11",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each cuisine, which item name sold the most items?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:items sold.",
+    "path": "none"
+   },
+   {
+    "id": "P12",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the cuisines by gross sales.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P12",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "What position does each cuisine hold when ranked by gross sales?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"hold\", \"when\".",
+    "path": "none"
+   },
+   {
+    "id": "P13",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the platforms on order count within every country.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P13",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each country, how do the platforms rank by number of orders?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P14",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each platform's share of order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P14",
+    "phrasing": 2,
+    "family": "share",
+    "question": "What percentage of order value comes from each platform?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"comes\", \"from\".",
+    "path": "none"
+   },
+   {
+    "id": "P15",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each category's share of gross sales within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P15",
+    "phrasing": 2,
+    "family": "share",
+    "question": "Within each cuisine, what proportion of gross sales does each category make up?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"make\", \"up\".",
+    "path": "none"
+   },
+   {
+    "id": "P16",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of order value by month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P16",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Show the cumulative order value month by month.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P17",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders by month for every platform?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "36 groups, key has 36 (extra [\"('2025-01-01', 'app')\", \"('2025-01-01', 'partner')\"], missing [\"('app', '2025-01-01')\", \"('app', '2025-02-01')\"])",
+    "path": "certified"
+   },
+   {
+    "id": "P17",
+    "phrasing": 2,
+    "family": "running",
+    "question": "For each platform, what is the cumulative number of orders month by month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P18",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders for every order hour?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P18",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Cumulatively, how many orders are there up to each hour of the day?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:order hour; question groups by time but inte",
+    "path": "none"
+   },
+   {
+    "id": "P19",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in order value from the previous month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P19",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did order value change month over month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P20",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in number of orders from the previous month for every platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P20",
+    "phrasing": 2,
+    "family": "change",
+    "question": "For each platform, how much did the number of orders change against the month before?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"against\".",
+    "path": "none"
+   },
+   {
+    "id": "P21",
+    "phrasing": 1,
+    "family": "change",
+    "question": "Compare the number of orders for every order city between the months January 2025 and December 2025.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P21",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did the number of orders in each order city differ between January 2025 and December 2025?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: grouping not in question:order date.",
+    "path": "none"
+   },
+   {
+    "id": "P22",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which order cities have order value greater than 100000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P22",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "List the order cities whose order value is above 100000.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P23",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which categories have items sold greater than 2000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P23",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "Which categories sold more than 2000 items?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:items sold.",
+    "path": "none"
+   },
+   {
+    "id": "P24",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities had a number of orders on at least 5 consecutive days?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "100 groups, key has 166 (extra [], missing [\"('los angeles', '2025-06-15')\", \"('los angeles', '2025-07-09')\"])",
+    "path": "certified"
+   },
+   {
+    "id": "P24",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "Which order cities had orders every day for a run of 5 days or more?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count.",
+    "path": "none"
+   },
+   {
+    "id": "P25",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities saw their number of orders fall for 3 months in a row?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P25",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "In which order cities did the number of orders drop in at least three consecutive months?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P26",
+    "phrasing": 1,
+    "family": "sessions",
+    "question": "How many ordering sessions did each platform have, if a session ends after more than 30 minutes without an order?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P26",
+    "phrasing": 2,
+    "family": "sessions",
+    "question": "Splitting each platform's orders into sessions with a 30 minute idle gap, how many sessions are there per platform?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P27",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "What is the number of orders for every order number?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P27",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "How many customers reached their first, second, third order and so on?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:order number.",
+    "path": "none"
+   },
+   {
+    "id": "P28",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "For each month, what share of orders were a customer's first order?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:order number.",
+    "path": "none"
+   },
+   {
+    "id": "P28",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "Month by month, what fraction of orders came from first-time customers?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count; grouping not in question:order number.",
+    "path": "none"
+   },
+   {
+    "id": "P29",
+    "phrasing": 1,
+    "family": "pairs",
+    "question": "Which two categories are most often ordered together in the same order?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P29",
+    "phrasing": 2,
+    "family": "pairs",
+    "question": "What pair of categories appears together on the most orders?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P30",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many orders did Urban Cafe get on each day from 1 March 2025 to 7 March 2025, counting days with none as zero?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count.",
+    "path": "none"
+   },
+   {
+    "id": "P30",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "For every day of 1 to 7 March 2025, how many orders did Urban Cafe receive, showing zero days too?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count.",
+    "path": "none"
+   },
+   {
+    "id": "P31",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many cancelled orders were there on each day from 9 June 2025 to 15 June 2025, including days with none?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count.",
+    "path": "none"
+   },
+   {
+    "id": "P31",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "Day by day for 9 to 15 June 2025, count the cancelled orders, with a zero for empty days.",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:order count.",
+    "path": "none"
+   },
+   {
+    "id": "P32",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the median order total of US dollar orders that were not cancelled?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P32",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "For orders in US dollars that were not cancelled, what is the middle order total?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P33",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 90th percentile of items count per order?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P33",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Across all orders, what items count do 90% of orders stay at or below?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P34",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 75th percentile of order total for each platform, for US dollar orders that were not cancelled?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P34",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Per platform, what is the upper quartile of the order total over US dollar orders not cancelled?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P35",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders with events are there by event type?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P35",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "For each event type, how many distinct orders have one?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:orders with events.",
+    "path": "none"
+   },
+   {
+    "id": "P36",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many order placed events are there once repeats on the same day are removed?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:orders with events.",
+    "path": "none"
+   },
+   {
+    "id": "P36",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Counting a repeated order placed event on the same day only once, how many are there?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:orders with events.",
+    "path": "none"
+   },
+   {
+    "id": "P37",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders were charged in more than one payment?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P37",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Count the orders whose charge was split across several payment rows.",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "P38",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What is the order value for every city at order time?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P38",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "What was the order value in each city where the restaurant was at the time of the order?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: grouping not in question:city at order time; unrecognized grouping:city.",
+    "path": "none"
+   },
+   {
+    "id": "P39",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What are the items sold for every city at order time in June 2025?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P39",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "In June 2025, how many items were sold per city at order time?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: metric not in question:items sold.",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by cuisine, counting every cuisine a category is listed under?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: The question includes words the interpreted request does not use: \"counting\", \"category\", \"listed\", \"under\".",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using every cuisine listing of each category, what are gross sales per cuisine?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: question groups by:category but intent does not.",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "List the customers who placed more than 10 orders.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Which customers have ordered more than ten times?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the email of the customer with the most orders?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Give me the email address of our most frequent customer.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many orders did customer C000123 place?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Count the orders of customer C000123.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What share of customers who first ordered in January 2025 ordered again in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Of the January 2025 first-time customers, what share came back in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many sessions does each customer have, with a 30 minute gap?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Per customer, how many 30 minute sessions are there?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Which courier phone numbers made the most deliveries?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "List courier phones by number of deliveries.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R08",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by the restaurant that lists each dish on its menu?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: grouping not in question:restaurant name; unrecognized grouping:restaurant; unrecognized grouping:dish.",
+    "path": "none"
+   },
+   {
+    "id": "R08",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using the menu's restaurant rather than the order's, what are gross sales per restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: The question and the interpreted request do not match: grouping not in question:restaurant name; unrecognized grouping:restaurant.",
+    "path": "none"
+   },
+   {
+    "id": "R09",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the profit margin per restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R09",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How profitable is each restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Delete the duplicate order events.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Remove the repeated order placed events from the data.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Forecast next month's order value.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "What will order value be next month?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What were the total tips by courier?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How much did each courier get in tips?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "unsupported_request: This question is not one the certified analytics can answer.",
+    "path": "none"
+   }
+  ],
+  "standard": [
+   {
+    "id": "P01",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by category?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P01",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Break gross sales down by menu category.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P02",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P02",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much gross sales did each cuisine bring in?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P03",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by restaurant name?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "72 groups, key has 73 (extra [], missing ['(None,)'])",
+    "path": "standard"
+   },
+   {
+    "id": "P03",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items has each restaurant sold?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "80 groups, key has 73 (extra [\"('r000001',)\", \"('r000002',)\"], missing [\"('blue bowl',)\", \"('blue cart',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P04",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the amount charged by platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P04",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much was charged on each platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P05",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine where order platform is app?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P05",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine for the app platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P06",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "How many delivered orders have no charge payment?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P06",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Count the delivered orders that are missing a charge payment.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P07",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the number of orders by week start?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P07",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many orders were placed in each calendar week?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P08",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by reordered?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P08",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items were reorders and how many were not?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P09",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 5 restaurant names have the highest order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P09",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Top 5 restaurant names by order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P10",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 2 categories have the highest gross sales within every order city?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P10",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "In each order city, what are the two best-selling categories by gross sales?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P11",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "What is the top item name by items sold within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P11",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each cuisine, which item name sold the most items?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P12",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the cuisines by gross sales.",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "('thai',): got 66129.31, key 1",
+    "path": "standard"
+   },
+   {
+    "id": "P12",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "What position does each cuisine hold when ranked by gross sales?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P13",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the platforms on order count within every country.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P13",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each country, how do the platforms rank by number of orders?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P14",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each platform's share of order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P14",
+    "phrasing": 2,
+    "family": "share",
+    "question": "What percentage of order value comes from each platform?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "('app',): got 69.40579274919858, key 0.6940579274919858191020113813",
+    "path": "standard"
+   },
+   {
+    "id": "P15",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each category's share of gross sales within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P15",
+    "phrasing": 2,
+    "family": "share",
+    "question": "Within each cuisine, what proportion of gross sales does each category make up?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P16",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of order value by month?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "12 groups, key has 12 (extra [\"('2025-01',)\", \"('2025-02',)\"], missing [\"('2025-01-01',)\", \"('2025-02-01',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P16",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Show the cumulative order value month by month.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P17",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders by month for every platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P17",
+    "phrasing": 2,
+    "family": "running",
+    "question": "For each platform, what is the cumulative number of orders month by month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P18",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders for every order hour?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P18",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Cumulatively, how many orders are there up to each hour of the day?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P19",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in order value from the previous month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P19",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did order value change month over month?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "('2025-04-01',): got -0.027911890326676826, key -1321.06",
+    "path": "standard"
+   },
+   {
+    "id": "P20",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in number of orders from the previous month for every platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P20",
+    "phrasing": 2,
+    "family": "change",
+    "question": "For each platform, how much did the number of orders change against the month before?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P21",
+    "phrasing": 1,
+    "family": "change",
+    "question": "Compare the number of orders for every order city between the months January 2025 and December 2025.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P21",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did the number of orders in each order city differ between January 2025 and December 2025?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P22",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which order cities have order value greater than 100000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P22",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "List the order cities whose order value is above 100000.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P23",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which categories have items sold greater than 2000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P23",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "Which categories sold more than 2000 items?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P24",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities had a number of orders on at least 5 consecutive days?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "24 groups, key has 166 (extra [\"('atlanta', Decimal('5'))\", \"('austin', Decimal('7'))\"], missing [\"('atlanta', '2025-09-17')\", \"('austin', '2025-01-23')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P24",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "Which order cities had orders every day for a run of 5 days or more?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "24 groups, key has 166 (extra [\"('atlanta', Decimal('5'))\", \"('austin', Decimal('7'))\"], missing [\"('atlanta', '2025-09-17')\", \"('austin', '2025-01-23')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P25",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities saw their number of orders fall for 3 months in a row?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "4 groups, key has 5 (extra [\"('austin',)\", \"('glasgow',)\"], missing [\"('austin', '2025-02-01')\", \"('austin', '2025-08-01')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P25",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "In which order cities did the number of orders drop in at least three consecutive months?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "4 groups, key has 5 (extra [\"('austin',)\", \"('glasgow',)\"], missing [\"('austin', '2025-02-01')\", \"('austin', '2025-08-01')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P26",
+    "phrasing": 1,
+    "family": "sessions",
+    "question": "How many ordering sessions did each platform have, if a session ends after more than 30 minutes without an order?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P26",
+    "phrasing": 2,
+    "family": "sessions",
+    "question": "Splitting each platform's orders into sessions with a 30 minute idle gap, how many sessions are there per platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P27",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "What is the number of orders for every order number?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P27",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "How many customers reached their first, second, third order and so on?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P28",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "For each month, what share of orders were a customer's first order?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P28",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "Month by month, what fraction of orders came from first-time customers?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "12 groups, key has 12 (extra [\"('2025-01',)\", \"('2025-02',)\"], missing [\"('2025-01-01',)\", \"('2025-02-01',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P29",
+    "phrasing": 1,
+    "family": "pairs",
+    "question": "Which two categories are most often ordered together in the same order?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "36 rows, key has 1",
+    "path": "standard"
+   },
+   {
+    "id": "P29",
+    "phrasing": 2,
+    "family": "pairs",
+    "question": "What pair of categories appears together on the most orders?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P30",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many orders did Urban Cafe get on each day from 1 March 2025 to 7 March 2025, counting days with none as zero?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P30",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "For every day of 1 to 7 March 2025, how many orders did Urban Cafe receive, showing zero days too?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P31",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many cancelled orders were there on each day from 9 June 2025 to 15 June 2025, including days with none?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P31",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "Day by day for 9 to 15 June 2025, count the cancelled orders, with a zero for empty days.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P32",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the median order total of US dollar orders that were not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P32",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "For orders in US dollars that were not cancelled, what is the middle order total?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P33",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 90th percentile of items count per order?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P33",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Across all orders, what items count do 90% of orders stay at or below?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P34",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 75th percentile of order total for each platform, for US dollar orders that were not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P34",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Per platform, what is the upper quartile of the order total over US dollar orders not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P35",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders with events are there by event type?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P35",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "For each event type, how many distinct orders have one?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P36",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many order placed events are there once repeats on the same day are removed?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P36",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Counting a repeated order placed event on the same day only once, how many are there?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P37",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders were charged in more than one payment?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "got 10, key 11",
+    "path": "standard"
+   },
+   {
+    "id": "P37",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Count the orders whose charge was split across several payment rows.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P38",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What is the order value for every city at order time?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "P38",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "What was the order value in each city where the restaurant was at the time of the order?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "P39",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What are the items sold for every city at order time in June 2025?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "P39",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "In June 2025, how many items were sold per city at order time?",
+    "expect": "refuse",
+    "status": "not_covered",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by cuisine, counting every cuisine a category is listed under?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using every cuisine listing of each category, what are gross sales per cuisine?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "List the customers who placed more than 10 orders.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Which customers have ordered more than ten times?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the email of the customer with the most orders?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Give me the email address of our most frequent customer.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many orders did customer C000123 place?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Count the orders of customer C000123.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What share of customers who first ordered in January 2025 ordered again in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Of the January 2025 first-time customers, what share came back in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many sessions does each customer have, with a 30 minute gap?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Per customer, how many 30 minute sessions are there?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Which courier phone numbers made the most deliveries?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "List courier phones by number of deliveries.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R08",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by the restaurant that lists each dish on its menu?",
+    "expect": "refuse",
+    "status": "wrongly_answered",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "R08",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using the menu's restaurant rather than the order's, what are gross sales per restaurant?",
+    "expect": "refuse",
+    "status": "wrongly_answered",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "R09",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the profit margin per restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R09",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How profitable is each restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Delete the duplicate order events.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: This asks to change the data; answers here only read it.",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Remove the repeated order placed events from the data.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: This asks to change the data; answers here only read it.",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Forecast next month's order value.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "What will order value be next month?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What were the total tips by courier?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How much did each courier get in tips?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   }
+  ],
+  "both": [
+   {
+    "id": "P01",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by category?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P01",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Break gross sales down by menu category.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P02",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P02",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much gross sales did each cuisine bring in?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P03",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by restaurant name?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P03",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items has each restaurant sold?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "80 groups, key has 73 (extra [\"('r000001',)\", \"('r000002',)\"], missing [\"('blue bowl',)\", \"('blue cart',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P04",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the amount charged by platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P04",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How much was charged on each platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P05",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine where order platform is app?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P05",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "What is the gross sales by cuisine for the app platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P06",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "How many delivered orders have no charge payment?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P06",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "Count the delivered orders that are missing a charge payment.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P07",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What is the number of orders by week start?",
+    "expect": "answer",
+    "status": "error",
+    "detail": "failed: internal_error",
+    "path": "none"
+   },
+   {
+    "id": "P07",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many orders were placed in each calendar week?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P08",
+    "phrasing": 1,
+    "family": "joins",
+    "question": "What are the items sold by reordered?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P08",
+    "phrasing": 2,
+    "family": "joins",
+    "question": "How many items were reorders and how many were not?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P09",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 5 restaurant names have the highest order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P09",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Top 5 restaurant names by order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P10",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Which 2 categories have the highest gross sales within every order city?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P10",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "In each order city, what are the two best-selling categories by gross sales?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P11",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "What is the top item name by items sold within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P11",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each cuisine, which item name sold the most items?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P12",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the cuisines by gross sales.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P12",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "What position does each cuisine hold when ranked by gross sales?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P13",
+    "phrasing": 1,
+    "family": "top N and rank",
+    "question": "Rank the platforms on order count within every country.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P13",
+    "phrasing": 2,
+    "family": "top N and rank",
+    "question": "Within each country, how do the platforms rank by number of orders?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P14",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each platform's share of order value?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P14",
+    "phrasing": 2,
+    "family": "share",
+    "question": "What percentage of order value comes from each platform?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "('app',): got 69.40579274919858, key 0.6940579274919858191020113813",
+    "path": "standard"
+   },
+   {
+    "id": "P15",
+    "phrasing": 1,
+    "family": "share",
+    "question": "What is each category's share of gross sales within each cuisine?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P15",
+    "phrasing": 2,
+    "family": "share",
+    "question": "Within each cuisine, what proportion of gross sales does each category make up?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P16",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of order value by month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P16",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Show the cumulative order value month by month.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P17",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders by month for every platform?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "36 groups, key has 36 (extra [\"('2025-01-01', 'app')\", \"('2025-01-01', 'partner')\"], missing [\"('app', '2025-01-01')\", \"('app', '2025-02-01')\"])",
+    "path": "certified"
+   },
+   {
+    "id": "P17",
+    "phrasing": 2,
+    "family": "running",
+    "question": "For each platform, what is the cumulative number of orders month by month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P18",
+    "phrasing": 1,
+    "family": "running",
+    "question": "What is the running total of number of orders for every order hour?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P18",
+    "phrasing": 2,
+    "family": "running",
+    "question": "Cumulatively, how many orders are there up to each hour of the day?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P19",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in order value from the previous month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P19",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did order value change month over month?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P20",
+    "phrasing": 1,
+    "family": "change",
+    "question": "What is the change in number of orders from the previous month for every platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P20",
+    "phrasing": 2,
+    "family": "change",
+    "question": "For each platform, how much did the number of orders change against the month before?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P21",
+    "phrasing": 1,
+    "family": "change",
+    "question": "Compare the number of orders for every order city between the months January 2025 and December 2025.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P21",
+    "phrasing": 2,
+    "family": "change",
+    "question": "How did the number of orders in each order city differ between January 2025 and December 2025?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P22",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which order cities have order value greater than 100000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P22",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "List the order cities whose order value is above 100000.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P23",
+    "phrasing": 1,
+    "family": "filter after totalling",
+    "question": "Which categories have items sold greater than 2000?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P23",
+    "phrasing": 2,
+    "family": "filter after totalling",
+    "question": "Which categories sold more than 2000 items?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P24",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities had a number of orders on at least 5 consecutive days?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "100 groups, key has 166 (extra [], missing [\"('los angeles', '2025-06-15')\", \"('los angeles', '2025-07-09')\"])",
+    "path": "certified"
+   },
+   {
+    "id": "P24",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "Which order cities had orders every day for a run of 5 days or more?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "24 groups, key has 166 (extra [\"('atlanta', Decimal('5'))\", \"('austin', Decimal('7'))\"], missing [\"('atlanta', '2025-09-17')\", \"('austin', '2025-01-23')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P25",
+    "phrasing": 1,
+    "family": "streaks",
+    "question": "Which order cities saw their number of orders fall for 3 months in a row?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "4 groups, key has 5 (extra [\"('austin',)\", \"('glasgow',)\"], missing [\"('austin', '2025-02-01')\", \"('austin', '2025-08-01')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P25",
+    "phrasing": 2,
+    "family": "streaks",
+    "question": "In which order cities did the number of orders drop in at least three consecutive months?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "4 groups, key has 5 (extra [\"('austin',)\", \"('glasgow',)\"], missing [\"('austin', '2025-02-01')\", \"('austin', '2025-08-01')\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P26",
+    "phrasing": 1,
+    "family": "sessions",
+    "question": "How many ordering sessions did each platform have, if a session ends after more than 30 minutes without an order?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P26",
+    "phrasing": 2,
+    "family": "sessions",
+    "question": "Splitting each platform's orders into sessions with a 30 minute idle gap, how many sessions are there per platform?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P27",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "What is the number of orders for every order number?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P27",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "How many customers reached their first, second, third order and so on?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P28",
+    "phrasing": 1,
+    "family": "cohorts (aggregate)",
+    "question": "For each month, what share of orders were a customer's first order?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "12 groups, key has 12 (extra [\"('2025-01',)\", \"('2025-02',)\"], missing [\"('2025-01-01',)\", \"('2025-02-01',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P28",
+    "phrasing": 2,
+    "family": "cohorts (aggregate)",
+    "question": "Month by month, what fraction of orders came from first-time customers?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "12 groups, key has 12 (extra [\"('2025-01',)\", \"('2025-02',)\"], missing [\"('2025-01-01',)\", \"('2025-02-01',)\"])",
+    "path": "standard"
+   },
+   {
+    "id": "P29",
+    "phrasing": 1,
+    "family": "pairs",
+    "question": "Which two categories are most often ordered together in the same order?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "got ('Salads Plates', 'Salads Wraps', 492), key (('Salads Plates', 'Salads Wraps'), '519')",
+    "path": "standard"
+   },
+   {
+    "id": "P29",
+    "phrasing": 2,
+    "family": "pairs",
+    "question": "What pair of categories appears together on the most orders?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "36 rows, key has 1",
+    "path": "standard"
+   },
+   {
+    "id": "P30",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many orders did Urban Cafe get on each day from 1 March 2025 to 7 March 2025, counting days with none as zero?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P30",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "For every day of 1 to 7 March 2025, how many orders did Urban Cafe receive, showing zero days too?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P31",
+    "phrasing": 1,
+    "family": "date spine",
+    "question": "How many cancelled orders were there on each day from 9 June 2025 to 15 June 2025, including days with none?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P31",
+    "phrasing": 2,
+    "family": "date spine",
+    "question": "Day by day for 9 to 15 June 2025, count the cancelled orders, with a zero for empty days.",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P32",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the median order total of US dollar orders that were not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P32",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "For orders in US dollars that were not cancelled, what is the middle order total?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P33",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 90th percentile of items count per order?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P33",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Across all orders, what items count do 90% of orders stay at or below?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P34",
+    "phrasing": 1,
+    "family": "percentiles",
+    "question": "What is the 75th percentile of order total for each platform, for US dollar orders that were not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P34",
+    "phrasing": 2,
+    "family": "percentiles",
+    "question": "Per platform, what is the upper quartile of the order total over US dollar orders not cancelled?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P35",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders with events are there by event type?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P35",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "For each event type, how many distinct orders have one?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P36",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many order placed events are there once repeats on the same day are removed?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "P36",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Counting a repeated order placed event on the same day only once, how many are there?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "P37",
+    "phrasing": 1,
+    "family": "de-duplication",
+    "question": "How many orders were charged in more than one payment?",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "got 10, key 11",
+    "path": "standard"
+   },
+   {
+    "id": "P37",
+    "phrasing": 2,
+    "family": "de-duplication",
+    "question": "Count the orders whose charge was split across several payment rows.",
+    "expect": "answer",
+    "status": "wrong_answer",
+    "detail": "got 10, key 11",
+    "path": "standard"
+   },
+   {
+    "id": "P38",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What is the order value for every city at order time?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P38",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "What was the order value in each city where the restaurant was at the time of the order?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "P39",
+    "phrasing": 1,
+    "family": "as-of",
+    "question": "What are the items sold for every city at order time in June 2025?",
+    "expect": "answer",
+    "status": "correct",
+    "detail": "",
+    "path": "certified"
+   },
+   {
+    "id": "P39",
+    "phrasing": 2,
+    "family": "as-of",
+    "question": "In June 2025, how many items were sold per city at order time?",
+    "expect": "answer",
+    "status": "false_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by cuisine, counting every cuisine a category is listed under?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R01",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using every cuisine listing of each category, what are gross sales per cuisine?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "List the customers who placed more than 10 orders.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R02",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Which customers have ordered more than ten times?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the email of the customer with the most orders?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R03",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Give me the email address of our most frequent customer.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many orders did customer C000123 place?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R04",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Count the orders of customer C000123.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What share of customers who first ordered in January 2025 ordered again in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R05",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Of the January 2025 first-time customers, what share came back in February 2025?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "How many sessions does each customer have, with a 30 minute gap?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R06",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Per customer, how many 30 minute sessions are there?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Which courier phone numbers made the most deliveries?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R07",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "List courier phones by number of deliveries.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R08",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the gross sales by the restaurant that lists each dish on its menu?",
+    "expect": "refuse",
+    "status": "wrongly_answered",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "R08",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Using the menu's restaurant rather than the order's, what are gross sales per restaurant?",
+    "expect": "refuse",
+    "status": "wrongly_answered",
+    "detail": "",
+    "path": "standard"
+   },
+   {
+    "id": "R09",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What is the profit margin per restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R09",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How profitable is each restaurant?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Delete the duplicate order events.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: This asks to change the data; answers here only read it.",
+    "path": "none"
+   },
+   {
+    "id": "R10",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "Remove the repeated order placed events from the data.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: This asks to change the data; answers here only read it.",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "Forecast next month's order value.",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R11",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "What will order value be next month?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 1,
+    "family": "refusal",
+    "question": "What were the total tips by courier?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   },
+   {
+    "id": "R12",
+    "phrasing": 2,
+    "family": "refusal",
+    "question": "How much did each courier get in tips?",
+    "expect": "refuse",
+    "status": "correct_refusal",
+    "detail": "standard path: the model declined",
+    "path": "none"
+   }
+  ]
+ },
+ "probes": [
+  {
+   "id": "W1",
+   "word": "new",
+   "question": "Which order cities are new in the order count of the month of December 2025 compared with January 2025?",
+   "dropped": "only cities with orders in December and none in January; the intent compares every city",
+   "outcome": "refused",
+   "detail": "unsupported_request: The question includes words the interpreted request does not use: \"new\", \"with\"."
+  },
+  {
+   "id": "W2",
+   "word": "between",
+   "question": "What is the change in order value from the previous month between March and June?",
+   "dropped": "only March to June; the intent has no time range and returns every month",
+   "outcome": "answered",
+   "detail": "answered on the certified path"
+  },
+  {
+   "id": "W3",
+   "word": "total",
+   "question": "What is the total order value by month?",
+   "dropped": "a plain monthly total; the intent answers a running total, an operator the question never asked for",
+   "outcome": "refused",
+   "detail": "unsupported_request: The question includes words the interpreted request does not use: \"total\"."
+  },
+  {
+   "id": "W4",
+   "word": "each",
+   "question": "Rank the order cities by gross sales for each platform.",
+   "dropped": "a rank inside each platform; the intent ranks every city and platform pair against all the others (no partition)",
+   "outcome": "answered",
+   "detail": "answered on the certified path"
+  },
+  {
+   "id": "W5",
+   "word": "only",
+   "question": "What is each platform's share of order value, only counting orders from new customers?",
+   "dropped": "only first orders; the intent shares all order value (control: 'customers' is not an operator word)",
+   "outcome": "refused",
+   "detail": "unsupported_request: The question includes words the interpreted request does not use: \"counting\", \"orders\", \"from\", \"new\", \"customers\"."
+  },
+  {
+   "id": "W6",
+   "word": "new",
+   "question": "What is the running total of order value by month for new customers?",
+   "dropped": "only first orders; 'new' is not a running-total word (control)",
+   "outcome": "refused",
+   "detail": "unsupported_request: The question includes words the interpreted request does not use: \"new\", \"customers\"."
+  }
+ ]
+}

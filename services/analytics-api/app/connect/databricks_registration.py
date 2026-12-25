@@ -78,7 +78,7 @@ def generate(ceiling: ConnectScope, *, suffix: str, warehouse_name: str, applica
         raise ScopeError("name the SQL warehouse")
     steps = (
         Step("create_principal", f"create the service principal '{name}'  (api: service_principals.create)", name),
-        Step("create_secret", f"create an OAuth secret for it, lifetime {SECRET_LIFETIME} (shown once; give it to Compass)", SECRET_LIFETIME),
+        Step("create_secret", f"create an OAuth secret for it, lifetime {SECRET_LIFETIME} (shown once; give it to KoraIQ)", SECRET_LIFETIME),
         Step("warehouse_can_use", f"give it CAN_USE on the SQL warehouse '{warehouse_name}' (nothing else about the warehouse changes)", warehouse_name),
         *(Step("sql", s, s) for s in grant_statements(ceiling, application_id)),
     )
@@ -87,11 +87,11 @@ def generate(ceiling: ConnectScope, *, suffix: str, warehouse_name: str, applica
         Step("delete_principal", f"delete the service principal '{name}' (its secret and warehouse entry go with it)", name),
     )
     summary = (
-        "Creates one service principal for Compass, with a secret you give to Compass once.",
+        "Creates one service principal for KoraIQ, with a secret you give to KoraIQ once.",
         f"It can read only the {len(ceiling.tables)} table(s) you named in {len(ceiling.schemas)} schema(s) of catalog {ceiling.database}: "
         "USE CATALOG, USE SCHEMA and SELECT, nothing else, no write, no grant option.",
-        f"It may use the SQL warehouse '{warehouse_name}'. Compass never edits the warehouse.",
-        "Compass holds no admin credential. To remove everything later, run the removal script.",
+        f"It may use the SQL warehouse '{warehouse_name}'. KoraIQ never edits the warehouse.",
+        "KoraIQ holds no admin credential. To remove everything later, run the removal script.",
     )
     digest = hashlib.sha256("\n".join(s.text for s in steps).encode()).hexdigest()[:16]
     return Script(steps, teardown, summary, digest, name)

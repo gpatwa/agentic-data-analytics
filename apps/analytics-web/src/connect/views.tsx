@@ -54,8 +54,8 @@ export interface DetailsFormProps {
 export function DetailsForm(props: DetailsFormProps) {
   return (
     <section className="gv-card" data-view="details" aria-label="Your Snowflake account">
-      <h2>Which tables may Compass read?</h2>
-      <p>Compass starts with access to nothing. You name the tables; the script gives read-only access to exactly those.</p>
+      <h2>Which tables may KoraIQ read?</h2>
+      <p>KoraIQ starts with access to nothing. You name the tables; the script gives read-only access to exactly those.</p>
       <div className="cn-form">
         <label>Snowflake hostname
           <input value={props.host} placeholder="acme.snowflakecomputing.com" onChange={(e) => props.onChange('host', e.target.value)} />
@@ -95,13 +95,13 @@ export function ReviewPage({ setup, busy, onDownload, onCopy, onVerify, onCancel
       <h2>Review what will be created</h2>
       <div className="cn-columns">
         <div>
-          <h3>Compass will ask your admin to create</h3>
+          <h3>KoraIQ will ask your admin to create</h3>
           <ul data-testid="summary">{setup.summary.map((line) => <li key={line}>{line}</li>)}</ul>
           <h3>Tables it can read</h3>
           <ul data-testid="tables">{setup.tables.map((table) => <li key={table}><code>{table}</code></li>)}</ul>
         </div>
         <div>
-          <h3>Compass will never</h3>
+          <h3>KoraIQ will never</h3>
           <ul data-testid="never">{NEVER.map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       </div>
@@ -112,7 +112,7 @@ export function ReviewPage({ setup, busy, onDownload, onCopy, onVerify, onCancel
       </details>
       <ol className="cn-steps">
         <li>Download the script and give it to your Snowflake admin (or run it yourself if you are one).</li>
-        <li>When they say it has run, test the connection. Compass checks the access is read-only before anything else.</li>
+        <li>When they say it has run, test the connection. KoraIQ checks the access is read-only before anything else.</li>
       </ol>
       <p className="cn-small">This setup lapses in 24 hours if it is not used. Nothing is created in your warehouse until your admin runs the script.</p>
       <div className="gv-actions">
@@ -174,7 +174,7 @@ export function ConnectedPage({ connection, confirming, removal, busy, onAskRemo
       <ul>{connection.tables.map((table) => <li key={table}><code>{table}</code></li>)}</ul>
       {confirming ? (
         <div className="cn-confirm" role="alertdialog" data-testid="confirm-remove">
-          <p><strong>Remove access?</strong> Compass deletes its key now and can no longer connect. Nothing in your warehouse is changed until your admin runs the removal script, which you will get next.</p>
+          <p><strong>Remove access?</strong> KoraIQ deletes its key now and can no longer connect. Nothing in your warehouse is changed until your admin runs the removal script, which you will get next.</p>
           <div className="gv-actions">
             <button onClick={onConfirmRemove} disabled={busy}>Remove access</button>
             <button onClick={onKeep} disabled={busy}>Keep it</button>

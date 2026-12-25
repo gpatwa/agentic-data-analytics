@@ -1,7 +1,7 @@
 """The certified `orders_current` contract: counts and dimensions only, built from the reviewed draft, certified on the owner's recorded choice.
 
-The owner chose "Counts now, USD amounts next" on 2026-11-21 (program file `orders_current_certify_counts`). Kept: the metric `order_count` and the eight
-dimensions the review recommended. Left out on purpose, each for a stated reason in `docs/design/ORDERS_CURRENT_CONTRACT_REVIEW.md`: the amount sums (they add
+The owner chose "Counts now, USD amounts next" on 2026-11-21 (program file `orders_current_certify_counts`). Kept: the metric `order_count` and seven of the eight
+dimensions the review recommended (cuisine was withdrawn on 2026-11-28). Left out on purpose, each for a stated reason in `docs/design/ORDERS_CURRENT_CONTRACT_REVIEW.md`: the amount sums (they add
 three currencies and count cancelled orders), the tip sum (cash tips are not recorded), the delivery and prep averages (a -1 placeholder). Every
 agent-proposed synonym is dropped: none was reviewed, and a contract with synonyms is only served with the coverage check on. Fields the kept items do not
 use are dropped, so no restricted column (email, phone, address, tax, restaurant name) is in the contract at all."""
@@ -20,7 +20,7 @@ CERTIFIED = SERVICE / "semantic_registry_synthetic/contracts/food-delivery-order
 VERSION = "2026-11-28"
 METRICS = ("order_count",)
 DIMENSIONS = ("order_ts", "city", "country", "platform", "status", "payment_method", "currency")  # cuisine was withdrawn on 2026-11-28 (see WITHDRAWN)
-WITHDRAWN = {"cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is offered by the draft contract over orders_clean, pending its own certification."}
+WITHDRAWN = {"cuisine": "withdrawn on 2026-11-28 (owner's decision, program file withdraw_cuisine_dimension): the dimension reads the order-level cuisine column, which carries planted spelling drift (pizza, PIZZA, 'Pizza ', 'Pizza Place'), so cuisine questions returned counts of 10 to 30 times too few (pizza 170 or 10 against 200; sushi 22 against 676). A cleaned cuisine is certified, for DuckDB only, in food-delivery-orders-clean (over orders_clean)."}
 
 
 def _draft() -> dict:

@@ -1,0 +1,2 @@
+# Cloudflare: show the prerendered welcome page at / without changing the address (Azure's "/" rewrite).
+/ /welcome 200

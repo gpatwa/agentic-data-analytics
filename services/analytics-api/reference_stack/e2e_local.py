@@ -24,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+from fastapi import (  # module level: the route's annotations are strings (from __future__ import annotations) and are resolved here
+    HTTPException,
+    Request,
+)
 
 from reference_stack import e2e_duckdb as e
 
@@ -32,15 +36,23 @@ PORT, WEB_PORT = 8090, 5174  # the web dev server proxies /api to 8090 (apps/ana
 TOKEN_HOURS = 8
 
 
-def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None) -> tuple[e.Env, e.Dataset]:
-    if dataset_name in ("retail", "retail2"):
+STANDARD_REPLIES = Path(__file__).resolve().parent / "e2e_recorded" / "standard_sql_online_retail.json"
+
+
+def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | None, synonyms_file: Path | None, *, live: Any = None,
+              standard: bool = True, certified_only: bool = False, certifier: bool = False) -> tuple[e.Env, e.Dataset]:
+    if dataset_name in ("retail_certified", "retail_certified_units"):
         from reference_stack import e2e_online_retail as m
 
-        dataset = m.build(data, 2 if dataset_name == "retail2" else 1)
-    elif dataset_name in ("synthetic", "synthetic_certified"):
+        dataset = m.build_certified(data, units=dataset_name == "retail_certified_units")
+    elif dataset_name in ("retail", "retail2", "retail3"):
+        from reference_stack import e2e_online_retail as m
+
+        dataset = m.build(data, {"retail2": 2, "retail3": 3}.get(dataset_name, 1))
+    elif dataset_name in ("synthetic", "synthetic_certified", "synthetic_clean_certified"):
         from reference_stack import e2e_synthetic as m
 
-        dataset = (m.build_certified if dataset_name == "synthetic_certified" else m.build)(data, work / "prepared")
+        dataset = {"synthetic_certified": m.build_certified, "synthetic_clean_certified": m.build_clean_certified}.get(dataset_name, m.build)(data, work / "prepared")
     else:
         from reference_stack import e2e_olist as m
 
@@ -48,21 +60,60 @@ def build_env(dataset_name: str, data: Path, work: Path, replies_file: Path | No
     if synonyms_file:
         proposed = {k: v for k, v in e.load_json(synonyms_file).items() if k != "notes"}
         dataset, _, _ = e.accept_synonyms(dataset, proposed)
-    env = e.Env(dataset, work / "env", e.load_json(replies_file) if replies_file else {}, coverage=True, cost_cap=1e9, s6=True, live=live)
+    replies = e.load_json(replies_file) if replies_file else {}
+    if dataset_name == "retail_certified_units":  # the recorded replies name 2026-11-28; this contract is 2026-12-02 (only that string is rewritten)
+        from reference_stack import online_retail_contract as orc
+
+        for reply in replies.values():
+            ref = reply.get("semantic_contract") if isinstance(reply, dict) else None
+            if ref and ref.get("contract_version") == orc.VERSION:
+                ref["contract_version"] = orc.UNITS_VERSION
+    standard_replies = None
+    if standard:  # the product default: standard answers on, unless the customer turns "Certified answers only" on
+        standard_replies = {} if live is not None else (e.load_json(STANDARD_REPLIES) if dataset_name.startswith("retail") else {})
+    env = e.Env(dataset, work / "env", replies, coverage=True, cost_cap=1e9, s6=True, live=live, standard=standard_replies, certified_only=certified_only, single_person=certifier)
     return env, dataset
 
 
-def add_routes(env: e.Env) -> None:
+def dataset_info(env: e.Env) -> dict[str, Any]:
+    """The loaded dataset as the Data sources screen shows it: its name, engine, the contract's metrics and dimensions, and the questions that have a recorded reply."""
+    dataset, contract = env.dataset, env.dataset.document.contract
+    return {
+        "name": dataset.name, "engine": "DuckDB (local files)", "note": dataset.note, "tables": sorted(dataset.sources),
+        "metrics": [{"id": m.id, "name": m.display_name, "certification": m.certification} for m in contract.metrics],
+        "dimensions": [{"id": d.id, "name": d.display_name} for d in contract.dimensions],
+        "questions": [c.question for c in dataset.cases if c.expect == "answer" and c.id in env.replies],
+        "live_model": env.live is not None,
+        "certified_only": env.standard is None or env.standard.certified_only(e.TENANT),
+        "standard_questions": [q for q in (e.load_json(STANDARD_REPLIES) if env.standard is not None and dataset.name.lower().startswith("online retail") else {}) if q != "notes"],
+    }
+
+
+def requester_token(env: e.Env, *, certifier: bool = False) -> str:
+    """The throwaway sign-in token. With `certifier` the person is also in the certifier group (and the workspace is one person, so they may certify their own standard answers)."""
+    from app.runtime.certify_answer import CERTIFIER_GROUP
+
+    return env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60, groups=("analyst", CERTIFIER_GROUP) if certifier else None)
+
+
+def add_routes(env: e.Env, *, certifier: bool = False) -> None:
     from fastapi import FastAPI
 
     from reference_stack.local_stack.__main__ import dev_sign_in_router
 
     app: FastAPI = env.app
-    app.include_router(dev_sign_in_router(lambda: env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60)))
+    app.include_router(dev_sign_in_router(lambda: requester_token(env, certifier=certifier)))
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "mode": "local DuckDB click-through"}
+
+    @app.get("/api/v2/local/dataset")
+    def dataset_summary(request: Request) -> dict[str, Any]:
+        """What the Data sources screen lists: the loaded dataset and what its contract defines. Names only; no row of data. Loopback only, like the sign-in."""
+        if (request.client.host if request.client else "") not in ("127.0.0.1", "::1"):
+            raise HTTPException(403, "local_only")
+        return dataset_info(env)
 
 
 def selftest(env: e.Env, dataset: e.Dataset) -> int:
@@ -95,7 +146,7 @@ def banner(dataset: e.Dataset, env: e.Env, *, web: bool, port: int, token_file: 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="reference_stack.e2e_local", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("dataset", choices=("retail", "retail2", "olist", "synthetic", "synthetic_certified"))
+    p.add_argument("dataset", choices=("retail", "retail2", "retail3", "retail_certified", "retail_certified_units", "olist", "synthetic", "synthetic_certified", "synthetic_clean_certified"))
     p.add_argument("--data", required=True, type=Path)
     p.add_argument("--work", type=Path, help="a directory for prepared files (olist) and the throwaway control database; default: a temporary one")
     p.add_argument("--replies", type=Path, help="recorded replies (required unless --live-model)")
@@ -104,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=PORT)
     p.add_argument("--web", action="store_true", help="also start the web dev server on 127.0.0.1:5174")
     p.add_argument("--selftest", action="store_true")
+    p.add_argument("--certified-only", action="store_true", help='the customer setting "Certified answers only": no standard answers (off by default)')
+    p.add_argument("--certifier", action="store_true", help='sign in as a certifier in a one-person workspace: standard answers show "Verify and certify" (S3); certifying writes only under --work')
     args = p.parse_args(argv)
     if not args.live_model and not args.replies:
         print("refused: give --replies, or --live-model with a provider configured in the environment", file=sys.stderr)
@@ -118,8 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             work = args.work or Path(tmp)
             work.mkdir(parents=True, exist_ok=True)
-            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live)
-            add_routes(env)
+            env, dataset = build_env(args.dataset, args.data, work, args.replies, args.synonyms, live=live, certified_only=args.certified_only, certifier=args.certifier)
+            add_routes(env, certifier=args.certifier)
             if args.selftest:
                 return selftest(env, dataset)
             import uvicorn
@@ -130,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             token_file = REPO / ".local-stack" / "e2e-token.txt"  # .local-stack/ is git-ignored
             token_file.parent.mkdir(parents=True, exist_ok=True)
-            token_file.write_text(env.stack.token("requester", ttl_minutes=TOKEN_HOURS * 60))
+            token_file.write_text(requester_token(env, certifier=args.certifier))
             token_file.chmod(0o600)
             print(banner(dataset, env, web=args.web, port=args.port, token_file=token_file), flush=True)
             try:

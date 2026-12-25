@@ -10,7 +10,7 @@ import {
   getProductSetup,
   listRegistrations,
   planSetup,
-  registerCompass,
+  registerKoraIQ,
   runProductSetup,
   startSignIn,
 } from './productRunApi';
@@ -97,7 +97,7 @@ export function ProductRunWorkspace({ cfg, ready, canManage, returned }: Product
   const register = () =>
     script &&
     guard(async () => {
-      await registerCompass(cfg, {
+      await registerKoraIQ(cfg, {
         registration_id: registrationId.trim(), reg_suffix: script.reg_suffix, host: host.trim().toLowerCase(), client_id: clientId.trim(),
         account_locator: locator.trim(), database: database.trim(), tables: ceilingOfDraft(), setup_users: parseUsers(usersText).users,
       });

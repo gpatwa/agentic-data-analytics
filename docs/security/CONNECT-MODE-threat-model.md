@@ -148,7 +148,7 @@ Compass cannot control the customer's own warehouse configuration, group members
 2. **Model egress for customer data: DECIDED 2026-11-17, "Per-customer opt-in"** (off by default; a data processing agreement and a redaction review of the customer's real schema first). Program file `connect_mode_cm1_decisions`.
 3. **Default minimum group size: DECIDED 2026-11-17, "Off by default".** Residual risk stays recorded (T10): small groups can identify people and suppression alone does not stop differencing; the pilot demo stays at 10.
 4. **Who reviews: DECIDED 2026-11-17, "use specialize agent for review".** A specialist-agent review is advisory. It is **not** the independent human review or penetration test of acceptance criterion 12, which remains unmet; whether it satisfies the gate is the owner's call at the gate.
-5. **A first design partner's profile: DECIDED 2026-11-17, "Snowflake, mid-size, low-sensitivity data".** No partner is named or approached.
+5. **A first design partner's profile: DECIDED 2026-11-17, "Snowflake, mid-size, low-sensitivity data".** No partner is named or approached. **Engine changed 2026-12-25: Databricks first** (`first_design_partner_databricks`); the rest stands.
 
 Approving this document approves nothing. The security gate for Connect mode is separate and comes only after the build and the evidence above exist.
 

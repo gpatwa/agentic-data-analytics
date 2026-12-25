@@ -355,6 +355,13 @@ def test_openapi_documents_the_endpoints_and_strict_bodies(tmp_path, monkeypatch
         "/api/v2/analytics/runs/{run_id}/feedback",
         "/api/v2/analytics/runs/{run_id}/review-brief",  # read-only, reviewers and the review assistant
         "/api/v2/analytics/reviews/pending",  # read-only, reviewers and the review assistant
+        "/api/v2/analytics/recipes/compare-periods",  # a certified recipe: ordinary governed runs for two periods, humans only (compare_periods_recipe)
+        "/api/v2/analytics/recipes/compare-periods/plan",  # what that recipe would run, for the person to confirm; runs nothing
+        "/api/v2/analytics/standard-answers/worth-certifying",  # read-only, certifiers only (S3)
+        "/api/v2/analytics/standard-answers/fix-query",  # the caller's own read-only query, not certified; 403 where standard answers are off (WP-A3)
+        "/api/v2/analytics/standard-answers/list",  # a list with identifiers for an allowed role, audited; 403 unless the tenant turned it on (WP-G3)
+        "/api/v2/analytics/runs/{run_id}/certify/preview",  # certifiers only: the draft and its checks; writes nothing (S3)
+        "/api/v2/analytics/runs/{run_id}/certify",  # certifiers only, humans only, never the asker: a new certified version (S3)
     }
     assert "post" in paths["/api/v2/analytics/analyze"] and "get" in paths["/api/v2/analytics/runs/{run_id}"]
     schemas = spec["components"]["schemas"]

@@ -21,6 +21,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.compiler.postgres import CompiledQuery
+from app.compiler.restricted_keys import suppress_small_groups
 from app.execution.gateway import ExecutionError, ExecutionLimits
 from app.execution.result_validation import _canonical, plan_fingerprint, run_control_totals, validate_result
 from app.security import AuthenticationError, IdentityResolver
@@ -67,6 +68,7 @@ class _Stored:
     columns: tuple[str, ...]
     rows: tuple[tuple[Any, ...], ...]
     expires_at: datetime
+    suppressed_groups: int = 0  # groups left out for having fewer than 10 people (WP-G2); the number only, never their counts
 
 
 def sign(key: bytes, *, message_id: str, issued_at: datetime, kind: str, body: str) -> str:
@@ -153,7 +155,8 @@ class DataPlaneAgent:
         try:
             plan, gateway = self._prepare(request)
             limits = ExecutionLimits(**request.limits.model_dump())
-            result = gateway.execute(plan, limits=limits)
+            # A group built over a restricted key with too few people, and the hidden count itself, never reach the store (WP-G2).
+            result = suppress_small_groups(gateway.execute(plan, limits=limits))
             intent = AnalyticalIntent.model_validate(request.intent)
             contract_id, _, version = request.contract_ref.partition("@")
             contract = self._contracts.get_certified(contract_id, version).contract
@@ -191,6 +194,7 @@ class DataPlaneAgent:
                     tuple(_canonical(cell) for cell in row) for row in result.rows
                 ),  # as the REST rows are: exact
                 expires_at=expires,
+                suppressed_groups=result.suppressed_groups,
             )
         return ExecuteResponse(
             message_id=request.message_id,
@@ -262,7 +266,7 @@ class DataPlaneAgent:
             raise DataPlaneError(
                 "handle_not_found"
             )  # one answer for unknown and for not-yours, so handles cannot be probed
-        return FetchResponse(columns=stored.columns, rows=stored.rows)
+        return FetchResponse(columns=stored.columns, rows=stored.rows, suppressed_groups=stored.suppressed_groups)
 
 
 class _Refusal(Exception):

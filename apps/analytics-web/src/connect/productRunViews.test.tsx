@@ -8,7 +8,7 @@ import type { ProductSetupView, RegistrationView, RunView, ScriptView } from './
 
 const noop = () => undefined;
 const script: ScriptView = {
-  reg_suffix: 'a1b2c3d4', summary: ['Creates a setup role.', 'While signed in as the setup role, Compass can read those tables as well.'],
+  reg_suffix: 'a1b2c3d4', summary: ['Creates a setup role.', 'While signed in as the setup role, KoraIQ can read those tables as well.'],
   statements: ['CREATE ROLE R', 'GRANT SELECT ON TABLE "A"."B"."C" TO ROLE R WITH GRANT OPTION'], teardown: ['DROP ROLE R'], digest: 'ab12cd34ef567890'.repeat(4),
 };
 const registration: RegistrationView = {

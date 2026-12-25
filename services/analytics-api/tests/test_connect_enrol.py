@@ -91,7 +91,7 @@ def issue(client, view, token="mgr-a"):
 
 def run_file(tmp_path, monkeypatch, capsys, file, admin, client, *, args=()):
     """Execute the generated file's own code with a fake SDK and a network that goes to the real endpoint over HTTP."""
-    path = tmp_path / "compass-enrol.py"
+    path = tmp_path / "koraiq-enrol.py"
     path.write_text(file["content"])
     sdk = types.ModuleType("databricks.sdk")
     sdk.WorkspaceClient = lambda **kw: admin

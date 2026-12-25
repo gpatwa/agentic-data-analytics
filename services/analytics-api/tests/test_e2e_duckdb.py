@@ -258,6 +258,27 @@ def test_the_local_server_asks_to_confirm_then_answers_and_refuses_what_it_has_n
     assert other["outcome"]["outcome"] == "refuse"  # no recorded reply: refused, never guessed
 
 
+def test_the_data_sources_route_lists_the_loaded_dataset_and_answers_only_the_loopback_address(data, tmp_path):
+    from fastapi.testclient import TestClient
+    from reference_stack import e2e_local as local
+
+    replies = _write(tmp_path, "replies.json", {"R01": intent("sales_amount")})
+    env, dataset = local.build_env("retail", data, tmp_path / "work", replies, None)
+    local.add_routes(env)
+    assert TestClient(env.app).get("/api/v2/local/dataset").status_code == 403
+
+    class Loopback:
+        async def __call__(self, scope, receive, send):
+            await env.app({**scope, "client": ("127.0.0.1", 50000)}, receive, send)
+
+    body = TestClient(Loopback()).get("/api/v2/local/dataset").json()
+    assert body["name"] == dataset.name and body["engine"].startswith("DuckDB") and body["live_model"] is False
+    assert body["metrics"] and all({"id", "name", "certification"} <= set(m) for m in body["metrics"])
+    assert body["dimensions"] and body["tables"] == sorted(dataset.sources)
+    assert body["questions"] == [c.question for c in dataset.cases if c.id == "R01"]  # only a question with a recorded reply is offered
+    assert "United Kingdom" not in str(body)  # names only: no value from the data
+
+
 def test_the_selftest_passes_and_a_missing_file_is_refused_by_type_only(data, tmp_path):
     from reference_stack import e2e_local as local
 
@@ -338,8 +359,11 @@ def test_the_live_model_needs_settings_and_never_prints_a_value(monkeypatch, cap
 
     from app.config import Settings
 
-    for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "ANALYTICS_LLM_API_KEY", "OPENAI_API_KEY"):
+    for name in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "ANALYTICS_LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(live_model, "ENV_FILE", tmp_path / "no.env")  # a developer's own .env must not change what this test sees
+    monkeypatch.delenv("ANALYTICS_LLM_PROVIDER", raising=False)
+    monkeypatch.setattr(live_model, "claude_executable", lambda: None)  # nor whether this computer has the claude program
     with pytest.raises(live_model.LiveModelNotConfigured, match="ANALYTICS_LLM_API_KEY"):
         live_model.build_client(Settings(_env_file=None))
     with pytest.raises(live_model.LiveModelNotConfigured, match="AZURE_OPENAI_API_KEY"):
@@ -354,6 +378,8 @@ def test_the_provider_is_described_without_a_key(monkeypatch):
 
     from app.config import Settings
 
+    monkeypatch.delenv("ANALYTICS_LLM_PROVIDER", raising=False)
+    monkeypatch.setattr(live_model, "claude_executable", lambda: None)
     az = Settings(_env_file=None, AZURE_OPENAI_ENDPOINT="https://example.invalid", AZURE_OPENAI_API_KEY="sk-secret-value", AZURE_OPENAI_DEPLOYMENT="dep-1")
     assert live_model.describe(az) == "Azure OpenAI, deployment dep-1" and "secret" not in live_model.describe(az)
     oa = Settings(_env_file=None, ANALYTICS_LLM_API_KEY="sk-secret-value", ANALYTICS_LLM_MODEL="m-1")
@@ -503,8 +529,40 @@ def test_the_governed_answer_to_a_filter_that_matches_nothing_says_so(data):
     body = env.ask(next(c for c in ds.cases if c.id == "R10"))
     out = body["outcome"]
     assert out["outcome"] == "answer" and any("country equals Atlantis" in a and "no row matched" in a for a in out["assumptions"])
+    assert out["evidence"]["filters"] == [{"field_id": "lines.country", "operator": "equals", "value": "Atlantis"}]  # the answer states the condition it applied
+    assert out["evidence"]["limits"] == [{"field_id": "lines.is_cancellation", "operator": "equals", "value": True}]  # and the limit the metric always carries, from its contract
     ok = env.ask(next(c for c in ds.cases if c.id == "R03"))  # no reply recorded for it: refused, and a refusal carries no such note
     assert ok["outcome"].get("assumptions", []) == [] or ok["outcome"]["outcome"] != "answer"
+
+
+def test_the_applied_filters_list_each_condition_and_each_time_bound_and_nothing_else():
+    from app.runtime.analyze_service import _applied_filters
+
+    assert _applied_filters(None) == [] and _applied_filters({"metrics": [{"metric_id": "m"}]}) == []
+    got = _applied_filters({"filters": [{"field_id": "lines.country", "operator": "in", "values": ["Germany", "France"]}, {"field_id": "lines.qty", "operator": "greater_than", "values": [5]}],
+                            "time_range": {"dimension_id": "invoice_date", "start": "2010-12-01T00:00:00", "end": "2010-12-31T00:00:00", "inclusive_end": False}})
+    assert got == [
+        {"field_id": "lines.country", "operator": "in", "value": "Germany"}, {"field_id": "lines.country", "operator": "in", "value": "France"},
+        {"field_id": "lines.qty", "operator": "greater_than", "value": 5},
+        {"field_id": "invoice_date", "operator": "greater_than_or_equal", "value": "2010-12-01T00:00:00"}, {"field_id": "invoice_date", "operator": "less_than", "value": "2010-12-31T00:00:00"},
+    ]
+    assert _applied_filters({"time_range": {"dimension_id": "d", "start": "2010-01-01"}}) == [{"field_id": "d", "operator": "greater_than_or_equal", "value": "2010-01-01"}]
+
+
+def test_built_in_limits_come_from_the_contract_for_the_metrics_asked_and_say_nothing_when_it_is_missing(data):
+    from types import SimpleNamespace
+
+    from app.runtime.analyze_service import built_in_limits
+
+    contracts = retail.build_certified(data).document
+    registry = SimpleNamespace(get_certified=lambda cid, ver: contracts if (cid, ver) == (contracts.contract.id, contracts.contract.version) else (_ for _ in ()).throw(LookupError()))
+    ref = {"contract_id": contracts.contract.id, "contract_version": contracts.contract.version}
+    got = built_in_limits(registry, {"metrics": [{"metric_id": "sales_amount"}], "semantic_contract": ref})
+    assert got == ({"field_id": "lines.is_cancellation", "operator": "equals", "value": False},)
+    assert built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref})[0]["field_id"] == "lines.is_cancellation" and len(built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref})) >= 2
+    assert all(isinstance(r["value"], (bool, int, float, str, type(None))) for r in built_in_limits(registry, {"metrics": [{"metric_id": "goods_sales"}], "semantic_contract": ref}))  # a list value is one row per value
+    assert built_in_limits(registry, {"metrics": [{"metric_id": "sales_amount"}], "semantic_contract": {"contract_id": "x", "contract_version": "y"}}) == ()
+    assert built_in_limits(registry, None) == ()
 
 
 # ---- the cost bounds are settings, defaults unchanged -----------------------------------------------------------------------------------------------
@@ -526,3 +584,29 @@ def test_a_run_budget_below_a_questions_estimate_refuses_it_and_a_raised_one_ans
     reply = {"R03": intent("invoice_lines")}
     assert e.score(ds, reply, cost_cap=1e9)[2]["status"] == "correct"
     assert e.score(ds, reply, cost_cap=1e-6)[2]["status"] == "false_refusal"  # an estimate above the bound fails the run before any statement executes
+
+
+def test_recording_with_repeats_writes_one_file_per_repeat_and_refuses_a_silly_count(data, tmp_path, monkeypatch):
+    from reference_stack import e2e_run, live_model
+
+    calls = []
+
+    class Fake:
+        def complete_json(self, *, prompt, schema, max_tokens):
+            calls.append(prompt)
+            return {"unsupported_request": True}
+
+    monkeypatch.setattr(live_model, "build_client", lambda settings=None: Fake())
+    out = tmp_path / "replies.json"
+    assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "3"]) == 0
+    assert sorted(p.name for p in tmp_path.glob("replies-*.json")) == ["replies-1.json", "replies-2.json", "replies-3.json"] and len(calls) == 3 * 18
+    assert e2e_run.main(["retail", "--data", str(data), "record", str(out), "--repeats", "11"]) == 2
+
+
+def test_paraphrases_become_cases_with_the_originals_expectation_and_key():
+    ds = e.Dataset("d", None, {}, (e.Case("A1", "How many orders?", "answer", 5), e.Case("R1", "How are we doing?", "refuse", None, "vague")), False)
+    both = e.with_paraphrases(ds, {"A1": ["Order count?", "Number of orders"], "R1": ["How's it going?"]})
+    assert [c.id for c in both.cases] == ["A1", "R1", "A1-p1", "A1-p2", "R1-p1"]
+    only = e.with_paraphrases(ds, {"A1": ["Order count?"]}, only=True)
+    assert [(c.id, c.expect, c.key) for c in only.cases] == [("A1-p1", "answer", 5)]
+    assert {c.id: c.note for c in both.cases}["R1-p1"] == "vague"

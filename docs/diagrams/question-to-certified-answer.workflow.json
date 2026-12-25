@@ -1,0 +1,235 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "KoraIQ: from question to certified answer",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "lanes": [
+    {
+      "id": "asker",
+      "label": "Asker, and the model (reads only)"
+    },
+    {
+      "id": "certified",
+      "label": "Certified definitions"
+    },
+    {
+      "id": "engine",
+      "label": "Deterministic execution"
+    },
+    {
+      "id": "stops",
+      "label": "Stops and reviews",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "question",
+    "reading",
+    "confirm",
+    "checks",
+    "compiler",
+    "gateway",
+    "results",
+    "answer"
+  ],
+  "nodes": [
+    {
+      "id": "question",
+      "lane": "asker",
+      "col": 0,
+      "type": "frontend",
+      "label": "Question",
+      "sublabel": "plain words",
+      "width": 140
+    },
+    {
+      "id": "evidence",
+      "lane": "asker",
+      "col": 4,
+      "type": "database",
+      "label": "Evidence record",
+      "sublabel": "hash-chained",
+      "width": 140
+    },
+    {
+      "id": "answer",
+      "lane": "asker",
+      "col": 5,
+      "type": "frontend",
+      "label": "Certified answer",
+      "sublabel": "rows + trace",
+      "width": 140
+    },
+    {
+      "id": "reading",
+      "lane": "asker",
+      "col": 1,
+      "type": "external",
+      "label": "Model reads it",
+      "sublabel": "typed intent only",
+      "width": 140
+    },
+    {
+      "id": "confirm",
+      "lane": "certified",
+      "col": 2,
+      "type": "security",
+      "label": "Coverage + confirm",
+      "sublabel": "I read this as\u2026",
+      "width": 140
+    },
+    {
+      "id": "checks",
+      "lane": "certified",
+      "col": 3,
+      "type": "security",
+      "label": "Contract + policy",
+      "sublabel": "fields, purpose, group size",
+      "width": 140
+    },
+    {
+      "id": "compiler",
+      "lane": "engine",
+      "col": 3,
+      "type": "backend",
+      "label": "Compiler",
+      "sublabel": "writes the SQL",
+      "width": 140
+    },
+    {
+      "id": "gateway",
+      "lane": "engine",
+      "col": 4,
+      "type": "database",
+      "label": "Read-only gateway",
+      "sublabel": "cost + row limits",
+      "width": 140
+    },
+    {
+      "id": "results",
+      "lane": "engine",
+      "col": 5,
+      "type": "security",
+      "label": "Result checks",
+      "sublabel": "control totals",
+      "width": 140
+    },
+    {
+      "id": "refuse",
+      "lane": "stops",
+      "col": 1,
+      "type": "security",
+      "label": "Ask or refuse",
+      "sublabel": "never guess",
+      "width": 140
+    },
+    {
+      "id": "standard",
+      "lane": "stops",
+      "col": 2,
+      "type": "external",
+      "label": "Standard answer",
+      "sublabel": "off; not certified",
+      "width": 140
+    },
+    {
+      "id": "review",
+      "lane": "stops",
+      "col": 4,
+      "type": "security",
+      "label": "Human review",
+      "sublabel": "over cost threshold",
+      "width": 140
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask",
+      "from": "question",
+      "to": "reading"
+    },
+    {
+      "id": "intent",
+      "from": "reading",
+      "to": "confirm",
+      "label": "intent, no SQL",
+      "variant": "emphasis"
+    },
+    {
+      "id": "confirmed",
+      "from": "confirm",
+      "to": "checks",
+      "label": "confirmed"
+    },
+    {
+      "id": "allowed",
+      "from": "checks",
+      "to": "compiler",
+      "label": "allowed"
+    },
+    {
+      "id": "sql",
+      "from": "compiler",
+      "to": "gateway",
+      "label": "SQL",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rows",
+      "from": "gateway",
+      "to": "results"
+    },
+    {
+      "id": "certify",
+      "from": "results",
+      "to": "answer",
+      "label": "certified",
+      "variant": "emphasis"
+    },
+    {
+      "id": "not-covered",
+      "from": "confirm",
+      "to": "refuse",
+      "label": "unclear or not covered",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "fallback",
+      "from": "refuse",
+      "to": "standard",
+      "label": "if switched on",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "costly",
+      "from": "compiler",
+      "to": "review",
+      "label": "costly",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "approved",
+      "from": "review",
+      "to": "gateway",
+      "label": "approved",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "record",
+      "from": "results",
+      "to": "evidence",
+      "variant": "dashed",
+      "role": "async"
+    }
+  ]
+}

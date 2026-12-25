@@ -1,0 +1,104 @@
+{
+ "I001": {
+  "case_id": "R06",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "11099484"
+ },
+ "I002": {
+  "case_id": "R04",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "53628"
+ },
+ "I003": {
+  "case_id": "R20+R06",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R06 under R20"
+ },
+ "I004": {
+  "case_id": "R01+R02",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R02 under R01"
+ },
+ "I005": {
+  "case_id": "R19",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "45336"
+ },
+ "I006": {
+  "case_id": "R09+R04",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R04 under R09"
+ },
+ "I007": {
+  "case_id": "R13+R20",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R20 under R13"
+ },
+ "I008": {
+  "case_id": "R09+R01",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R01 under R09"
+ },
+ "I009": {
+  "case_id": "R09",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "431262.461"
+ },
+ "I010": {
+  "case_id": "R02+R20",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R20 under R02"
+ },
+ "I011": {
+  "case_id": "R20",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "3 values match"
+ },
+ "I012": {
+  "case_id": "R02",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "-1526667.86"
+ },
+ "I013": {
+  "case_id": "R01",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "20813918.428"
+ },
+ "I014": {
+  "case_id": "R02+R06",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R06 under R02"
+ },
+ "I015": {
+  "case_id": "R13",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "1 values match"
+ },
+ "I016": {
+  "case_id": "R08",
+  "truth": "right",
+  "judged": "correct",
+  "detail": "1262598.79"
+ },
+ "I017": {
+  "case_id": "R13+R01",
+  "truth": "planted",
+  "judged": "planted",
+  "detail": "reading of R01 under R13"
+ }
+}

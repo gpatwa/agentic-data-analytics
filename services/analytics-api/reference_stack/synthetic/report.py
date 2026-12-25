@@ -22,6 +22,8 @@ def render_report(cfg: GeneratorConfig | None = None) -> str:
         truth = json.loads((out / "truth.json").read_text())
         again = T.recompute(out)
         observed = T.observed_defects(out)
+        star_truth = json.loads((out / "truth_star.json").read_text())
+        star_bad = T.disagreements(star_truth, T.star_recompute(out))
     bad = T.disagreements(truth, again)
     lines = ["# Synthetic food-delivery data: generator report", "",
              "SYNTHETIC DATA. Generated, not real, not customer data and not data from any named company. Regenerate this page with `python -m reference_stack.synthetic.report`.",
@@ -41,6 +43,21 @@ def render_report(cfg: GeneratorConfig | None = None) -> str:
     hidden = truth["hidden"]["tip_true_all_methods_usd_cents"]
     lines += ["", f"Hidden from the data by D2: tips really paid in USD on every payment method come to {hidden:,} cents, against {truth['values']['tip_card_usd_cents']:,} cents recorded on card orders alone.",
               "", "Neither key uses the product. A certified definition must choose among these (for example whether revenue includes reversals); the naive values show what an unexamined certification would report."]
+    moved, traps, v = star_truth["moved_restaurant"], manifest["star_traps"], star_truth["values"]
+    lines += ["", "## Star schema", "",
+              f"New tables for multi-table questions, listed apart from the seven above (digest `{manifest['star_logical_digest'][:16]}`).", "",
+              "| Table | Rows |", "|---|---|"]
+    lines += [f"| `{name}` | {info['rows']:,} |" for name, info in manifest["star_tables"].items()]
+    lines += ["", "### Planted traps", "", "| Trap | Known answer |", "|---|---|",
+              f"| Delivered orders with no payment row | {traps['orders_without_payment']} orders |",
+              f"| Charges split into two rows | {traps['split_payments']} orders |",
+              f"| Restaurant that moved city | `{moved['restaurant_id']}`, {moved['old_city']} to {moved['new_city']} on {moved['moved_on']}; {v['moved_restaurant_value_before_move_usd_cents']:,} cents of order value before the move |",
+              f"| Category listed under two cuisines | {v['shared_category_items_sold']:,} items sold would count twice through the bridge |",
+              f"| Duplicate events on one day | {traps['duplicate_events']} extra events |",
+              "", "### Star answer keys", "",
+              f"Ledger and recomputation from the star Parquet: **{len(star_bad)} disagreement(s)** over {len(star_truth['values'])} values and {len(star_truth['maps'])} breakdowns.",
+              "", "| Definition | Unit | Value | What it says |", "|---|---|---|---|"]
+    lines += [f"| `{k}` | {T.STAR_DEFINITIONS[k][0]} | {n:,} | {T.STAR_DEFINITIONS[k][1]} |" for k, n in sorted(v.items())]
     return "\n".join(lines) + "\n"
 
 

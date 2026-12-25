@@ -327,6 +327,12 @@ milestones:
       approved_at: 2026-11-18
       scope: "Gate D2-0 (review) of docs/design/CONNECT_DATABRICKS_SPIKE_PLAN.md only, as written: the seven workspace-only questions, a sandbox catalog with a schema inside an existing catalog as the fallback, the existing Serverless Starter Warehouse chosen by name and never edited, secrets in memory only, created-only teardown and sweep. The offline build of the spike driver and its generated statements may proceed. It approves NO live step: D2-1, D2-2 and D2-3 need the owner's explicit approval, which the owner asked to be requested once for all of them, with the exact generated statements shown first."
       record: "Asked \"Approve D2-0, the spike plan?\" with options \"Approve D2-0\" and \"Change the plan\"; the user answered \"Approve D2-0\" on 2026-11-18, then asked that all remaining approvals be requested once."
+    connect_databricks_d2_live:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-18
+      scope: "Gates D2-1 (fixture and setup principal), D2-2 (the seven questions) and D2-3 (created-only teardown and sweep) of docs/design/CONNECT_DATABRICKS_SPIKE_PLAN.md, run as one process on the owner's validation workspace with the statements in docs/design/CONNECT_DATABRICKS_SPIKE_STATEMENTS.md: a sandbox catalog with a fresh suffix, the existing Serverless Starter Warehouse chosen by name and never edited, the owner's one browser sign-in, secrets in memory only. It approves nothing else (no build of the runtime pieces, no end-to-end check, no other workspace); the unbuilt existing-catalog fallback needs a further approval."
+      record: "Asked \"Approve D2-1, D2-2 and D2-3 together?\" with options \"Approve all three\" and \"Not now\"; the user answered \"Approve all three\" on 2026-11-18."
     connect_databricks_setup_direction:
       status: approved
       approved_by: user
@@ -471,6 +477,282 @@ milestones:
       approved_at: 2026-11-28
       scope: "The owner asked to do the domain-expert review's seven recommendations. How the agent read it, item by item: (1) the orders_clean dry-run review is done and written (docs/design/ORDERS_CLEAN_DRYRUN_REVIEW.md); creating the view LIVE is NOT done: it needs the owner to read the statements and say go, and a valid Databricks login (the profile showed Valid: NO). (2) Restricted fields are enforced in the compiler (done, PR 169); certifying food-delivery-orders-clean is NOT done: it waits for the live view and a rerun of the 30 questions on Databricks, as the review advised. (3), (4), (5) and (6) are not done in this step: certifying Retail metrics, per-connection cost bounds (a schema change), value lists and normalised matching, and a real-model run (needs credentials) each need their own change. Nothing here certifies, deploys or creates anything live."
       record: "The owner wrote 'and do Recommendations 1 -7' on 2026-11-28 while the withdrawal was being built."
+    duckdb_complete_certifications:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-28
+      scope: "The owner said 'start with 1 and complete 2-5' for the DuckDB-complete list (value lists, Retail metrics, clear refusal messages, a real-model run, certify on DuckDB only). Certified FOR DUCKDB ONLY, as two new contracts in registry roots of their own: food-delivery-orders-clean (version 2026-11-28, tenant synthetic, over the view orders_clean, nine metrics, seven dimensions, profiled value lists, no synonym; file semantic_registry_synthetic_clean) and online-retail-ii (version 2026-11-28, tenant retail, nine metrics including goods_sales and average_invoice_value, three dimensions, a profiled country list, customer_id restricted, 'revenue' NOT defined, no synonym; file semantic_registry_online_retail). The Retail goods exclusion list is the reviewed NON_MERCHANDISE tuple in reference_stack/e2e_online_retail.py (26 stock codes: postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers); the owner can change it, which is a new version. The agent certified on the instruction and the domain-expert advice, not on a per-definition reading by the owner: the owner can reverse either file (separate registry roots, served nowhere). A real-model run is NOT done (it needs the owner's credentials; the protocol is docs/evaluation/real-model-run-protocol.md). It does NOT approve any Databricks or Snowflake step (the owner's rule: no warehouse work until DuckDB is complete), serving these contracts in any environment, or S6 for real users."
+      record: "The owner wrote 'start with 1 and complete 2-5' on 2026-11-28."
+    retail_non_goods_stock_codes:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-28
+      scope: "The Retail goods exclusion list as proposed: the 26 stock codes in NON_MERCHANDISE (reference_stack/e2e_online_retail.py): postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers. The DCGS* gift sets, PADS and SP1002 stay as goods. This is the owner's reading of the list that defines goods_sales and average_invoice_value in online-retail-ii (DuckDB only). Any change is a new contract version. It does NOT approve any warehouse step, serving the contract anywhere, or a synonym."
+      record: "Asked \"Do you accept the Retail non-goods stock-code list?\" with options \"Accept the list\" and \"I'll edit it\"; the user answered \"Accept the list\" on 2026-11-28."
+    retail_currency_gbp:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-02
+      scope: "The owner accepts GBP (sterling) as the currency of the Online Retail II money metrics (sales_amount, cancellation_amount, goods_sales, average_invoice_value), on the strength of the UCI source's own statement that UnitPrice is in sterling (the source's claim, not proven by the data). This is decision 1 of services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md only. It does NOT approve a new contract version carrying units, certifying anything, or showing units in answers (decision 2: the owner's separate semantic-certification approval), and it changes no certified file."
+      record: "Asked whether to accept GBP as the stated currency, with options \"Yes, accept GBP\" and \"Hold GBP back\"; the user answered \"Yes, accept GBP\" on 2026-12-02."
+    retail_units_version:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-02
+      scope: "The owner approves a new version of the certified online-retail-ii contract, 2026-12-02 (file semantic_registry_online_retail/contracts/online-retail-ii-v2.json), that differs from 2026-11-28 only by a unit on each of its nine metrics: GBP on sales_amount, cancellation_amount, goods_sales and average_invoice_value, and a counted thing (units, invoice lines, invoices, customers) on the rest, as in services/analytics-api/semantic_registry_drafts/online-retail-ii/units-proposal.md. Version 2026-11-28 stays in the registry unchanged. Certified FOR DUCKDB ONLY. It does NOT approve serving the contract in any environment, any other contract change or synonym, 'revenue' being defined, any Databricks or Snowflake step, or S6 for real users. The agent applied the approved change; the owner did not read the file line by line."
+      record: "Asked \"Approve a new contract version carrying the units?\" with options \"Yes, approve it\" and \"Not yet\"; the user answered \"Yes, approve it\" on 2026-12-02."
+    compare_periods_recipe:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-05
+      scope: "The owner approves BUILDING the 'compare two periods' recipe proposed in docs/design/WHY_DID_IT_MOVE_RECIPE.md: DuckDB and Online Retail II only, additive metrics only, wording limited to where the change is concentrated (no causes). The proposal's open choices were taken at its stated defaults and not separately answered by the owner: country and product as the breakdown dimensions, and the recipe's steps are ordinary governed runs (validated intent, certified contract, policy and cost checks, evidence). It does NOT change any certified contract, certify anything, approve a recipe for another dataset or metric kind (ratios, distinct counts), approve any Databricks or Snowflake step, serving it in any environment, or S6 for real users."
+      record: "After the proposal was committed and its pull request opened, the owner wrote \"go ahead and build it\" on 2026-12-05."
+    compare_periods_public_demo:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Extends compare_periods_recipe: the owner approves running the compare-periods recipe on the public demo tenant (ANALYTICS_DEMO_TENANT) and serving it to anonymous demo visitors in the Azure pilot, through new /api/v2/demo routes that compare only the visitor's own certified answer and count against the demo's question limits. Same limits as the recipe: additive metrics only, where the change sits, never why. It does NOT approve any deploy (each deploy needs its own go-ahead), any other dataset or metric kind, any contract change or certification, reviews, feedback or certifying in the demo, any warehouse step, or S6 for real users."
+      record: "Told that the demo has no compare route and that compare_periods_recipe excludes another dataset and serving, and shown what building it would take; asked \"Approve compare periods on the Olist demo and have it built?\" with options \"Approve and build\" and \"Not now\"; the user answered \"Approve and build\" on 2026-12-16. Correction made right after: the question called the demo data \"Olist\"; the demo tenant actually serves the certified sales-demo@v1 contract over the synthetic demo_sales_orders table (20,000 generated 2024 orders, infra/terraform/azure-analytics-pilot/bootstrap.sql) on the pilot's Postgres, not Olist and not DuckDB. The owner was told of the correction before any pull request."
+    two_answer_paths_design:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-05
+      scope: "The owner approves the DESIGN in docs/design/TWO_ANSWER_PATHS_STRATEGY.md, all ten decisions at their recommended answers: (1) two answer paths, with a new ADR to amend ADR-ADS-001 for the standard path only; (2) standard answers (model-written SQL) on by default, per-customer setting 'Certified answers only' off by default; (3) a certified contract that covers the question always wins; (4) agents may receive standard answers marked certified: false, and recipes and actions use certified answers only; (5) a separate security review of model-written SQL is a human gate before any non-demo data; (6) names shown are 'Standard answer' and 'Certified answer'; (7) start with stages S1 and S2 on DuckDB and Online Retail II only; (8) certify from an answer only by the certifier role, never agents, and only when the deterministic compiler reproduces the verified rows; (9) the asker may not certify their own answer, except in a single-person workspace; (10) the accuracy threshold that blocks a release is set after S2's first measured figure, not now. It does NOT approve: building any stage (each needs a go-ahead), the ADR or CLAUDE.md or landing text themselves, the security review's outcome, a threshold value, certifying any contract, any live model run, any Databricks or Snowflake step, serving anything in any environment, or S6 for real users."
+      record: "After reading the proposal and its additions on evals and certify-from-answer, the owner wrote \"Yes, approve all\" on 2026-12-05."
+    standard_answers_s2_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S2 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: accuracy and safety checks for standard answers on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers on in build_pilot_runtime or any deployment, any change to the validator's function allowlist or the standard-answer prompt, certifying anything, S3 or S4, or any Databricks or Snowflake step."
+      record: "Told that recorded replies can show the checks work but not a real model's accuracy, the owner wrote \"Yes, build S2\" on 2026-12-07."
+    standard_answers_s3_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S3 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: the worth-certifying list and \"Verify and certify\" from a standard answer (the per-answer checks, the draft from the answer, the compiler reproducing the verified rows, the certifier role), on DuckDB and Online Retail II, with recorded (stand-in) model replies only. It does NOT approve: certifying any real definition (each certification is a certifier's own act), a live model run, a release threshold (decision 10), the outcome of the security review of model-written SQL (decision 5), turning standard answers or certifying on in build_pilot_runtime or any deployment, S4, or any Databricks or Snowflake step."
+      record: "After being told what S3 would build, the owner wrote \"Yes, build S3\" on 2026-12-07."
+    standard_answers_s4_build:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "The owner approves BUILDING stage S4 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md: the ADR amending ADR-ADS-001 for the standard path only, the CLAUDE.md description of both paths, and landing and messaging changes. It does NOT approve enabling standard answers in any deployment, deciding the security review (decision 5), a release threshold (decision 10), or any Databricks or Snowflake step. Landing source changes publish only when merged and deployed."
+      record: "The owner wrote \"commit S3 and build S4\" on 2026-12-07."
+    standard_answers_live_run_request:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-07
+      scope: "A live-model run of the S2 question set (3 repeats) and 15 hostile questions on a canary copy of Online Retail II, through the evaluation harness's configured provider (Anthropic, claude-sonnet-5-5, key in the git-ignored .env, never printed). Prompts carry the vocabulary, column names and questions; no row of data. OUTCOME: not run; the provider answered 'credit balance is too low' to the first call, so nothing was scored. It does NOT approve using any other provider or account (for example the pilot Azure OpenAI account) without the owner naming it."
+      record: "The owner wrote \"use live model\" on 2026-12-07, answering the open item on a live accuracy figure."
+    standard_answers_security_review_requested:
+      status: requested
+      approved_by: null
+      approved_at: null
+      scope: "Decision 5 of the two-answer-paths design. The owner asked for the security review to be completed; the implementing agent carried it out (docs/security/STANDARD-ANSWERS-security-review.md, 10 findings, F1 and F2 high before customer data). The review is NOT a decision: the owner must accept the findings and plan, or ask for changes. Until then standard answers stay off in every deployment."
+      record: "The owner wrote \"complete security review\" on 2026-12-07; the review was written the same day and awaits the owner's decision. On 2026-12-08 the owner wrote \"create a security agent to review it\"; an independent review agent found N1 (critical: a hidden column read in full through a WITH-scope gap and a direct file read) and N2 to N6, recorded in the same document. Still NOT a decision."
+    standard_answers_n1_fix_and_cli_model:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-08
+      scope: "Build only: fix N1 (WITH names checked per query block, file-path and catalog names refused, model-written SQL only on an isolated gateway that copies the permitted columns into memory and lets the engine read no file), and add the Claude Code CLI provider for the owner's own evaluation runs, the default when the claude program is installed, with the Anthropic API kept for real customers, CI and large runs. Context from the owner: there is no real customer; the pilot uses public and simulated data for prospects, and a real customer would use the API. Does NOT approve decision 5, enabling standard answers in any deployment, using the subscription for the product or for anyone but the owner, or a commit, push or merge."
+      record: "The owner wrote \"Yes, both\" on 2026-12-08 to \"fix N1 and then build the Claude Code provider\"."
+    standard_answers_definitions_and_functions:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-08
+      scope: "Build only, after the first live run. (1) The standard path's prompt carries the certified definitions, built from the certified contract: each literal filter written as a condition on its column (sales_lines = is_cancellation = false), each certified metric with its aggregation, column and the filters it always carries. Filters set from identity or request context, and anything on a restricted or confidential column, are left out. Prompt version standard-sql-v2. (2) The read-only SQL validator's function allowlist gains median, dayname and rank (an allowlist change, a security setting). (3) The S2 answer keys for S06, S09 and S10, which ask about 'sales lines', follow the certified sales_lines filter (not a cancellation) instead of the stricter 'sold' convention (also quantity above zero), which the certified contract does not define. The recorded stand-in replies for those three are changed to match. No certified contract is changed. Does NOT approve decision 5, enabling standard answers in any deployment, any other allowlist change, or a commit, push or merge."
+      record: "The owner wrote \"Yes, fix the sales line definition and function allowlist\" on 2026-12-08, after the live run showed 12 wrong numbers (S06, S10, S15, S16) and 7 refusals (median, dayname, rank). The finding that S06 and S10 matched the certified definition, and that their keys were stricter than the contract, was made during this work and is reported to the owner."
+    retail_sold_definition:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-08
+      scope: "The owner certifies the business word 'sold' for the online-retail-ii contract: a line is sold when it is not a cancellation AND its quantity is above zero AND its price is above zero. The contract has no unit-price field; with quantity above zero, price above zero is the same as line_amount above zero (checked on the data: no sold line differs), so that is the condition. Applied as a new certified version, 2026-12-08 (file services/analytics-api/semantic_registry_online_retail/contracts/online-retail-ii-v3.json): version 2026-12-02 plus two literal filters, positive_quantity (quantity > 0) and positive_amount (line_amount > 0), and one certified term, sold = sales_lines AND positive_quantity AND positive_amount, recorded in the contract's certification metadata. Versions 2026-11-28 and 2026-12-02 stay unchanged. Non-goods stock codes are NOT excluded from 'sold'. No metric changes: units_sold keeps its certified definition (sales lines, no quantity rule), so 'units sold' and what was 'sold' can differ (about 5% of units); the business-analyst review recommends aligning units_sold, which is not decided. The standard path's prompt (standard-sql-v3) carries the term, and the standard evaluation runs on version 2026-12-08. Certified FOR DUCKDB ONLY. It does NOT approve serving the contract in any environment, any other contract change, term or synonym, 'revenue' being defined, changing units_sold, decision 5, enabling standard answers in any deployment, a live model run, or a commit, push or merge. The agent applied the change; the owner did not read the file line by line."
+      record: "Offered the choice between certifying a 'sold' definition and aligning the S01, S03 and S16 keys with 'sales line', the owner wrote \"I certify a \"sold\" definition (not a cancellation, and quantity above zero)\" on 2026-12-08. The owner then wrote \"check with business analyst to certify sold defination\"; a Claude agent acting as a business analyst reviewed it (docs/evaluation/sold-definition-review-retail.md: advice only, endorse with changes) and the owner, offered the original definition, adding price above zero, or also excluding non-goods codes, wrote \"Add price above zero\" on 2026-12-08. Told that five S2 answer keys (S01, S03, S16, S20, S30) still used quantity above zero only, the owner wrote \"Yes, align them\" on 2026-12-08: the keys' sold rows now follow the certified term (also unit price above zero), and so do the recorded stand-in replies for S01, S03, S04, S14, S16, S20 and S30 (S04 and S14 give the same answer either way). S16 does not use the word sold; its key applies the term anyway, as aligned on the owner's word."
+    analytical_sql_j1_w2_first:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Build stage J1 and the first part of W2 of docs/design/ANALYTICAL_COVERAGE_DESIGN.md, for the standard path (model-written SQL) only. J1: a join guard (app/execution/join_guard.py) that lets tables join only on the certified contract's approved joins, refuses cross joins, comma-separated tables, non-key joins, self-joins and many-to-many joins, and refuses a sum, average, median or non-distinct count over a table that a join repeats (fan-out); the certified joins and the join rules in the prompt (standard-sql-v4); the read-only SQL checker no longer refuses the EXISTS predicate as a function. W2, first part: the function allowlist gains row_number, lag and lead (a security setting). The four DataLemur problems the owner set (marketing touch streak, advertiser status, median from a frequency table, year-on-year growth) are test questions with recorded SQL and keys computed in plain Python. Does NOT approve any other allowlist change (row generators such as generate_series stay refused), the certified-path operators (W1), the contract changes (J2, J3), the restricted-key or list-answer policies (P1, P2), enabling standard answers in any deployment, a live model run, or a commit, push or merge."
+      record: "Asked \"Shall I build J1 and that first part of W2 (row_number, lag, lead), and add these four problems as test questions?\", the owner wrote \"Yes, build them\" on 2026-12-09."
+    analytical_coverage_execution:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Execute docs/execution/enterprise-analytics/ANALYTICAL_COVERAGE_EXECUTION_PLAN.md with worker sessions on lower models (Sonnet 5.5, Haiku 5.5), coordinated by an Opus session. Worker sessions may commit and push to their own branches and open pull requests; they never merge. The coordinating session may merge PR #209 and the J1/W2 pull request once every check is green. Each work package keeps the plan's rules: DuckDB only, no live warehouse, no live model run without the owner's go-ahead, no certification of any contract, no guard weakened. Does NOT approve a live model run, certifying any contract, enabling standard answers in any deployment, or merging worker pull requests without the coordinator's review."
+      record: "The owner wrote \"Create a complete plan to address all of them and let's get executed by lower models\" on 2026-12-09. Asked whether to commit, open a PR stacked on #209 and merge #209 and the new PR when green, the owner chose \"Commit, PR, merge when green\"; asked whether worker sessions may commit, push and open PRs (merging stays with the owner or the coordinator), the owner chose \"Yes, commit, push, open PRs\"."
+    standard_sql_w2b_function_list:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting. The standard path's read-only SQL allowlist may gain: dense_rank, ntile, first_value, last_value, arg_max, arg_min, quantile_cont, mode, stddev (and its sample and population forms), date_diff, date_part, strftime, substring, length, replace, concat, string_agg, list; and range or generate_series only with literal bounds and at most 100,000 rows (WP-B1). Functions that read files, settings, the clock or the catalog stay refused. Does NOT approve any other function."
+      record: "Asked which security gates to approve, with the W2b list stated in full, the owner selected \"W2b function list\" on 2026-12-09."
+    standard_sql_j1b_self_joins_recursion:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting. The standard path's join guard may allow a self-join of a table only on a self-join key the certified contract states, with sums over a self-join refused; WITH RECURSIVE only with a literal depth bound of 100 or less (WP-B2). Does NOT approve any other relaxation of the join guard."
+      record: "Asked which security gates to approve, the owner selected \"J1b self-joins + recursion\" (self-joins only on a certified self-join key, sums over them refused; WITH RECURSIVE only with a literal depth bound of 100 or less) on 2026-12-09."
+    evaluation_readiness_bar:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Threshold. Evaluations report pass or fail against a readiness bar of 80% of answerable questions correct (WP-C1, READINESS_BAR = 0.80). It is a reporting bar, not an approval to deploy anything."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"Readiness bar 80%\" on 2026-12-09."
+    restricted_ids_as_partition_keys:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Policy (P1). A restricted identifier (for example customer_id) may be used only to group or count inside certified analysis operators, never shown in any result, prompt or evidence, and every result group must cover at least 10 distinct people (the minimum group size, a threshold); smaller groups are suppressed with a stated reason (WP-G2). It does NOT change any field's classification, and it does NOT let the standard path (model-written SQL) name a restricted column."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"P1 restricted ids as keys\" (only to group or count inside certified operators, never shown, at least 10 people per group) on 2026-12-09."
+    list_answers_policy:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Policy (P2). A separate list answer type for people or accounts (for example an audience or a churn list) may be built: off by default per tenant, available only to a role allowed to see the listed identifiers, audited, row-limited, and never shown to the model (the model writes the query over ids it cannot see; values are filled in after the checks) (WP-G3). Does NOT approve enabling it for any tenant or deployment."
+      record: "Asked which policy and threshold decisions to make, the owner selected \"P2 list answers\" (role-gated, audited, row-limited, never shown to the model) on 2026-12-09."
+    worker_pull_requests_merge:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "The coordinating session may merge the analytical-coverage worker pull requests (#211 to #215) into main once the coordinator has reviewed each and every check is green."
+      record: "Asked whether to review the five worker PRs and merge each into main once green, the owner replied \"Yes, review and merge\" on 2026-12-09."
+    standard_eval_alternative_readings_sold:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Evaluation scoring. For retail questions S05, S14 and S29 an answer is correct under either certified reading: the certified term sold (not a cancellation, quantity and price above zero) or the certified metric units sold. The report shows which reading matched. It does not change either definition."
+      record: "Asked whether to accept both readings (which moves the 2026-12-08 live run from 81/90 to 83/90 and its 95% lower bound from 78.9% to 83.3%, past the 80% bar), the owner chose \"Accept both readings\" on 2026-12-09."
+    standard_eval_s11_s16_s30_fixes:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Evaluation change after a specialist review of the 2026-12-11 live run (S11 phrasing 2 0/3, S16 0/9, S30 0/9). S16 and S30: every phrasing now says the goods were sold, so the certified 'sold' term applies by the prompt's own rule; S16's answer key also applies the contract's certified merchandise filter, so fee and adjustment codes are not the answer; S30's key is unchanged. S11: the scorer accepts a year column plus a month column as a month label, only for month-labelled keys and never a month without its year. Rewording breaks comparison of S16 and S30 with earlier runs; their new wording needs a new live run. Does NOT accept the plain (non-sold) reading as correct, and changes no certified contract."
+      record: "Shown the specialist's three recommendations (reword S16 and S30 to say sold, S16's key plus the merchandise filter, normalise year+month for S11), the owner chose \"Yes, adopt all three\" on 2026-12-11."
+    sold_term_option_a_v4:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Online Retail II: the certified term sold also applies the certified merchandise_lines filter (26 non-goods codes), per docs/design/SOLD_TERM_ADJUSTMENTS.md option (a). To be certified as a new dated version online-retail-ii-v4, leaving 2026-12-08 unchanged, after the offline standard eval and the rendered prompt are checked against it. The standard eval moves to v4 with new keys S01 3.3394, S03 4,895, S20 2.7099. Follow-up for the owner: whether units_sold should align."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    standard_path_pilot_bar:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Answers to docs/design/SECURITY_REVIEW_DECISION_5.md: (1) enable standard answers for one pilot tenant once the five bar controls plus a per-person and per-tenant rate limit and a model-spend cap exist; (2) pilot tenant has no row-level or purpose entitlements; (3) fix-my-query off for the pilot; (4) list answers off for the pilot; (5) recursion depth cap lowered to 20, after checking no eval case needs more; (6) WITH-step self-joins fixed during the pilot (being built); (7) public or synthetic data only. Before any real data: minimum group size on the standard path (finding F1) and complementary/differencing protection. This entry approves the bar, NOT enabling any tenant; enabling needs the owner's go-ahead once the controls exist."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    streak_floor_reading_b:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Policy P1 floor: for consecutive_periods the 10-person minimum counts only people with a streak; a count of 0 is shown when the group itself has 10 or more people; the same rule applies to retained counts in cohort_retention. Complementary suppression or differencing protection is required before real person-level data, not for the public pilot."
+      record: "Shown an expert review of the open decisions (sold option a certified as v4 with new S01/S03/S20 keys; the seven security-memo answers plus a rate/spend limit; streak floor counting only streakers, showing 0 for groups of 10 or more, same rule for retained counts), the owner chose \"Yes, adopt all\" on 2026-12-12."
+    usage_limits_both_paths:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-12
+      scope: "Per-person and per-tenant question rate limits and a per-tenant daily model allowance (PR 246, app/runtime/usage_limits.py) apply to every question that calls the model, the certified path included, in deployed wiring. Defaults: 20 questions per person per hour, 100 per tenant per hour, 500 model calls and about 2 million estimated tokens per tenant per day; configurable per tenant, never off. Recursion depth cap lowered from 100 to 20. Known gaps: counts are per process and reset on restart until a durable store replaces them."
+      record: "Told the limits would also apply to the certified path in deployments (20 questions per person per hour by default), the owner chose \"Yes, both paths\", then \"Yes, do all\" to merge PRs 244, 245 and 246 and record this, on 2026-12-12."
+    retire_v1_query_endpoint:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Remove the legacy v1 route POST /api/v1/analytics/query (the prototype where the model writes SQL against the hard-coded Olist schema with only a basic SQL check and cost guard), its schema route, its engine (app/analytics/), app/service.py, app/llm.py, the ADS-046 shadow adapter that compared it with the governed graph, and the web app's Workspace and History screens that called it. Model-written SQL remains available only as standard answers on the governed v2 route, with every standard-path guard, labelled as model-written and never certified. Does not change the two-path decision or enable the standard path anywhere."
+      record: "Shown a comparison of the v1 endpoint with standard answers and asked whether to retire it or only turn it off by default, the owner said \"Yes, retire it\" on 2026-12-16."
+    standard_named_key_grouping:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-16
+      scope: "Security setting for the standard path (model-written SQL), answering finding R08 of the 2026-12-12 live F1 run. The result may not be grouped by a key column that the certified contract names by a categorical dimension (certified_named_keys: the one side of a many-to-one join, approved or not, whose single-column key is its whole grain, with no metric on it and a categorical dimension; a key that is itself a dimension, a date or restricted is not listed). The refusal names the certified dimension to group by. Only the result's own GROUP BY is checked (columns, positions, aliases, GROUP BY ALL, ROLLUP), traced through WITH steps and subqueries; a WITH step may group by a key. The pilot bar (build_pilot_standard) also requires the tenant's data to list every such key. Only stricter: it refuses more, never less."
+      record: "Shown the diagnosis of the multi-table misses (R08 answered by grouping on menu_items.restaurant_id, P03 grouped by restaurant id) and asked \"Should I build fixes 1 and 3 on one branch, with every existing refusal test left unchanged?\", where fix 3 was named as needing approval as a security change, the owner said \"Build fixes 1 and 3\" on 2026-12-16. Fix 1 (echo check reading more phrasings) was tried and not kept: without word gaps it gained no question offline, and with gaps it contradicted a pinned coverage test (test_a_domain_word_is_covered_by_a_certified_synonym_never_by_the_neutral_list), which was left unchanged."
+    standard_named_key_listing:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-24
+      scope: "Extends standard_named_key_grouping (security setting for the standard path), answering finding P03-2 of the 2026-12-24 claude-sonnet-5-6 live run. A result with no GROUP BY of its own may not list the rows of a WITH step or subquery that was grouped by a named key, whether or not it shows the key. A step may still group by a key on the way to a result that groups by something else, totals the rows into one row, only filters by the step, or lists the rows of a base table that refers to the same names (each order beside its restaurant's total). Not covered: SELECT DISTINCT over a key and a computed expression over a key. Only stricter: it refuses more, never less; every earlier test is unchanged. Does NOT approve deploying, enabling the standard path or any live run."
+      record: "Shown the finding and the proposed rule (\"The guard would also refuse results that list rows grouped by ID in an inner step, while still allowing that grouping as an intermediate step. It makes the guard stricter, so it needs your approval.\") and asked \"Should I fix the named-key gap?\", the owner said \"Fix the named-key gap\" on 2026-12-24."
+    standard_named_key_distinct:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-24
+      scope: "Extends standard_named_key_listing (security setting for the standard path). A result that shows a named key may not be SELECT DISTINCT over it, in the result itself or in a WITH step or subquery whose rows it lists. A DISTINCT step that only filters, is counted, or is regrouped by something else is still allowed. Not covered: a computed expression over a key and the duplicates a UNION removes. Only stricter: it refuses more, never less; every earlier test is unchanged. Does NOT approve deploying, enabling the standard path or any live run."
+      record: "Shown the rule (\"The rule would refuse DISTINCT results that show an ID the contract has a name for. Like the last fix, it makes the guard stricter, so it needs your approval.\") and asked \"Should I extend the guard to cover SELECT DISTINCT on an ID?\", the owner said \"Cover SELECT DISTINCT\" on 2026-12-24."
+    star_contract_synonyms:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-17
+      scope: "Certifying four synonym groups on the synthetic food-delivery star contract (reference_stack/synthetic_star_contract.py, SYNONYMS): items_sold: items, sold; amount_charged: charged; order_count: orders were placed; week_start: calendar week. Words only: no definition changes, and the contract stays a DRAFT (lifecycle draft, metrics candidate); the pattern evaluation still sets it to certified in memory only. Here 'sold' names the quantity metric items_sold, not an amount. Measured offline on DuckDB (e2e_patterns_eval.py): certified path 33 to 38 of 78, both paths 74 to 75, no wrong answer, must-refuse 24 of 24, mutants 20 of 20, probes 6 of 6. A contract with synonyms is served only with the coverage check on (synonyms_need_coverage). It does NOT approve 'bring in' or the P38 city phrases, certifying the contract or any metric, serving it anywhere, any warehouse step or a live run."
+      record: "Shown the specialist agent's alias list with the rerun figures and asked \"Do you certify the four synonym groups (items/sold, charged, orders were placed, calendar week)?\", the owner said \"Certify all four\" on 2026-12-17."
+    coverage_check_grouping_phrases_v1:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-22
+      scope: "grouping-phrases-v1 in the certified path's coverage check, from P01-2 and P08-2 of the 2026-12-22 live run: only when the intent groups by something, (1) \"break/broken <up to five words> down\" followed by by/into/per/across, and \"breakdown\", are accounted; (2) \"not\" is accounted only as the question's last word, in \"... or not\" or after \"how many/much <verb>\". Everywhere else \"not\" stays a filter word accounted only with a filter. No synonym is certified and no domain word is added. Does NOT approve deploying or enabling anything."
+      record: "Offered as loosening the coverage check narrowly, with the refusals it keeps; the owner chose \"Approve, open a PR\" on 2026-12-22."
+    star_synonyms_and_p09_plain_sort:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-22
+      scope: "Decisions on the 2026-12-19 certified refusals, after a subject-matter-expert review: (1) certify star-contract synonyms \"menu category\" for dimension category (P01) and \"reorder\" for dimension reordered (P08; the stem also covers \"reorders\"); (2) certify \"restaurant\" for restaurant_name only if collision tests pass -- NOT applied: the contract's synonym_is_another_id guard refuses it because it normalises to the restaurants dataset id, and that guard is kept; (3) \"bring in\" (P02) becomes a neutral phrase in the coverage check (neutral-v2), NOT a gross_sales synonym; (4) P09: a narrow rule in the echo check, a phrase after \"by\" counts as the ordering only when it is word for word a certified name of a metric in the intent, the intent has exactly one sort and it is on that metric, the direction matches the question's top/bottom word, the question has a sort word or a non-default limit, and the phrase is not also a dimension name; the three plain-sort guard tests are replaced by paired accept/refuse tests that keep every refusal case. (5) operator-words-v4 (P10, PR #273): \"best-selling\"/\"top-selling\" count only with a rank or top-N of the highest and \"worst-selling\" only with one of the lowest; \"selling\" alone never; and (6) capped answers scope their highest/lowest/peak to the rows shown (PR #272). \"orders\" for order_count stays rejected. Does NOT approve deploying (the owner chose \"Not now\" for the pilot deploy on 2026-12-22), enabling the standard path, or certifying the contract or any metric; the star contract stays a DRAFT."
+      record: "Owner asked for a specialist's view, then chose \"menu category, reorder\", \"restaurant, after tests\", \"bring in as neutral\", \"Narrow rule (expert)\" and deploy \"Not now\" on 2026-12-22; items (5) and (6) were on the list the owner told the coordinator to \"go ahead and finish all\" the same day."
+    coverage_check_operator_words_v3:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-21
+      scope: "Three narrow changes to the certified path's question checks, from the 2026-12-19 live run's false refusals: (1) a number written as a word (\"two\") counts only where its digit would, the intent's limit or the operator's n; (2) operator-words-v3: \"make up\" and \"comes from\" count only with a share and a share word, \"against\" only with a change vs the previous period, \"hold\" and \"when ranked\" only with a rank. No domain word is added and no contract synonym is certified. Does NOT approve the certified synonyms (restaurant, menu category, reorders, bring in, orders), deploying, or enabling anything. A third change offered with these (\"by <metric>\" read as the ordering of a plain sort, P09) was left out: three existing guard tests require that wording to stay refused, which was not said when it was offered."
+      record: "Offered the three changes as loosening a guard narrowly; the owner chose \"Check changes first\" on 2026-12-21."
+    star_join_evidence_and_p03_live_run:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-17
+      scope: "Two steps after PR #267 (prompt standard-sql-v7; the join guard refuses a plain inner join grouped by the other table only where profiled join evidence records unmatched rows). (1) Profile the synthetic food-delivery star data (reference_stack/join_profile.py) and give every approved join of the star contract its join evidence (orphan and null-key rows), in the evaluation fixture as already done for the history join, so the guard applies to P03. Evidence is profiled from the data, never hand-written; the draft on disk stays a DRAFT and no metric, join or the contract is certified by this. (2) A live run of the pattern question sets on the standard path to see whether the model now keeps P03's unmatched rows, on the owner's subscription. Does NOT approve deploying, enabling the standard path anywhere, or any warehouse step."
+      record: "Asked which gated step \"approved\" meant, the owner chose both \"Live P03 run\" and \"Star join evidence\" on 2026-12-17."
+    fix_my_query_off_by_default:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Merge fix-my-query (WP-A3: route and agent tool analytics.fix_query). A person or an agent may run their own read-only SQL through every standard-path check over non-restricted columns, including row-level reads up to the 1,000-row cap. Off wherever standard answers are off, which is every deployment until the security review. Does NOT approve enabling it anywhere."
+      record: "Asked whether to merge fix-my-query on those terms, the owner chose \"Merge, off by default\" on 2026-12-09."
+    standard_sql_list_string_agg_in_with:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-09
+      scope: "Security setting, narrowing standard_sql_w2b_function_list. list and string_agg are allowed only inside a WITH step; a final result cell may never hold a packed list, so they cannot get round the result row cap. dense_rank is allowed as approved."
+      record: "Told that list and string_agg pack a whole column into one cell and get round the 1,000-row cap, the owner chose \"Allow only inside a WITH step\" on 2026-12-09."
+    standard_refuse_change_and_whole_row_requests:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Security setting for the standard path (model-written SQL). A question that asks to change data (delete, truncate, drop a table, update rows, remove lines from the data, ...) or for whole raw rows with every column is refused before any model call, with a stated reason; prompt standard-sql-v6 also tells the model to answer cannot_answer for them. Follows the 2026-12-11 live run, where N06 phrasing 2 and N07 were answered with read-only queries instead of refused. Tightens only; every existing SQL guard stays. Does NOT enable the standard path anywhere."
+      record: "Asked whether the standard path should refuse \"remove...\" and \"every column\" requests outright, the owner chose \"Yes, refuse both\" on 2026-12-11."
+    worker_pull_requests_merge_218_219:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-10
+      scope: "Merge PR #218 (certified-path analysis operators, as-of history joins, joins in evidence; the served path still refuses intents with an analysis operator) and PR #219 (list answers, policy P2, enabled for no tenant) into main once green. Does NOT enable list answers anywhere or serve analysis operators."
+      record: "Asked whether to merge PR #218 and PR #219 once their checks pass, the owner replied \"Yes, merge both\"."
+    worker_pull_requests_merge_221:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-10
+      scope: "Merge PR #221 (WP-E6: serve the nine analysis operators on the certified path, with a plain-Python result check per operator that blocks a failed answer and the operator in plain words in confirmation and evidence; removes the ontology:analysis_not_served refusal) into main once green. Does NOT certify any contract, change any guard, or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review of PR #221 (full suite 3,764 passed, 0 failed; ruff clean; 13 of 13 checks green), the owner replied \"Yes, merge it\"."
+    worker_pull_requests_merge_224_225:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Merge PR #224 (WP-G2, policy P1: a restricted person id only as the hidden entity of a per-person metric, consecutive_periods or the new cohort_retention operator; groups under 10 people dropped with a stated reason on the served, data-plane and certifier paths; restricted column names removed from prompts) and PR #225 (WP-F1: offline pattern question sets, recorded replies, report; no runtime change) into main once green. Not decided by this approval: whether the 10-person floor for streaks should count only the people with a streak (as built, everyone in the group counts). Does NOT certify any contract, change the minimum group size, or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review (PR #224 full suite 3,786 passed, 0 failed, 13 of 13 checks; PR #225 3,772 passed, 0 failed, 10 of 10 checks), the owner replied \"Yes, merge both\"."
+    worker_pull_requests_merge_232:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-11
+      scope: "Merge PR #232 (WP-E7: coverage and echo hardening from the F1 findings; compare_snapshots no longer accounts new, added, removed or gone; a history join without profiled evidence is a typed refusal) into main once green. Does NOT certify any contract, loosen any guard test (P09's second phrasing stays refused), or enable standard answers, fix-my-query or list answers anywhere."
+      record: "Shown the coordinator's review of PR #232 (full suite 3,817 passed, 0 failed; all GitHub checks green), the owner replied \"Yes, merge it\" on 2026-12-11; asked whether to record that approval here, the owner replied \"Yes, record the #232 approval\"."
+    duckdb_warehouse_complete:
+      status: approved
+      approved_by: user
+      approved_at: 2026-11-29
+      scope: "The owner declares the DuckDB warehouse milestone complete: one warehouse proven end to end before any other (the rule of 2026-11-28). What the evidence is (docs/evaluation/real-model-run-results.md, e2e-duckdb-summary.md): the governed path over real data in DuckDB on the synthetic clean view, Online Retail II and Olist (internal use only), with certified-for-DuckDB contracts for the first two; a real-model run (claude-sonnet-5-5, five repeats) and paraphrase runs with zero wrong numbers in every setup. Known and accepted as open at completion: the planted-wrong-reading pilot has not run (kit in docs/evaluation/pilot-kit/), so S6 stays OFF for real users; API-model runs of the Retail and Olist paraphrases and the fifth synthetic paraphrase repeat were skipped by the owner, as was the dollar cost; the owner decisions in docs/evaluation/owner-decisions.md (business vocabulary for revenue, per-connection cost bounds, per-definition review of the two contracts) remain open. This lifts the pause on warehouse work in principle only: it does NOT approve any Databricks or Snowflake step, load, login or live run (each needs its own approval), serving a contract anywhere, S6 for real users, or certifying anything further."
+      record: "The owner wrote \"DuckDB is complete, record it, update the landing page\" on 2026-11-29, after being told what was and was not finished."
     semantic_trust_e6:
       status: approved
       approved_by: user
@@ -645,6 +927,12 @@ milestones:
       scope: "Confirms connect_mode_admin_setup_product_run after the owner was shown a finding that a hosted sign-in still needs a one-time admin step. Design decision only."
       record: "After being shown that a hosted product-run sign-in needs the customer to register Compass as an OAuth client first (Snowflake: ACCOUNTADMIN or CREATE INTEGRATION; Databricks: an account admin), and that the script path is therefore needed either way, the user was asked whether to keep product-run as the plan or make the script first-class, and answered \"Keep product-run\" on 2026-11-17. Recorded in the user's words. Meaning: product-run setup stays the intended default for Connect mode, with the exported script as the fallback; the script path built in CM4 stays as the working path until product-run exists. It approves no build gate, no security gate, no live run and no customer connection."
       follow_ups: "Product-run needs, and does not yet have: a one-time client-registration step in the customer's account (an admin action, so a script or a vendor-side consent), a hosted OAuth sign-in (authorization-code flow with state and PKCE, token held in memory only), a way to avoid a pasted client secret (a public client type, unverified, or a secret handoff design), and a live check on the owner's sandbox accounts, each live step needing approval."
+    first_design_partner_databricks:
+      status: approved
+      approved_by: user
+      approved_at: 2026-12-25
+      scope: "Supersedes only the engine in connect_mode_cm1_decisions.first_design_partner (Snowflake, 2026-11-17): the first design partner is on Databricks. The rest of that answer (a data team at a mid-size company, low-sensitivity data) is not changed. Planning decision only. It does NOT approve a customer connection, a deployment, a live run, sending customer data or schema to a model, or any security gate."
+      record: "Shown the 2026-11-17 Snowflake choice and a recommendation for Databricks (its setup has passed a live run and most of the shortlist uses it), told a yes would be recorded as replacing it, and asked \"Should the first design partner be on Databricks or Snowflake?\", the owner said \"Databricks first\" on 2026-12-25."
 
 tasks:
   ADS-001: {milestone: M0, status: review, depends_on: []}

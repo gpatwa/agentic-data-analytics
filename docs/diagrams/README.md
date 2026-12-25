@@ -8,6 +8,7 @@ the diagrams without installing project tooling.
 |---|---|---|
 | `agentic-data-stack.architecture.json` | `agentic-data-stack-system.html` | High-level system boundaries and guided views |
 | `agentic-data-stack-request.workflow.json` | `agentic-data-stack-request.html` | Request graph, trust gates, execution paths, and reviewed improvement loop |
+| `question-to-certified-answer.workflow.json` | `question-to-certified-answer.html` | One-screen story of the governed path for technical buyers: the model only reads, certified checks, deterministic execution, stops and reviews |
 
 Run these commands from the repository root:
 
@@ -17,7 +18,7 @@ make architecture-build
 ```
 
 `architecture-check` requires every source to pass Archify's `showcase`
-profile. `architecture-build` also regenerates both standalone HTML files. Do
+profile. `architecture-build` also regenerates every standalone HTML file. Do
 not edit generated HTML directly.
 
 For a local browser containment and screenshot pass, run:
@@ -34,7 +35,7 @@ The wrapper pins Archify to commit
 `5769acefcc2ebd696a4f9ed3ac9cb6cca1d75c70`, verifies the checkout, installs
 the upstream lockfile with lifecycle scripts disabled, and caches it under
 `.cache/archify`. Updating that revision is an explicit dependency change and
-requires rebuilding and visually reviewing both artifacts.
+requires rebuilding and visually reviewing every artifact.
 
 ## Ownership
 

@@ -1,6 +1,7 @@
 // Pure workflow logic for the governed analytics UI (ADS-047): API client, state mapping,
 // client-side claim grounding, chart spec, trace, and replay verification. No React here.
 
+import type { Comparison, ComparisonPlan } from './compare';
 import type {
   AnswerOutcome,
   Claim,
@@ -129,6 +130,37 @@ export const clarify = (
         : { purpose: config.purpose, ambiguity_code: ambiguityCode, selected_id: selectedId },
     ),
   }).then(parse);
+
+/** Plain-words reasons for "this is wrong", each a reason code the server accepts. */
+export const FEEDBACK_REASONS: { code: string; label: string }[] = [
+  { code: 'wrong_metric', label: 'It used the wrong measure' },
+  { code: 'wrong_filter', label: 'It filtered on the wrong thing' },
+  { code: 'wrong_time_range', label: 'It used the wrong time period' },
+  { code: 'wrong_grain', label: 'It grouped the wrong way' },
+  { code: 'missing_context', label: 'It missed something I meant' },
+  { code: 'stale_data', label: 'The data looks out of date' },
+  { code: 'unclear_explanation', label: 'The explanation is unclear' },
+  { code: 'other', label: 'Something else' },
+];
+
+/** Record a person's verdict on one finished run. The server binds it to the run's sealed evidence; it changes nothing by itself. A 'correct' verdict carries reason 'other' (the server's rule). */
+export const sendFeedback = (
+  config: GovernedConfig,
+  runId: string,
+  verdict: 'correct' | 'incorrect',
+  reasonCode: string,
+  note: string,
+  key: string,
+  doFetch: Fetch = fetch,
+) =>
+  doFetch(`${base(config)}/runs/${encodeURIComponent(runId)}/feedback`, {
+    method: 'POST',
+    headers: headers(config, { 'Idempotency-Key': key }),
+    body: JSON.stringify({ purpose: config.purpose, verdict, reason_code: verdict === 'correct' ? 'other' : reasonCode, ...(note.trim() && verdict === 'incorrect' ? { note: note.trim().slice(0, 2000) } : {}) }),
+  }).then(async (response) => {
+    if (!response.ok) throw new ApiError(response.status, `http_${response.status}`);
+    return response.json() as Promise<{ feedback_id: string; created: boolean }>;
+  });
 
 export const decideReview = (
   config: GovernedConfig,
@@ -332,3 +364,74 @@ export function verifyReplay(original: RunResponse, replay: RunResponse): Replay
     ? { verified: true, message: 'Replay verified: same run and identical result fingerprint.' }
     : { verified: false, message: 'Replay returned a different result fingerprint.' };
 }
+
+/** True when the chosen option on a "did you mean this?" question is the negative one ("No, that is not what I meant"), so the screen can say nothing was run instead of showing the refusal alone. */
+export function declinedReading(response: RunResponse | null, selectedId: string): boolean {
+  const outcome = response?.outcome;
+  if (!outcome || outcome.outcome !== 'clarify') return false;
+  return outcome.questions.some((question) => question.choices.some((c) => c.id === selectedId && /^no\b/i.test(c.label)));
+}
+
+/** "I read this as: X. Is that what you meant?" -> "X", but only when the chosen option is the affirmative one; otherwise nothing (no reading was confirmed). */
+export function confirmedReading(response: RunResponse | null, selectedId: string): string | null {
+  const outcome = response?.outcome;
+  if (!outcome || outcome.outcome !== 'clarify') return null;
+  for (const question of outcome.questions) {
+    const choice = question.choices.find((c) => c.id === selectedId);
+    if (!choice || !/^yes\b/i.test(choice.label)) continue;
+    const match = /^I read this as:\s*(.*?)\.?\s*Is that what you meant\?\s*$/s.exec(question.prompt);
+    if (match && match[1].trim()) return match[1].trim();
+  }
+  return null;
+}
+
+const recipeFailure = async (response: Response): Promise<never> => {
+  let code = `http_${response.status}`;
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    const detail = body.detail;
+    if (typeof detail === 'string') code = detail;
+    else if (detail && typeof detail === 'object' && typeof (detail as { code?: unknown }).code === 'string') code = (detail as { code: string }).code;
+  } catch {
+    /* non-JSON error body: keep the status code */
+  }
+  throw new ApiError(response.status, code);
+};
+
+/** The demo fixes the purpose on the server and refuses a body that names one. */
+const recipeBody = (config: GovernedConfig, runId: string) =>
+  JSON.stringify(config.demoVisitor ? { run_id: runId } : { purpose: config.purpose, run_id: runId });
+
+/** What "compare with the period before" would cover, for the person to confirm. Runs nothing. */
+export const planComparison = (config: GovernedConfig, runId: string, doFetch: Fetch = fetch) =>
+  doFetch(`${base(config)}/recipes/compare-periods/plan`, {
+    method: 'POST',
+    headers: headers(config),
+    body: recipeBody(config, runId),
+  }).then(async (response) => (response.ok ? (response.json() as Promise<ComparisonPlan>) : recipeFailure(response)));
+
+/** Run the confirmed comparison: ordinary governed runs for the earlier period and each breakdown, then arithmetic over their verified rows. */
+export const runComparison = (config: GovernedConfig, runId: string, key: string, doFetch: Fetch = fetch) =>
+  doFetch(`${base(config)}/recipes/compare-periods`, {
+    method: 'POST',
+    headers: headers(config, { 'Idempotency-Key': key }),
+    body: recipeBody(config, runId),
+  }).then(async (response) => (response.ok ? (response.json() as Promise<Comparison>) : recipeFailure(response)));
+
+/** Turn a failed comparison call into an error whose message is plain words (the session is not affected). */
+export const comparisonFailure = (failure: unknown): never => {
+  throw new Error(failure instanceof ApiError ? (COMPARISON_MESSAGES[failure.code] ?? MESSAGES[failure.code] ?? 'The comparison could not be made.') : errorMessage(failure));
+};
+
+/** Plain words for why a comparison could not be offered. */
+export const COMPARISON_MESSAGES: Record<string, string> = {
+  needs_a_period: 'This question has no period to compare. Ask for a total over a period first, such as a month.',
+  needs_a_single_total: 'Ask for one total over a period first. The comparison adds the breakdowns itself.',
+  one_metric_only: 'A comparison covers one measure at a time.',
+  metric_not_additive: 'This measure cannot be compared by adding up rows (an average, a ratio or a distinct count), so no comparison is offered.',
+  period_not_day_aligned: 'The period must start and end at midnight so the earlier period can be the same length.',
+  step_not_answered: 'One of the comparison steps was not answered, so no comparison is shown.',
+  human_required: 'A person must confirm a comparison.',
+  contract_not_certified: 'The definitions behind this answer are not certified, so no comparison is offered.',
+  run_not_answered: 'Only an answered question can be compared.',
+};

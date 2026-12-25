@@ -17,9 +17,7 @@ class Settings(BaseSettings):
     ANALYTICS_CONTROL_DB_URL: str | None = None
     ANALYTICS_SEMANTIC_REGISTRY_PATH: str = str(Path(__file__).resolve().parent.parent / "semantic_registry")
     DATABASE_URL: str | None = None
-    ANALYTICS_QUERY_TIMEOUT: int = 10
     ANALYTICS_MAX_ROWS: int = 1_000
-    ANALYTICS_DEMO_MODE: bool = False
 
     ANALYTICS_LLM_MODEL: str = "gpt-4o-mini"
     ANALYTICS_LLM_BASE_URL: str | None = None
@@ -27,14 +25,15 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = None
 
     ANALYTICS_API_KEY: str | None = None
-    # The legacy v1 query endpoint runs model-written SQL without an identity. Off in production unless explicitly enabled.
-    ANALYTICS_V1_ENABLED: bool | None = None
     # ---- governed v2 runtime (pilot wiring) ----
     ANALYTICS_V2_ENABLED: bool = False
     ANALYTICS_V2_CONTRACTS: str = ""  # comma-separated certified contracts, id@version, one per analytics tenant
     ANALYTICS_MIGRATE_ON_START: bool = True
     ANALYTICS_INTENT_COVERAGE_TENANTS: str = ""  # comma-separated tenants (or *) whose questions must be fully covered by the interpreted request; empty is off
     ANALYTICS_INTERPRETATION_CONFIRM_TENANTS: str = ""  # S6: tenants whose requesters are asked to confirm a reading when only the wording check fails (humans only); empty is off
+    # Pilot bar: request rate and model-spend limits per person and tenant (app.runtime.usage_limits). Empty uses the conservative defaults;
+    # JSON {"default": {...}, "tenants": {"<tenant>": {...}}} sets them. There is no "off".
+    ANALYTICS_USAGE_LIMITS: str = ""
     ANALYTICS_REFUSAL_BACKLOG_ENABLED: bool = False  # E3: count coverage refusals by salted word hash (never a word); off by default
     ANALYTICS_REFUSAL_BACKLOG_KEY: str | None = None  # secret, at least 32 bytes; a per-tenant salt is derived from it; required when the backlog is enabled
     # ---- Connect mode on Databricks (a customer's own warehouse; off by default) ----
@@ -121,7 +120,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-
-
-def v1_enabled(config: "Settings") -> bool:
-    return config.ANALYTICS_V1_ENABLED if config.ANALYTICS_V1_ENABLED is not None else config.ENV != "prod"

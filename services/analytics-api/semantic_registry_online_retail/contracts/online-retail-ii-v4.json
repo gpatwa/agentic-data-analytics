@@ -1,0 +1,724 @@
+{
+  "contract": {
+    "contract_version": "v1",
+    "datasets": [
+      {
+        "description": "One row per invoice line, real UK retail transactions 2009 to 2011.",
+        "display_name": "Invoice lines",
+        "id": "lines",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "physical_name": "online_retail_ii",
+        "source_asset_id": "orii.lines"
+      }
+    ],
+    "dimensions": [
+      {
+        "dataset_id": "lines",
+        "dimension_type": "categorical",
+        "display_name": "Country",
+        "entity_id": "line",
+        "field_id": "lines.country",
+        "id": "country",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "lines",
+        "dimension_type": "temporal",
+        "display_name": "Invoice date",
+        "entity_id": "line",
+        "field_id": "lines.invoice_ts",
+        "id": "invoice_date",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      },
+      {
+        "dataset_id": "lines",
+        "dimension_type": "categorical",
+        "display_name": "Product",
+        "entity_id": "line",
+        "field_id": "lines.description",
+        "id": "product",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      }
+    ],
+    "domain": "retail",
+    "entities": [
+      {
+        "dataset_id": "lines",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "line",
+        "owner_ids": [
+          "team.semantic-owners"
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "lines",
+        "id": "lines.row_id",
+        "physical_name": "row_id"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "lines",
+        "id": "lines.invoice_no",
+        "physical_name": "invoice_no"
+      },
+      {
+        "classification": "internal",
+        "data_type": "integer",
+        "dataset_id": "lines",
+        "id": "lines.quantity",
+        "physical_name": "quantity"
+      },
+      {
+        "classification": "internal",
+        "data_type": "timestamp",
+        "dataset_id": "lines",
+        "id": "lines.invoice_ts",
+        "physical_name": "invoice_ts"
+      },
+      {
+        "classification": "internal",
+        "data_type": "decimal",
+        "dataset_id": "lines",
+        "id": "lines.line_amount",
+        "physical_name": "line_amount"
+      },
+      {
+        "classification": "restricted",
+        "data_type": "string",
+        "dataset_id": "lines",
+        "id": "lines.customer_id",
+        "physical_name": "customer_id"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "lines",
+        "id": "lines.country",
+        "known_values": [
+          "Australia",
+          "Austria",
+          "Bahrain",
+          "Belgium",
+          "Bermuda",
+          "Brazil",
+          "Canada",
+          "Channel Islands",
+          "Cyprus",
+          "Czech Republic",
+          "Denmark",
+          "EIRE",
+          "European Community",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hong Kong",
+          "Iceland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Korea",
+          "Lebanon",
+          "Lithuania",
+          "Malta",
+          "Netherlands",
+          "Nigeria",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "RSA",
+          "Saudi Arabia",
+          "Singapore",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Thailand",
+          "USA",
+          "United Arab Emirates",
+          "United Kingdom",
+          "Unspecified",
+          "West Indies"
+        ],
+        "physical_name": "country"
+      },
+      {
+        "classification": "internal",
+        "data_type": "boolean",
+        "dataset_id": "lines",
+        "id": "lines.is_cancellation",
+        "physical_name": "is_cancellation"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "lines",
+        "id": "lines.description",
+        "physical_name": "description"
+      },
+      {
+        "classification": "internal",
+        "data_type": "string",
+        "dataset_id": "lines",
+        "id": "lines.stock_code",
+        "physical_name": "stock_code"
+      }
+    ],
+    "filters": [
+      {
+        "dataset_id": "lines",
+        "field_id": "lines.is_cancellation",
+        "id": "sales_lines",
+        "literal_value": false,
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "lines",
+        "field_id": "lines.is_cancellation",
+        "id": "cancellation_lines",
+        "literal_value": true,
+        "operator": "equals",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "lines",
+        "field_id": "lines.stock_code",
+        "id": "merchandise_lines",
+        "literal_value": [
+          "POST",
+          "DOT",
+          "M",
+          "m",
+          "C2",
+          "C3",
+          "D",
+          "S",
+          "BANK CHARGES",
+          "ADJUST",
+          "ADJUST2",
+          "AMAZONFEE",
+          "CRUK",
+          "B",
+          "TEST001",
+          "TEST002",
+          "GIFT",
+          "gift_0001_10",
+          "gift_0001_20",
+          "gift_0001_30",
+          "gift_0001_40",
+          "gift_0001_50",
+          "gift_0001_60",
+          "gift_0001_70",
+          "gift_0001_80",
+          "gift_0001_90"
+        ],
+        "operator": "not_in",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "lines",
+        "field_id": "lines.quantity",
+        "id": "positive_quantity",
+        "literal_value": 0,
+        "operator": "greater_than",
+        "value_source": "literal"
+      },
+      {
+        "dataset_id": "lines",
+        "field_id": "lines.line_amount",
+        "id": "positive_amount",
+        "literal_value": 0,
+        "operator": "greater_than",
+        "value_source": "literal"
+      }
+    ],
+    "id": "online-retail-ii",
+    "joins": [],
+    "metadata": {
+      "certification": {
+        "engine_note": "physical names are the local DuckDB table names; another engine needs a new version with its own names",
+        "evidence": "real data, 1,067,371 lines: goods sales and average invoice value equal independent numbers through the governed path (docs/evaluation/e2e-duckdb-summary.md)",
+        "metric_notes": {
+          "average_invoice_value": "Sales amount over sales invoices, both on sales lines. Postage and other non-goods lines are included; cancellations are not.",
+          "cancellation_amount": "The (negative) value of cancellation lines.",
+          "customers": "Distinct customers; lines without a customer id are not counted.",
+          "distinct_invoices": "Distinct invoice numbers, cancellations included.",
+          "goods_sales": "Sales-line amount for goods only: postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, test rows and gift vouchers are excluded.",
+          "invoice_lines": "Every line in the data, sales and cancellations.",
+          "sales_amount": "Quantity times unit price over sales lines; cancellation lines are excluded.",
+          "sales_invoices": "Distinct invoices that have at least one sales line; cancellation lines are excluded.",
+          "units_sold": "Units on sales lines; cancellation lines are excluded."
+        },
+        "non_merchandise_stock_codes": [
+          "POST",
+          "DOT",
+          "M",
+          "m",
+          "C2",
+          "C3",
+          "D",
+          "S",
+          "BANK CHARGES",
+          "ADJUST",
+          "ADJUST2",
+          "AMAZONFEE",
+          "CRUK",
+          "B",
+          "TEST001",
+          "TEST002",
+          "GIFT",
+          "gift_0001_10",
+          "gift_0001_20",
+          "gift_0001_30",
+          "gift_0001_40",
+          "gift_0001_50",
+          "gift_0001_60",
+          "gift_0001_70",
+          "gift_0001_80",
+          "gift_0001_90"
+        ],
+        "profiling_evidence": {
+          "lines.country": {
+            "distinct": 43,
+            "listed": true,
+            "reason": "profiled"
+          },
+          "lines.description": {
+            "distinct": 5655,
+            "examples": [
+              "Mailout",
+              "mailout"
+            ],
+            "listed": false,
+            "reason": "spellings that differ only by case or whitespace: the data needs cleaning first"
+          }
+        },
+        "scope": "nine metrics and three dimensions over the invoice lines; no synonym is certified; 'revenue' is NOT defined; every metric states its unit (GBP for the four money metrics, a counted thing for the rest); one certified term, 'sold' (not a cancellation, quantity and price above zero, goods only); the units_sold metric keeps its own definition (sales lines)",
+        "scope_digest": "0597238837fd9a194a2810064ccc919b7406b5177a65bd27021f4572b7a49e0f",
+        "source": "Chen, D. (2012). Online Retail II. UCI Machine Learning Repository, https://doi.org/10.24432/C5CG6D. CC BY 4.0",
+        "status": "certified for DuckDB on 2026-11-28 on the owner's recorded instruction (docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, duckdb_complete_certifications); units added in version 2026-12-02 on the owner's approval (program file: retail_currency_gbp, retail_units_version); the word 'sold' certified in version 2026-12-08 on the owner's instruction (program file: retail_sold_definition); the word 'sold' made goods only (it also applies the certified merchandise_lines filter) in version 2026-12-12 on the owner's decision of 2026-12-12 (program file: sold_term_option_a_v4; docs/design/SOLD_TERM_ADJUSTMENTS.md, option a)",
+        "terms": {
+          "sold": {
+            "filter_ids": [
+              "sales_lines",
+              "positive_quantity",
+              "positive_amount",
+              "merchandise_lines"
+            ],
+            "meaning": "A line was sold when it is a charged sale of goods: not a cancellation, quantity above zero, price above zero (stated as a line amount above zero, which is the same once the quantity is above zero), and its stock code is not one of the 26 non-goods codes (postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers) that goods_sales also leaves out. Cancellations are counted separately and not subtracted."
+          }
+        }
+      }
+    },
+    "metrics": [
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Sales amount",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "sales_amount",
+        "measure_field_id": "lines.line_amount",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "unit": {
+          "code": "GBP",
+          "kind": "currency"
+        }
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Cancellation amount",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "cancellation_amount",
+        "measure_field_id": "lines.line_amount",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "cancellation_lines"
+        ],
+        "unit": {
+          "code": "GBP",
+          "kind": "currency"
+        }
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Units sold",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "units_sold",
+        "measure_field_id": "lines.quantity",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "unit": {
+          "kind": "count",
+          "label": "units"
+        }
+      },
+      {
+        "aggregation": "count",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Invoice lines",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "invoice_lines",
+        "measure_field_id": null,
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "unit": {
+          "kind": "count",
+          "label": "invoice lines"
+        }
+      },
+      {
+        "aggregation": "count_distinct",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Distinct invoices",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "distinct_invoices",
+        "measure_field_id": "lines.invoice_no",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "unit": {
+          "kind": "count",
+          "label": "invoices"
+        }
+      },
+      {
+        "aggregation": "count_distinct",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Customers",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "customers",
+        "measure_field_id": "lines.customer_id",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "unit": {
+          "kind": "count",
+          "label": "customers"
+        }
+      },
+      {
+        "aggregation": "sum",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Goods sales",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "goods_sales",
+        "measure_field_id": "lines.line_amount",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines",
+          "merchandise_lines"
+        ],
+        "unit": {
+          "code": "GBP",
+          "kind": "currency"
+        }
+      },
+      {
+        "aggregation": "count_distinct",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": null,
+        "display_name": "Sales invoices",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "sales_invoices",
+        "measure_field_id": "lines.invoice_no",
+        "numerator_metric_id": null,
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "unit": {
+          "kind": "count",
+          "label": "invoices"
+        }
+      },
+      {
+        "aggregation": "ratio",
+        "certification": "certified",
+        "dataset_id": "lines",
+        "denominator_metric_id": "sales_invoices",
+        "display_name": "Average invoice value",
+        "grain": {
+          "key_field_ids": [
+            "lines.row_id"
+          ],
+          "kind": "row"
+        },
+        "id": "average_invoice_value",
+        "measure_field_id": null,
+        "numerator_metric_id": "sales_amount",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "unit": {
+          "code": "GBP",
+          "kind": "currency"
+        }
+      }
+    ],
+    "owners": [
+      {
+        "contact_reference": null,
+        "display_name": "Semantic owners",
+        "id": "team.semantic-owners",
+        "owner_type": "team"
+      }
+    ],
+    "policies": [
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_sales_amount",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "target_ids": [
+          "sales_amount"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_cancellation_amount",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "cancellation_lines"
+        ],
+        "target_ids": [
+          "cancellation_amount"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_units_sold",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "target_ids": [
+          "units_sold"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_invoice_lines",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "target_ids": [
+          "invoice_lines"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_distinct_invoices",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "target_ids": [
+          "distinct_invoices"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_customers",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [],
+        "target_ids": [
+          "customers"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_goods_sales",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines",
+          "merchandise_lines"
+        ],
+        "target_ids": [
+          "goods_sales"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_sales_invoices",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "target_ids": [
+          "sales_invoices"
+        ]
+      },
+      {
+        "allowed_groups": [],
+        "allowed_purposes": [
+          "analytics"
+        ],
+        "classification": "internal",
+        "id": "policy_average_invoice_value",
+        "owner_ids": [
+          "team.semantic-owners"
+        ],
+        "required_filter_ids": [
+          "sales_lines"
+        ],
+        "target_ids": [
+          "average_invoice_value"
+        ]
+      }
+    ],
+    "tenant_id": "retail",
+    "version": "2026-12-12"
+  },
+  "lifecycle": "certified"
+}

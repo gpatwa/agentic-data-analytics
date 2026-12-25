@@ -107,7 +107,7 @@ def test_a_domain_word_is_covered_by_a_certified_synonym_never_by_the_neutral_li
 
 
 def test_the_neutral_list_is_small_generic_and_versioned():
-    assert ic.NEUTRAL_VERSION == "neutral-v1" and len(ic.NEUTRAL_WORDS) <= 90 and all(w.isalpha() for w in ic.NEUTRAL_WORDS)
+    assert ic.NEUTRAL_VERSION == "neutral-v2" and len(ic.NEUTRAL_WORDS) <= 90 and all(w.isalpha() for w in ic.NEUTRAL_WORDS)
     assert not ic.NEUTRAL_WORDS & {"revenue", "profit", "sales", "customer", "product", "region", "year", "month", "last", "top", "by", "per"}
 
 

@@ -66,6 +66,7 @@ class CompiledPlanStore:
             parameters=value["parameters"],
             applied_filter_ids=tuple(value.get("applied_filter_ids", ())),
             dialect=value.get("dialect", "postgres"),
+            applied_join_ids=tuple(value.get("applied_join_ids", ())),
         )
         with self._lock:
             self._plans[(tenant_id, run_id, reference)] = plan
@@ -195,7 +196,7 @@ def compile_node(compiler: CertifiedIntentCompiler, plans: CompiledPlanStore, po
             compiled = compiler.compile(intent, policy_values=values)
             reference = plans.put(node_input.tenant_id, node_input.run_id, compiled)
         except Exception as exc:  # noqa: BLE001 - compiler errors stop before authorization or execution.
-            return _failure(node_input, "compile_failed", type(exc).__name__)
+            return _failure(node_input, "compile_failed", type(exc).__name__ + (f":{exc.code}" if isinstance(getattr(exc, "code", None), str) else ""))
         return NodeOutput(
             run_id=node_input.run_id,
             node_id=node_input.node_id,

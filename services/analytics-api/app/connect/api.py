@@ -144,7 +144,7 @@ def build_connect_router(runtime: ConnectRuntime, api_key_dependency) -> APIRout
                     "stage": "Connect mode is in internal testing. It has not had a security review and has not run against a customer account.",
                     "setup_methods": ["script"],
                     "product_run_setup": {"available": False, "reason": "needs_registration_and_deployment_config"},
-                    "credential": {"kind": "key_pair", "note": "Created by Compass; only the public half goes in the script."},
+                    "credential": {"kind": "key_pair", "note": "Created by KoraIQ; only the public half goes in the script."},
                 },
             ],
             "can_manage": MANAGER_GROUP in who.groups,
@@ -210,7 +210,7 @@ def build_connect_router(runtime: ConnectRuntime, api_key_dependency) -> APIRout
             raise HTTPException(404, "connection_not_found") from exc
         return RemovalView(
             connection_id=connection_id, status="removed", credential_deleted=True, teardown=list(teardown), teardown_digest=digest,
-            note="Compass can no longer connect. The objects in your warehouse remain until your admin runs the statements above.",
+            note="KoraIQ can no longer connect. The objects in your warehouse remain until your admin runs the statements above.",
         )
 
     return router

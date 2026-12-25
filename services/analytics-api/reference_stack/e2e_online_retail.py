@@ -19,6 +19,10 @@ from packages.platform_contracts.semantic import SemanticRegistryDocument
 from reference_stack.e2e_duckdb import Case, Dataset
 
 OWNER = {"id": "team.semantic-owners", "display_name": "Semantic owners", "owner_type": "team"}
+# Stock codes that are not goods: postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, bad-debt adjustments, test rows and gift vouchers. A PROPOSED
+# list for the owner's review (the real gift sets `DCGS*`, `PADS` and `SP1002` stay in as merchandise). Everything else, 5-digit codes and the rest, counts as merchandise.
+NON_MERCHANDISE = ("POST", "DOT", "M", "m", "C2", "C3", "D", "S", "BANK CHARGES", "ADJUST", "ADJUST2", "AMAZONFEE", "CRUK", "B", "TEST001", "TEST002", "GIFT",
+                   "gift_0001_10", "gift_0001_20", "gift_0001_30", "gift_0001_40", "gift_0001_50", "gift_0001_60", "gift_0001_70", "gift_0001_80", "gift_0001_90")
 TABLE = "online_retail_ii"
 
 
@@ -32,6 +36,8 @@ def contract(version: int = 1) -> dict[str, Any]:
               _field("is_cancellation", "boolean")]
     if version >= 2:
         fields.append(_field("description", "string"))
+    if version >= 3:
+        fields.append(_field("stock_code", "string"))
     grain = {"kind": "row", "key_field_ids": ["lines.row_id"]}
 
     def metric(mid: str, agg: str, measure: str | None, filters: list[str], name: str, desc: str) -> dict[str, Any]:
@@ -46,8 +52,22 @@ def contract(version: int = 1) -> dict[str, Any]:
         metric("distinct_invoices", "count_distinct", "lines.invoice_no", [], "Distinct invoices", "Distinct invoice numbers, cancellations included."),
         metric("customers", "count_distinct", "lines.customer_id", [], "Customers", "Distinct customers; lines without a customer id are not counted."),
     ]
+    if version >= 3:
+        metrics.append(metric("goods_sales", "sum", "lines.line_amount", ["sales_lines", "merchandise_lines"], "Goods sales",
+                              "Sales-line amount for goods only: postage, manual adjustments, fees, bank charges, commission, discounts, samples, carriage, test rows and gift vouchers are excluded."))
     if version >= 2:
         metrics.append(metric("sales_invoices", "count_distinct", "lines.invoice_no", ["sales_lines"], "Sales invoices", "Distinct invoices that have at least one sales line; cancellation lines are excluded."))
+    if version >= 3:
+        metrics.append({"id": "average_invoice_value", "display_name": "Average invoice value", "dataset_id": "lines", "aggregation": "ratio", "measure_field_id": None,
+                        "numerator_metric_id": "sales_amount", "denominator_metric_id": "sales_invoices", "grain": grain, "required_filter_ids": ["sales_lines"],
+                        "certification": "certified", "owner_ids": [OWNER["id"]],
+                        "description": "Sales amount over sales invoices, both on sales lines. Postage and other non-goods lines are included; cancellations are not."})
+    filters = [
+        {"id": "sales_lines", "dataset_id": "lines", "field_id": "lines.is_cancellation", "operator": "equals", "value_source": "literal", "literal_value": False},
+        {"id": "cancellation_lines", "dataset_id": "lines", "field_id": "lines.is_cancellation", "operator": "equals", "value_source": "literal", "literal_value": True},
+    ]
+    if version >= 3:
+        filters.append({"id": "merchandise_lines", "dataset_id": "lines", "field_id": "lines.stock_code", "operator": "not_in", "value_source": "literal", "literal_value": list(NON_MERCHANDISE)})
     dimensions = [
         {"id": "country", "display_name": "Country", "dataset_id": "lines", "field_id": "lines.country", "entity_id": "line", "dimension_type": "categorical", "owner_ids": [OWNER["id"]]},
         {"id": "invoice_date", "display_name": "Invoice date", "dataset_id": "lines", "field_id": "lines.invoice_ts", "entity_id": "line", "dimension_type": "temporal", "owner_ids": [OWNER["id"]]},
@@ -63,10 +83,7 @@ def contract(version: int = 1) -> dict[str, Any]:
             "fields": fields,
             "entities": [{"id": "line", "dataset_id": "lines", "grain": grain, "owner_ids": [OWNER["id"]]}],
             "dimensions": dimensions,
-            "filters": [
-                {"id": "sales_lines", "dataset_id": "lines", "field_id": "lines.is_cancellation", "operator": "equals", "value_source": "literal", "literal_value": False},
-                {"id": "cancellation_lines", "dataset_id": "lines", "field_id": "lines.is_cancellation", "operator": "equals", "value_source": "literal", "literal_value": True},
-            ],
+            "filters": filters,
             "metrics": metrics, "joins": [],
             "policies": [{"id": f"policy_{m['id']}", "target_ids": [m["id"]], "classification": "internal", "allowed_purposes": ["analytics"],
                           "required_filter_ids": m["required_filter_ids"], "owner_ids": [OWNER["id"]]} for m in metrics],
@@ -103,6 +120,10 @@ def keys(parquet: Path) -> dict[str, Any]:
         "sales_germany": one(f"SELECT SUM(line_amount) FROM {src} WHERE {sales} AND country = 'Germany'"),
         "cancellations_uk": one(f"SELECT SUM(line_amount) FROM {src} WHERE is_cancellation AND country = 'United Kingdom'"),
         "sales_invoices": one(f"SELECT COUNT(DISTINCT invoice_no) FROM {src} WHERE {sales}"),
+        # the independent rule for goods: a code that starts with five digits, plus the real gift sets and spares that do not (the same list the contract excludes, written the other way round)
+        "merchandise_sales": one(f"SELECT SUM(line_amount) FROM {src} WHERE {sales} AND stock_code NOT IN ({', '.join(repr(c) for c in NON_MERCHANDISE)})"),
+        "merchandise_by_rule": one(f"SELECT SUM(line_amount) FROM {src} WHERE {sales} AND (regexp_matches(stock_code, '^[0-9]{{5}}') OR stock_code LIKE 'DCGS%' OR stock_code IN ('PADS', 'SP1002'))"),
+        "average_invoice_value": one(f"SELECT SUM(line_amount) / COUNT(DISTINCT invoice_no) FROM {src} WHERE {sales}"),
         "top_product_units": by(f"SELECT description, SUM(quantity) FROM {src} WHERE {sales} AND description IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1"),
         "top3_products_sales": by(f"SELECT description, SUM(line_amount) FROM {src} WHERE {sales} AND description IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3"),
     }
@@ -136,11 +157,27 @@ def cases(k: dict[str, Any], version: int = 1) -> tuple[Case, ...]:
     v2_changes = {
         "R13": a("R13", "Which product sold the most units?", k["top_product_units"]),
     }
+    if version >= 3:  # the compiler now supports a ratio of two plain metrics, so the average invoice value is answerable
+        v2_changes["R11"] = a("R11", "What is the average invoice value?", k["average_invoice_value"])
     extra = (
         a("R19", "How many invoices had sales?", k["sales_invoices"]),
         a("R20", "What were the top 3 products by sales amount?", k["top3_products_sales"]),
     )
+    if version >= 3:
+        extra += (a("R21", "What are our goods sales?", k["merchandise_sales"]),)
     return tuple(v2_changes.get(c.id, c) for c in base) + extra
+
+
+def build_certified(data_dir: Path, units: bool = False, sold: bool = False, goods_sold: bool = False) -> Dataset:
+    """The `online-retail-ii` contract as certified for DuckDB on 2026-11-28 (country list profiled from the data), over the same 21 questions.
+    units: version 2026-12-02 (a unit on every metric); sold: version 2026-12-08 (the units and the certified word 'sold'); goods_sold: version
+    2026-12-12 ('sold' is goods only: it also applies the certified merchandise_lines filter)."""
+    from reference_stack import online_retail_contract as orc
+
+    parquet = Path(data_dir) / "online_retail_ii.parquet"
+    return Dataset(name="Online Retail II (real UK retail transactions, CC BY 4.0, Chen 2012, doi 10.24432/C5CG6D), the contract certified for DuckDB", document=orc.build_goods_sold() if goods_sold else orc.build_sold() if sold else orc.build_units() if units else orc.build(parquet),
+                   sources={TABLE: parquet}, cases=cases(keys(parquet), 3), certified_by_owner=True,
+                   note="`online-retail-ii` as certified for DuckDB" + (" in version 2026-12-12 ('sold' is goods only)" if goods_sold else " in version 2026-12-08 ('sold' certified)" if sold else " on 2026-11-28") + " (no synonym; 'revenue' not defined).")
 
 
 def build(data_dir: Path, version: int = 1) -> Dataset:

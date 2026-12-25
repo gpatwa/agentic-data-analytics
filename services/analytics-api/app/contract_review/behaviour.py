@@ -18,9 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.compiler import DuckDBCompilerAdapter
 from app.context.registry_context import context_from_contract
-from app.runtime.intent_coverage import unaccounted_positions
 from app.runtime.intent_echo import echo_problems
-from app.runtime.ontology_node import IntentResolutionError, resolve_certified_intent
+from app.runtime.ontology_node import IntentResolutionError, coverage_positions, resolve_certified_intent
 from packages.platform_contracts.analytics_intent import AnalyticalIntent
 from packages.platform_contracts.semantic import SemanticRegistryDocument
 
@@ -102,7 +101,8 @@ def verdict_for(case: EvalCase, document: SemanticRegistryDocument, *, adapter: 
         return Verdict("refused", "invalid_intent")
     if echo_problems(case.question, resolved, ontology):
         return Verdict("refused", "intent_echo_mismatch")
-    if coverage and unaccounted_positions(case.question, resolved, ontology):
+    # The same echo and coverage checks the runtime runs, with the same inputs (operator words, filter-to-dimension map), so the two cannot drift.
+    if coverage and coverage_positions(case.question, resolved, ontology, contract):
         return Verdict("refused", "intent_coverage_mismatch")
     try:
         compiled = (adapter or DuckDBCompilerAdapter()).compile(resolved, contract, None)

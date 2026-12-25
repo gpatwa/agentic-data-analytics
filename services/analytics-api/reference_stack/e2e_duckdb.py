@@ -31,7 +31,15 @@ from fastapi.testclient import TestClient
 from app.api_v2 import V2Runtime, build_v2_router
 from app.compiler import DuckDBCompilerAdapter
 from app.compiler.service import CertifiedIntentCompiler
-from app.context.registry_context import CertifiedContracts, certified_vocabulary, context_from_contract
+from app.context.registry_context import (
+    CertifiedContracts,
+    certified_definitions,
+    certified_joins,
+    certified_named_keys,
+    certified_self_join_keys,
+    certified_vocabulary,
+    context_from_contract,
+)
 from app.execution import DuckDBGateway
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.pilot_wiring import GovernedRuntime
@@ -136,8 +144,23 @@ class _Model:
         return reply
 
 
+class _RecordedSql:
+    """The stand-in model for standard answers: a recorded reply per question, or "cannot answer" for any other."""
+
+    def __init__(self, recorded: dict[str, Any]) -> None:
+        self.recorded = recorded
+
+    def complete_json(self, *, prompt: str, schema: dict, max_tokens: int) -> Any:  # noqa: ARG002
+        return self.recorded.get(_norm(_request_text(prompt))) or {"cannot_answer": True, "reason": "no recorded reply for this question"}
+
+
 class Env:
-    def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None) -> None:
+    def __init__(self, dataset: Dataset, workdir: Path, replies: dict[str, Any] | None = None, *, coverage: bool = True, cost_cap: float | None = None, confirm: str | None = None, s6: bool = False, live: Any = None,
+                 standard: dict[str, Any] | None = None, certified_only: bool = False, standard_timeout: float | None = None,
+                 single_person: bool = False) -> None:
+        """`standard`: recorded standard-answer replies by question (or `{}` with `live`); None leaves standard answers off. `certified_only` is the
+        customer setting "Certified answers only". `standard_timeout` shortens the standard path's query time limit (seconds), for tests of runaway queries.
+        `single_person`: the workspace has one person, who may then certify their own standard answers (S3)."""
         self.dataset, self.replies, self.prompts, self.current, self.n = dataset, replies or {}, {}, "", 0
         self.live = live  # a structured-output client for a live model; when set it answers every prompt instead of the recorded replies
         self.confirm = confirm  # None: S6 off. "careful": confirms a reading only when the question should be answered. "habitual": always says yes.
@@ -149,8 +172,35 @@ class Env:
         stack = build_stack("duckdb", workdir / "control")
         # The pilot's default bounds (a run budget of 10,000 cost units, an execution limit of 1,000,000) are sized for small tables. `cost_cap` raises both,
         # for a real table of a million rows; without it the product's own defaults apply and the report shows what they refuse.
+        gateway = DuckDBGateway(dataset.sources, allowed_root=allowed)
+        self.standard = None
+        if standard is not None:
+            from app.execution.gateway import ExecutionLimits
+            from app.runtime.standard_answers import (
+                StandardAnswerService,
+                TenantData,
+                describe_parquet,
+                restricted_columns,
+            )
+            from app.runtime.value_grounding import certified_known_values
+
+            recorded = {_norm(q): r for q, r in standard.items() if q != "notes"}
+            restricted = restricted_columns([document])
+            # The standard path gets its own gateway: the restricted columns do not exist in the views it can query. The certified path keeps the first one.
+            data = TenantData(gateway=DuckDBGateway(dataset.sources, allowed_root=allowed, hidden_columns=restricted, isolated=True), tables=describe_parquet(dataset.sources),
+                              vocabulary=certified_vocabulary(document), definitions=certified_definitions(document),
+                              restricted_columns=restricted, joins=certified_joins(document),
+                              self_join_keys=certified_self_join_keys(document), named_keys=certified_named_keys(document),
+                              known_values=certified_known_values([document]))
+            self.standard = StandardAnswerService(
+                lambda _rid: live if live is not None else _RecordedSql(recorded), lambda tenant: data if tenant == TENANT else None,
+                certified_only_tenants=frozenset({TENANT}) if certified_only else frozenset(),
+                fix_query_tenants=frozenset({"*"}),  # the local harness exercises fix-my-query; the pilot keeps it off
+                limits=ExecutionLimits(max_rows=1_000, max_cost_units=cost_cap or 1_000_000.0, **({} if standard_timeout is None else {"timeout_seconds": standard_timeout})),
+                model_version="live" if live is not None else "recorded replies",
+            )
         runtime = GovernedRuntime(
-            control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=DuckDBGateway(dataset.sources, allowed_root=allowed),
+            control=stack.control, evidence=EvidenceStore(stack.control.engine), gateway=gateway, standard=self.standard,
             compiler=CertifiedIntentCompiler(registry, DuckDBCompilerAdapter()), contracts=CertifiedContracts([document]),
             contexts={TENANT: context_from_contract(document)}, vocabularies={TENANT: certified_vocabulary(document)},
             model_factory=_Model(self), coverage_tenants=frozenset({TENANT}) if coverage else frozenset(), review_threshold=1e12,
@@ -164,7 +214,9 @@ class Env:
         async def no_key() -> None:
             return None
 
-        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback), no_key))
+        self.runtime = runtime
+        self.certify = runtime.certify_service(single_person_tenants=frozenset({TENANT}) if single_person else frozenset())
+        app.include_router(build_v2_router(V2Runtime(service=service, verifier=stack.verifier(), feedback=feedback, recipes=runtime.recipe_service(), certify=self.certify), no_key))
         self.app, self.client, self.stack = app, TestClient(app), stack
         self.by_question = {_norm(c.question): self.replies[c.id] for c in dataset.cases if c.id in self.replies}  # for a live server, where no case id is known
 
@@ -180,6 +232,14 @@ class Env:
             body = self.client.post(f"{URL}/runs/{body['run_id']}/clarify", json={"purpose": PURPOSE, "ambiguity_code": "interpretation", "selected_id": choice}, headers=auth).json()
             self.asked = getattr(self, "asked", 0) + 1
         return body
+
+
+def with_paraphrases(dataset: Dataset, paraphrases: dict[str, list[str]], *, only: bool = False) -> Dataset:
+    """Add each paraphrase of a question as a case of its own (id `ID-p1`, `ID-p2` ...; a character such as ~ is refused in the idempotency key) with the original's expectation and key. `only` keeps just the paraphrases."""
+    import dataclasses
+
+    extra = [Case(f"{c.id}-p{i}", text, c.expect, c.key, c.note) for c in dataset.cases for i, text in enumerate(paraphrases.get(c.id, []), 1)]
+    return dataclasses.replace(dataset, cases=tuple(extra) if only else dataset.cases + tuple(extra))
 
 
 def capture_prompts(dataset: Dataset, workdir: Path | None = None, *, coverage: bool = True) -> dict[str, dict[str, str]]:

@@ -12,7 +12,7 @@ export function ProductRunStage() {
       </p>
       <p className="cn-small">
         Your admin runs one registration script. After that, each new connection is planned here, you read and approve the exact statements, you sign in on
-        Snowflake&apos;s own page, and Compass sets it up. Compass never sees your password.
+        Snowflake&apos;s own page, and KoraIQ sets it up. KoraIQ never sees your password.
       </p>
     </section>
   );
@@ -32,9 +32,9 @@ export interface DraftFormProps {
 
 export function DraftForm(p: DraftFormProps) {
   return (
-    <section className="gv-card" data-view="pr-draft" aria-label="What Compass may ever read">
-      <h2>1. What may Compass ever read?</h2>
-      <p>This is the ceiling. Later connections can only use tables from this list, and Compass can never grant more.</p>
+    <section className="gv-card" data-view="pr-draft" aria-label="What KoraIQ may ever read">
+      <h2>1. What may KoraIQ ever read?</h2>
+      <p>This is the ceiling. Later connections can only use tables from this list, and KoraIQ can never grant more.</p>
       <div className="cn-form">
         <label>Database
           <input value={p.database} placeholder="ANALYTICS" onChange={(e) => p.onChange('database', e.target.value)} />
@@ -45,7 +45,7 @@ export function DraftForm(p: DraftFormProps) {
         <label>Snowflake users who may use the setup role, one per line
           <textarea rows={2} value={p.usersText} placeholder="YOUR_ADMIN_USER" onChange={(e) => p.onChange('usersText', e.target.value)} />
         </label>
-        <label>Credit limit for the small warehouse Compass will use
+        <label>Credit limit for the small warehouse KoraIQ will use
           <input value={p.credit} inputMode="numeric" onChange={(e) => p.onChange('credit', e.target.value)} />
         </label>
       </div>
@@ -100,7 +100,7 @@ export interface RegisterFormProps {
 
 export function RegisterForm(p: RegisterFormProps) {
   return (
-    <section className="gv-card" data-view="pr-register" aria-label="Register Compass">
+    <section className="gv-card" data-view="pr-register" aria-label="Register KoraIQ">
       <h2>3. Register</h2>
       <div className="cn-form">
         <label>A name for this registration
@@ -138,7 +138,7 @@ export function PlanPanel(p: PlanPanelProps) {
     <section className="gv-card" data-view="pr-plan" aria-label="Connect tables">
       <h2>Connect tables</h2>
       {p.registrations.length === 0 ? (
-        <p data-testid="no-registrations">Nothing is registered yet. Register Compass first (steps 1 to 3 above).</p>
+        <p data-testid="no-registrations">Nothing is registered yet. Register KoraIQ first (steps 1 to 3 above).</p>
       ) : (
         <>
           <label className="cn-form">Registration
@@ -149,7 +149,7 @@ export function PlanPanel(p: PlanPanelProps) {
           </label>
           {chosen && (
             <fieldset className="cn-tables">
-              <legend>Tables Compass may read in this connection (from what your admin allowed)</legend>
+              <legend>Tables KoraIQ may read in this connection (from what your admin allowed)</legend>
               {chosen.ceiling.map((t: TableRef) => (
                 <label key={tableKey(t)}>
                   <input type="checkbox" checked={p.selectedKeys.includes(tableKey(t))} onChange={() => p.onToggle(tableKey(t))} /> <code>{tableKey(t)}</code>
@@ -200,7 +200,7 @@ export function SetupPanel({ setup, step, busy, onApprove, onSignIn, onRun, onCa
       </details>
       {setup.status === 'awaiting_sign_in' && (
         <p className="cn-small" data-testid="sign-in-note">
-          Snowflake&apos;s own sign-in page will open. Sign in as a user who has the Compass setup role and choose Allow. Compass never sees your password, and the
+          Snowflake&apos;s own sign-in page will open. Sign in as a user who has the KoraIQ setup role and choose Allow. KoraIQ never sees your password, and the
           sign-in lasts only a few minutes.
         </p>
       )}

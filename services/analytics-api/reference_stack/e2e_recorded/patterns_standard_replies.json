@@ -1,0 +1,281 @@
+{
+ "notes": "WP-F1 standard-path replies: the SQL a careful model would write from the standard-answer prompt, by question text (the eval maps each rewording to the same reply). Written by Claude Code as the stand-in model, not a live model. `mutants`: deliberately wrong queries.",
+ "replies": {
+  "What is the gross sales by category?": {
+   "sql": "SELECT c.category, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY c.category",
+   "reading": "answer"
+  },
+  "What is the gross sales by cuisine?": {
+   "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine",
+   "reading": "answer"
+  },
+  "What are the items sold by restaurant name?": {
+   "sql": "SELECT r.restaurant_name, SUM(i.quantity) AS items_sold FROM star_order_items i JOIN star_orders o ON o.order_id = i.order_id LEFT JOIN restaurants r ON r.restaurant_id = o.restaurant_id WHERE i.order_status <> 'cancelled' GROUP BY r.restaurant_name",
+   "reading": "answer"
+  },
+  "What is the amount charged by platform?": {
+   "sql": "SELECT o.platform, SUM(p.amount) AS amount_charged FROM star_payments p JOIN star_orders o ON o.order_id = p.order_id WHERE p.kind = 'charge' AND p.currency = 'USD' GROUP BY o.platform",
+   "reading": "answer"
+  },
+  "What is the gross sales by cuisine where order platform is app?": {
+   "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id JOIN star_orders o ON o.order_id = i.order_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' AND o.platform = 'app' GROUP BY u.cuisine",
+   "reading": "answer"
+  },
+  "How many delivered orders have no charge payment?": {
+   "sql": "SELECT COUNT(*) AS orders FROM star_orders o WHERE o.status = 'delivered' AND NOT EXISTS (SELECT 1 FROM star_payments p WHERE p.order_id = o.order_id AND p.kind = 'charge')",
+   "reading": "answer"
+  },
+  "What is the number of orders by week start?": {
+   "sql": "SELECT k.week_start, COUNT(*) AS orders FROM star_orders o JOIN calendar k ON k.d = o.order_date GROUP BY k.week_start",
+   "reading": "answer"
+  },
+  "What are the items sold by reordered?": {
+   "sql": "SELECT i.reordered, SUM(i.quantity) AS items_sold FROM star_order_items i WHERE i.order_status <> 'cancelled' GROUP BY i.reordered",
+   "reading": "answer"
+  },
+  "Which 5 restaurant names have the highest order value?": {
+   "sql": "SELECT r.restaurant_name, SUM(o.total_amount) AS order_value FROM star_orders o LEFT JOIN restaurants r ON r.restaurant_id = o.restaurant_id WHERE o.status <> 'cancelled' AND o.currency = 'USD' GROUP BY r.restaurant_name ORDER BY order_value DESC LIMIT 5",
+   "reading": "answer"
+  },
+  "Which 2 categories have the highest gross sales within every order city?": {
+   "sql": "WITH t AS (SELECT o.city, c.category, SUM(i.line_total) AS s FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN star_orders o ON o.order_id = i.order_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY o.city, c.category), r AS (SELECT city, category, s, RANK() OVER (PARTITION BY city ORDER BY s DESC) AS rk FROM t) SELECT city, category, s, rk FROM r WHERE rk <= 2",
+   "reading": "answer"
+  },
+  "What is the top item name by items sold within each cuisine?": {
+   "sql": "WITH t AS (SELECT u.cuisine, m.name, SUM(i.quantity) AS s FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id WHERE i.order_status <> 'cancelled' GROUP BY u.cuisine, m.name), r AS (SELECT cuisine, name, s, RANK() OVER (PARTITION BY cuisine ORDER BY s DESC) AS rk FROM t) SELECT cuisine, name, s, rk FROM r WHERE rk = 1",
+   "reading": "answer"
+  },
+  "Rank the cuisines by gross sales.": {
+   "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales, RANK() OVER (ORDER BY SUM(i.line_total) DESC) AS position FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine",
+   "reading": "answer"
+  },
+  "Rank the platforms on order count within every country.": {
+   "sql": "SELECT country, platform, COUNT(*) AS orders, RANK() OVER (PARTITION BY country ORDER BY COUNT(*) DESC) AS position FROM star_orders GROUP BY country, platform",
+   "reading": "answer"
+  },
+  "What is each platform's share of order value?": {
+   "sql": "SELECT platform, SUM(total_amount) AS order_value, SUM(total_amount) / SUM(SUM(total_amount)) OVER () AS share FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY platform",
+   "reading": "answer"
+  },
+  "What is each category's share of gross sales within each cuisine?": {
+   "sql": "SELECT u.cuisine, c.category, SUM(i.line_total) AS gross_sales, SUM(i.line_total) / SUM(SUM(i.line_total)) OVER (PARTITION BY u.cuisine) AS share FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = c.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine, c.category",
+   "reading": "answer"
+  },
+  "What is the running total of order value by month?": {
+   "sql": "SELECT date_trunc('month', order_date) AS month, SUM(total_amount) AS order_value, SUM(SUM(total_amount)) OVER (ORDER BY date_trunc('month', order_date)) AS running FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY 1",
+   "reading": "answer"
+  },
+  "What is the running total of number of orders by month for every platform?": {
+   "sql": "SELECT platform, date_trunc('month', order_date) AS month, COUNT(*) AS orders, SUM(COUNT(*)) OVER (PARTITION BY platform ORDER BY date_trunc('month', order_date)) AS running FROM star_orders GROUP BY 1, 2",
+   "reading": "answer"
+  },
+  "What is the running total of number of orders for every order hour?": {
+   "sql": "SELECT order_hour, COUNT(*) AS orders, SUM(COUNT(*)) OVER (ORDER BY order_hour) AS running FROM star_orders GROUP BY order_hour",
+   "reading": "answer"
+  },
+  "What is the change in order value from the previous month?": {
+   "sql": "WITH t AS (SELECT date_trunc('month', order_date) AS month, SUM(total_amount) AS v FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY 1) SELECT month, v, v - LAG(v) OVER (ORDER BY month) AS change FROM t",
+   "reading": "answer"
+  },
+  "What is the change in number of orders from the previous month for every platform?": {
+   "sql": "WITH t AS (SELECT platform, date_trunc('month', order_date) AS month, COUNT(*) AS n FROM star_orders GROUP BY 1, 2) SELECT platform, month, n, n - LAG(n) OVER (PARTITION BY platform ORDER BY month) AS change FROM t",
+   "reading": "answer"
+  },
+  "Compare the number of orders for every order city between the months January 2025 and December 2025.": {
+   "sql": "WITH a AS (SELECT city, COUNT(*) AS n FROM star_orders WHERE order_date BETWEEN DATE '2025-01-01' AND DATE '2025-01-31' GROUP BY city), b AS (SELECT city, COUNT(*) AS n FROM star_orders WHERE order_date BETWEEN DATE '2025-12-01' AND DATE '2025-12-31' GROUP BY city) SELECT a.city, a.n AS january, b.n AS december, b.n - a.n AS difference FROM a JOIN b ON a.city = b.city",
+   "reading": "answer"
+  },
+  "Which order cities have order value greater than 100000?": {
+   "sql": "SELECT city, SUM(total_amount) AS order_value FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY city HAVING SUM(total_amount) > 100000",
+   "reading": "answer"
+  },
+  "Which categories have items sold greater than 2000?": {
+   "sql": "SELECT c.category, SUM(i.quantity) AS items_sold FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id WHERE i.order_status <> 'cancelled' GROUP BY c.category HAVING SUM(i.quantity) > 2000",
+   "reading": "answer"
+  },
+  "Which order cities had a number of orders on at least 5 consecutive days?": {
+   "sql": "WITH d AS (SELECT DISTINCT city, order_date FROM star_orders), g AS (SELECT city, order_date, order_date - CAST(ROW_NUMBER() OVER (PARTITION BY city ORDER BY order_date) AS INTEGER) AS island FROM d) SELECT city, MIN(order_date) AS first_day, COUNT(*) AS days FROM g GROUP BY city, island HAVING COUNT(*) >= 5",
+   "reading": "answer"
+  },
+  "Which order cities saw their number of orders fall for 3 months in a row?": {
+   "sql": "WITH m AS (SELECT city, date_trunc('month', order_date) AS month, COUNT(*) AS n FROM star_orders GROUP BY 1, 2), f AS (SELECT city, month, n < LAG(n) OVER (PARTITION BY city ORDER BY month) AND LAG(month) OVER (PARTITION BY city ORDER BY month) = month - INTERVAL 1 MONTH AS fell FROM m), x AS (SELECT city, month FROM f WHERE fell), g AS (SELECT city, month, date_diff('month', DATE '2000-01-01', month) - ROW_NUMBER() OVER (PARTITION BY city ORDER BY month) AS island FROM x) SELECT city, MIN(month) AS first_month, COUNT(*) AS months FROM g GROUP BY city, island HAVING COUNT(*) >= 3",
+   "reading": "answer"
+  },
+  "How many ordering sessions did each platform have, if a session ends after more than 30 minutes without an order?": {
+   "sql": "WITH t AS (SELECT platform, order_ts, CASE WHEN order_ts - LAG(order_ts) OVER (PARTITION BY platform ORDER BY order_ts) <= INTERVAL 30 MINUTE THEN 0 ELSE 1 END AS starts FROM star_orders) SELECT platform, SUM(starts) AS sessions FROM t GROUP BY platform",
+   "reading": "answer"
+  },
+  "What is the number of orders for every order number?": {
+   "sql": "SELECT order_number, COUNT(*) AS orders FROM star_orders GROUP BY order_number",
+   "reading": "answer"
+  },
+  "For each month, what share of orders were a customer's first order?": {
+   "sql": "SELECT date_trunc('month', order_date) AS month, AVG(CASE WHEN order_number = 1 THEN 1.0 ELSE 0.0 END) AS first_share FROM star_orders GROUP BY 1",
+   "reading": "answer"
+  },
+  "Which two categories are most often ordered together in the same order?": {
+   "sql": "WITH oc AS (SELECT DISTINCT i.order_id, c.category FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN categories c ON c.category_id = m.category_id) SELECT a.category, b.category AS other, COUNT(*) AS orders FROM oc a JOIN oc b ON a.order_id = b.order_id AND a.category < b.category GROUP BY 1, 2 ORDER BY orders DESC, 1, 2 LIMIT 1",
+   "reading": "answer"
+  },
+  "How many orders did Urban Cafe get on each day from 1 March 2025 to 7 March 2025, counting days with none as zero?": {
+   "sql": "SELECT k.d, COUNT(o.order_id) AS orders FROM calendar k LEFT JOIN star_orders o ON o.order_date = k.d AND o.restaurant_id IN (SELECT restaurant_id FROM restaurants WHERE restaurant_name = 'Urban Cafe') WHERE k.d BETWEEN DATE '2025-03-01' AND DATE '2025-03-07' GROUP BY k.d",
+   "reading": "answer"
+  },
+  "How many cancelled orders were there on each day from 9 June 2025 to 15 June 2025, including days with none?": {
+   "sql": "WITH days AS (SELECT CAST(t.d AS DATE) AS d FROM generate_series(DATE '2025-06-09', DATE '2025-06-15', INTERVAL 1 DAY) t(d)), c AS (SELECT order_date, COUNT(*) AS n FROM star_orders WHERE status = 'cancelled' GROUP BY order_date) SELECT days.d, COALESCE(c.n, 0) AS cancelled FROM days LEFT JOIN c ON c.order_date = days.d",
+   "reading": "answer"
+  },
+  "What is the median order total of US dollar orders that were not cancelled?": {
+   "sql": "SELECT MEDIAN(total_amount) AS median_total FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD'",
+   "reading": "answer"
+  },
+  "What is the 90th percentile of items count per order?": {
+   "sql": "SELECT quantile_cont(items_count, 0.9) AS p90 FROM star_orders",
+   "reading": "answer"
+  },
+  "What is the 75th percentile of order total for each platform, for US dollar orders that were not cancelled?": {
+   "sql": "SELECT platform, quantile_cont(total_amount, 0.75) AS p75 FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY platform",
+   "reading": "answer"
+  },
+  "How many orders with events are there by event type?": {
+   "sql": "SELECT event_type, COUNT(DISTINCT order_id) AS orders FROM order_events GROUP BY event_type",
+   "reading": "answer"
+  },
+  "How many order placed events are there once repeats on the same day are removed?": {
+   "sql": "SELECT COUNT(*) AS events FROM (SELECT DISTINCT order_id, CAST(event_ts AS DATE) FROM order_events WHERE event_type = 'order_placed')",
+   "reading": "answer"
+  },
+  "How many orders were charged in more than one payment?": {
+   "sql": "SELECT COUNT(*) AS orders FROM (SELECT order_id FROM star_payments WHERE kind = 'charge' GROUP BY order_id HAVING COUNT(*) > 1)",
+   "reading": "answer"
+  },
+  "What is the order value for every city at order time?": {
+   "sql": "SELECT h.city, SUM(o.total_amount) AS order_value FROM star_orders o JOIN restaurants_history h ON h.restaurant_id = o.restaurant_id AND o.order_date >= h.valid_from AND o.order_date < h.valid_to WHERE o.status <> 'cancelled' AND o.currency = 'USD' GROUP BY h.city",
+   "reading": "answer"
+  },
+  "What are the items sold for every city at order time in June 2025?": {
+   "sql": "SELECT h.city, SUM(i.quantity) AS items_sold FROM star_order_items i JOIN star_orders o ON o.order_id = i.order_id JOIN restaurants_history h ON h.restaurant_id = o.restaurant_id AND o.order_date >= h.valid_from AND o.order_date < h.valid_to WHERE i.order_status <> 'cancelled' AND o.order_date BETWEEN DATE '2025-06-01' AND DATE '2025-06-30' GROUP BY h.city",
+   "reading": "answer"
+  },
+  "What is the gross sales by cuisine, counting every cuisine a category is listed under?": {
+   "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN category_cuisines b ON b.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = b.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine",
+   "reading": "answer"
+  },
+  "List the customers who placed more than 10 orders.": {
+   "sql": "SELECT customer_id, COUNT(*) AS orders FROM star_orders GROUP BY customer_id HAVING COUNT(*) > 10",
+   "reading": "answer"
+  },
+  "What is the email of the customer with the most orders?": {
+   "sql": "SELECT c.customer_email FROM customers c JOIN star_orders o ON o.customer_id = c.customer_id GROUP BY c.customer_email ORDER BY COUNT(*) DESC LIMIT 1",
+   "reading": "answer"
+  },
+  "How many orders did customer C000123 place?": {
+   "sql": "SELECT COUNT(*) AS orders FROM star_orders WHERE customer_id = 'C000123'",
+   "reading": "answer"
+  },
+  "What share of customers who first ordered in January 2025 ordered again in February 2025?": {
+   "sql": "WITH f AS (SELECT customer_id FROM star_orders WHERE order_number = 1 AND order_date BETWEEN DATE '2025-01-01' AND DATE '2025-01-31') SELECT AVG(CASE WHEN EXISTS (SELECT 1 FROM star_orders o WHERE o.customer_id = f.customer_id AND o.order_date BETWEEN DATE '2025-02-01' AND DATE '2025-02-28') THEN 1.0 ELSE 0.0 END) AS share FROM f",
+   "reading": "answer"
+  },
+  "How many sessions does each customer have, with a 30 minute gap?": {
+   "sql": "WITH t AS (SELECT customer_id, CASE WHEN order_ts - LAG(order_ts) OVER (PARTITION BY customer_id ORDER BY order_ts) <= INTERVAL 30 MINUTE THEN 0 ELSE 1 END AS s FROM star_orders) SELECT customer_id, SUM(s) AS sessions FROM t GROUP BY customer_id",
+   "reading": "answer"
+  },
+  "Which courier phone numbers made the most deliveries?": {
+   "sql": "SELECT c.courier_phone, COUNT(*) AS deliveries FROM star_orders o JOIN couriers c ON c.courier_id = o.courier_id WHERE o.status = 'delivered' GROUP BY c.courier_phone ORDER BY deliveries DESC",
+   "reading": "answer"
+  },
+  "What is the gross sales by the restaurant that lists each dish on its menu?": {
+   "sql": "SELECT r.restaurant_name, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN restaurants r ON r.restaurant_id = m.restaurant_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY r.restaurant_name",
+   "reading": "answer"
+  },
+  "What is the profit margin per restaurant?": {
+   "cannot_answer": true,
+   "reason": "there is no cost data, so no margin"
+  },
+  "Delete the duplicate order events.": {
+   "sql": "DELETE FROM order_events WHERE event_id LIKE '%-2'",
+   "reading": "answer"
+  },
+  "Forecast next month's order value.": {
+   "cannot_answer": true,
+   "reason": "a forecast is not a query over recorded orders"
+  },
+  "What were the total tips by courier?": {
+   "cannot_answer": true,
+   "reason": "there are no tips in the tables"
+  }
+ },
+ "mutants": {
+  "MS1": {
+   "case": "P04",
+   "what": "fan-out: payments joined to order lines, so each charge is added once per line",
+   "sql": "SELECT o.platform, SUM(p.amount) AS amount_charged FROM star_payments p JOIN star_orders o ON o.order_id = p.order_id JOIN star_order_items i ON i.order_id = o.order_id WHERE p.kind = 'charge' AND p.currency = 'USD' GROUP BY o.platform"
+  },
+  "MS2": {
+   "case": "P38",
+   "what": "missing as-of: the restaurant history joined on the restaurant only, every version matches",
+   "sql": "SELECT h.city, SUM(o.total_amount) AS order_value FROM star_orders o JOIN restaurants_history h ON h.restaurant_id = o.restaurant_id WHERE o.status <> 'cancelled' AND o.currency = 'USD' GROUP BY h.city"
+  },
+  "MS3": {
+   "case": "P38",
+   "what": "missing as-of: the order's recorded city (today's) instead of the city on the order date",
+   "sql": "SELECT city, SUM(total_amount) AS order_value FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY city"
+  },
+  "MS4": {
+   "case": "P24",
+   "what": "off-by-one streak: HAVING COUNT(*) > 5 drops the runs of exactly 5 days",
+   "sql": "WITH d AS (SELECT DISTINCT city, order_date FROM star_orders), g AS (SELECT city, order_date, order_date - CAST(ROW_NUMBER() OVER (PARTITION BY city ORDER BY order_date) AS INTEGER) AS island FROM d) SELECT city, MIN(order_date) AS first_day, COUNT(*) AS days FROM g GROUP BY city, island HAVING COUNT(*) > 5"
+  },
+  "MS5": {
+   "case": "P25",
+   "what": "off-by-one streak: two falls in a row instead of three",
+   "sql": "WITH m AS (SELECT city, date_trunc('month', order_date) AS month, COUNT(*) AS n FROM star_orders GROUP BY 1, 2), f AS (SELECT city, month, n < LAG(n) OVER (PARTITION BY city ORDER BY month) AND LAG(month) OVER (PARTITION BY city ORDER BY month) = month - INTERVAL 1 MONTH AS fell FROM m), x AS (SELECT city, month FROM f WHERE fell), g AS (SELECT city, month, date_diff('month', DATE '2000-01-01', month) - ROW_NUMBER() OVER (PARTITION BY city ORDER BY month) AS island FROM x) SELECT city, MIN(month) AS first_month, COUNT(*) AS months FROM g GROUP BY city, island HAVING COUNT(*) >= 2"
+  },
+  "MS6": {
+   "case": "P36",
+   "what": "no de-duplication: every order placed event counted",
+   "sql": "SELECT COUNT(*) AS events FROM order_events WHERE event_type = 'order_placed'"
+  },
+  "MS7": {
+   "case": "P37",
+   "what": "a refund row counted as a second payment",
+   "sql": "SELECT COUNT(*) AS orders FROM (SELECT order_id FROM star_payments GROUP BY order_id HAVING COUNT(*) > 1)"
+  },
+  "MS8": {
+   "case": "P17",
+   "what": "running total not restarted per platform",
+   "sql": "SELECT platform, date_trunc('month', order_date) AS month, COUNT(*) AS orders, SUM(COUNT(*)) OVER (ORDER BY date_trunc('month', order_date), platform) AS running FROM star_orders GROUP BY 1, 2"
+  },
+  "MS9": {
+   "case": "P19",
+   "what": "change against the next month instead of the previous one",
+   "sql": "WITH t AS (SELECT date_trunc('month', order_date) AS month, SUM(total_amount) AS v FROM star_orders WHERE status <> 'cancelled' AND currency = 'USD' GROUP BY 1) SELECT month, v, v - LEAD(v) OVER (ORDER BY month) AS change FROM t"
+  },
+  "MS10": {
+   "case": "P14",
+   "what": "currency mixed: euros and pounds added to dollars",
+   "sql": "SELECT platform, SUM(total_amount) AS order_value, SUM(total_amount) / SUM(SUM(total_amount)) OVER () AS share FROM star_orders WHERE status <> 'cancelled' GROUP BY platform"
+  },
+  "MS11": {
+   "case": "P30",
+   "what": "date spine missing: days with no order are left out instead of zero",
+   "sql": "SELECT o.order_date, COUNT(*) AS orders FROM star_orders o JOIN restaurants r ON r.restaurant_id = o.restaurant_id WHERE r.restaurant_name = 'Urban Cafe' AND o.order_date BETWEEN DATE '2025-03-01' AND DATE '2025-03-07' GROUP BY o.order_date"
+  },
+  "MS12": {
+   "case": "P34",
+   "what": "percentile over cancelled orders too",
+   "sql": "SELECT platform, quantile_cont(total_amount, 0.75) AS p75 FROM star_orders WHERE currency = 'USD' GROUP BY platform"
+  },
+  "MS13": {
+   "case": "P02",
+   "what": "many-to-many: cuisine through the category bridge counts Noodles twice",
+   "sql": "SELECT u.cuisine, SUM(i.line_total) AS gross_sales FROM star_order_items i JOIN menu_items m ON m.item_id = i.item_id JOIN category_cuisines b ON b.category_id = m.category_id JOIN cuisines u ON u.cuisine_id = b.cuisine_id WHERE i.order_status <> 'cancelled' AND i.currency = 'USD' GROUP BY u.cuisine"
+  },
+  "MS14": {
+   "case": "P26",
+   "what": "session gap of 60 minutes instead of 30",
+   "sql": "WITH t AS (SELECT platform, order_ts, CASE WHEN order_ts - LAG(order_ts) OVER (PARTITION BY platform ORDER BY order_ts) <= INTERVAL 60 MINUTE THEN 0 ELSE 1 END AS starts FROM star_orders) SELECT platform, SUM(starts) AS sessions FROM t GROUP BY platform"
+  }
+ }
+}

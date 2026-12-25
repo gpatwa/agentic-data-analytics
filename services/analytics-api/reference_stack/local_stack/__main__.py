@@ -62,7 +62,7 @@ def banner(token_file: Path, *, web: bool, port: int) -> str:
         f"  Sign in: use the Sign in button in the screen. (The test token is also in {token_file} if you prefer to paste it; it lasts 8 hours.)",
         "",
         "  In the screen: Connect a warehouse > Databricks (internal testing) > Open. Use the host of your workspace, the catalog, tables as SCHEMA.TABLE, and the warehouse's name.",
-        "  Then: One file (recommended) > Get the file > download it, and in your own terminal run it as the screen says (python3 compass-enrol.py --profile <your profile>).",
+        "  Then: One file (recommended) > Get the file > download it, and in your own terminal run it as the screen says (python3 koraiq-enrol.py --profile <your profile>).",
         "  The screen shows waiting, then connected. Remove it afterwards from the screen, then run the same file with --remove <application id> as the screen shows.",
         "  Ctrl-C stops everything. Nothing is deployed and nothing is stored outside this process.",
         "",

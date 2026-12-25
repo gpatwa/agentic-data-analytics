@@ -10,12 +10,17 @@ import {
   chartSpec,
   columnLabels,
   clarify,
+  confirmedReading,
+  declinedReading,
   decideReview,
   errorMessage,
   getRun,
   groundClaim,
+  planComparison,
   pollUntilSettled,
+  runComparison,
   resolveCite,
+  sendFeedback,
   verifyReplay,
   warm,
   viewKind,
@@ -146,6 +151,25 @@ test('demo requests carry a visitor id instead of a token, use the demo routes, 
   assert.deepEqual(JSON.parse(seen[0].init.body as string), { request_text: 'Revenue by month' });
 });
 
+test('demo comparisons use the demo routes and never choose a purpose; signed-in ones still send it', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const doFetch = (async (url: string, init: RequestInit) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify({}), { status: 200 });
+  }) as unknown as typeof fetch;
+  const demoConfig: GovernedConfig = { baseUrl: 'http://api', token: '', purpose: 'analytics', demoVisitor: 'visitor-1234567890abcdef' };
+  await planComparison(demoConfig, 'r1', doFetch);
+  await runComparison(demoConfig, 'r1', 'key-1', doFetch);
+  await runComparison({ ...demoConfig, demoVisitor: undefined, token: 'tok' }, 'r1', 'key-2', doFetch);
+  assert.equal(seen[0].url, 'http://api/api/v2/demo/recipes/compare-periods/plan');
+  assert.equal(seen[1].url, 'http://api/api/v2/demo/recipes/compare-periods');
+  assert.deepEqual(JSON.parse(seen[0].init.body as string), { run_id: 'r1' });
+  assert.deepEqual(JSON.parse(seen[1].init.body as string), { run_id: 'r1' });
+  assert.equal((seen[1].init.headers as Record<string, string>)['X-Demo-Visitor'], 'visitor-1234567890abcdef');
+  assert.equal(seen[2].url, 'http://api/api/v2/analytics/recipes/compare-periods');
+  assert.deepEqual(JSON.parse(seen[2].init.body as string), { purpose: 'analytics', run_id: 'r1' });
+});
+
 test('the demo is offered only when the server says so', async () => {
   const reply = (body: unknown, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
   assert.equal(await demoAvailable('http://api', undefined, reply({ enabled: true })), true);
@@ -175,4 +199,33 @@ test('warm asks the server once, never throws, and sends nothing in the public d
   assert.equal(await warm(config, broken), 'failed');
   const html = (async () => new Response('<html>', { status: 502 })) as unknown as typeof fetch;
   assert.equal(await warm(config, html), 'failed');
+});
+
+test('the reading a person confirmed is the prompt without its framing, and only when they said yes', () => {
+  const response = { run_id: 'r', state: 'waiting_clarification', outcome: { ...base, outcome: 'clarify', questions: [{ id: 'q', prompt: 'I read this as: Sales amount, grouped by Product; sorted. Is that what you meant?', choices: [{ id: 'yes', label: 'Yes, that is what I meant' }, { id: 'no', label: 'No, that is not what I meant' }], free_text_allowed: false }] } } as unknown as RunResponse;
+  assert.equal(confirmedReading(response, 'yes'), 'Sales amount, grouped by Product; sorted');
+  assert.equal(confirmedReading(response, 'no'), null);
+  assert.equal(confirmedReading(null, 'yes'), null);
+});
+
+test('a no to the reading is recognised as a no, and a yes, another run state or nothing is not', () => {
+  const response = { run_id: 'r', state: 'waiting_clarification', outcome: { ...base, outcome: 'clarify', questions: [{ id: 'q', prompt: 'I read this as: X. Is that what you meant?', choices: [{ id: 'yes', label: 'Yes, that is what I meant' }, { id: 'no', label: 'No, that is not what I meant' }], free_text_allowed: false }] } } as unknown as RunResponse;
+  assert.equal(declinedReading(response, 'no'), true);
+  assert.equal(declinedReading(response, 'yes'), false);
+  assert.equal(declinedReading(response, 'other'), false);
+  assert.equal(declinedReading(null, 'no'), false);
+  assert.equal(declinedReading(run(answer()), 'no'), false);
+});
+
+test('feedback posts the verdict with the purpose and an idempotency key, sends a note only with a no, and a yes carries reason other', async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  const ok = async (url: string | URL | Request, init?: RequestInit) => { seen.push({ url: String(url), init: init! }); return new Response(JSON.stringify({ feedback_id: 'f1', created: true }), { status: 201 }); };
+  await sendFeedback(config, 'run 1', 'incorrect', 'wrong_filter', '  only Germany  ', 'web-key-12345', ok as typeof fetch);
+  await sendFeedback(config, 'run-1', 'correct', 'wrong_filter', 'ignored', 'web-key-67890', ok as typeof fetch);
+  assert.equal(seen[0].url, 'http://api/api/v2/analytics/runs/run%201/feedback');
+  assert.equal((seen[0].init.headers as Record<string, string>)['Idempotency-Key'], 'web-key-12345');
+  assert.deepEqual(JSON.parse(seen[0].init.body as string), { purpose: 'analytics', verdict: 'incorrect', reason_code: 'wrong_filter', note: 'only Germany' });
+  assert.deepEqual(JSON.parse(seen[1].init.body as string), { purpose: 'analytics', verdict: 'correct', reason_code: 'other' });
+  const refused = async () => new Response('{}', { status: 503 });
+  await assert.rejects(sendFeedback(config, 'run-1', 'correct', 'other', '', 'web-key-00000', refused as unknown as typeof fetch), (e: unknown) => e instanceof ApiError && e.status === 503);
 });

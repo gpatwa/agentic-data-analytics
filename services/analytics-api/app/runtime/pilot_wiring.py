@@ -65,13 +65,22 @@ from app.runtime import (
     review_decision_node,
     structured_intent_node,
 )
-from app.runtime.analyze_service import AnswerMaterial, GovernedAnalyzeService
+from app.runtime.analyze_service import (
+    AnswerMaterial,
+    GovernedAnalyzeService,
+    analysis_evidence,
+    applied_joins,
+    built_in_limits,
+    metric_units,
+)
 from app.runtime.evidence_store import EvidenceStore
 from app.runtime.feedback_service import FeedbackService
 from app.runtime.feedback_store import FeedbackStore
 from app.runtime.governed_stages import CompiledPlanStore, PolicyValueStore, analytics_plan_node
 from app.runtime.run_start import SnapshotSelectionError, new_governed_run_state
 from app.runtime.template_explainer import template_explainer
+from app.runtime.usage_limits import UsageLimiter, limiter_from_settings, metered
+from app.runtime.usage_store import SqlUsageStore
 from app.semantic_registry import SemanticRegistry
 from packages.platform_contracts.agent_runtime import NodeOutput, RunBudget
 from packages.platform_contracts.security import AnalyticsIdentity
@@ -130,6 +139,10 @@ class GovernedRuntime:
     coverage_tenants: frozenset[str] = frozenset()
     confirm_tenants: frozenset[str] = frozenset()  # S6: ask the requester to confirm instead of refusing on a wording mismatch; off unless listed
     refusal_recorder: Any = None  # optional E3 hook: counts coverage refusals by salted word hash; set by a deployment that opts in
+    # rate and spend limits for every question that calls the model (pilot bar, `standard_path_pilot_bar`); None means none (tests). The
+    # deployed wiring always sets one. A standard service without its own limiter shares this one.
+    usage: UsageLimiter | None = None
+    standard: Any = None  # a StandardAnswerService (app.runtime.standard_answers); None (the deployed default until the security review) means no standard answers
     _tenant_breakers: dict[str, CircuitBreaker] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -137,6 +150,8 @@ class GovernedRuntime:
         self.plans = self.plans or CompiledPlanStore(engine)
         self.results = self.results or ExecutionResultStore(engine)
         self.policy_values = self.policy_values or PolicyValueStore(engine)
+        if self.usage is not None and self.standard is not None and getattr(self.standard, "usage", None) is None:
+            self.standard.usage = self.usage
 
     # ---- graph ----
 
@@ -179,7 +194,7 @@ class GovernedRuntime:
             "bootstrap": identity_bootstrap_node(request),
             "retrieve": context_retrieval_node(FixedSnapshots(context, ontology), SnapshotSearch(context)),
             "extract_intent": structured_intent_node(
-                ResilientModelClient(self.model_factory(request.request_id), breaker=self.model_breaker),
+                ResilientModelClient(metered(self.model_factory(request.request_id), self.usage, identity.tenant_id), breaker=self.model_breaker),
                 vocabulary=t.vocabulary,
             ),
             "resolve": ontology_resolution_node(t.contracts, FixedOntology(ontology), coverage_tenants=self.coverage_tenants, confirm_tenants=self.confirm_tenants),
@@ -240,6 +255,10 @@ class GovernedRuntime:
             return AnswerMaterial(
                 self.results.get(state.tenant_id, state.run_id, state.execution_reference),
                 self.explanations.get(state.tenant_id, state.run_id),
+                built_in_limits(self._tenant(state.tenant_id).contracts, state.intent),
+                metric_units(self._tenant(state.tenant_id).contracts, state.intent),
+                applied_joins(self.plans, state),
+                analysis_evidence(self._tenant(state.tenant_id).contracts, state.intent),
             )
         except LookupError:
             return None
@@ -254,7 +273,50 @@ class GovernedRuntime:
             run_id_key=self.run_id_key,
             require_run_id_key=self.require_run_id_key,
             refusal_recorder=self.refusal_recorder,
+            standard=self.standard,
+            usage=self.usage,
         )
+
+    def current_contract(self, tenant_id: str):
+        """The tenant's newest certified version (by version string: a date, then a counter for versions certified from answers)."""
+        from app.runtime.certify_answer import _version_key
+
+        documents = [d for d in self.contracts.documents() if d.contract.tenant_id == tenant_id]
+        if not documents:
+            raise LookupError("no certified contract for this tenant")
+        return max(documents, key=lambda d: _version_key(d.contract.version))
+
+    def install_certified(self, document) -> None:
+        """Make a version certified from an answer live: write it to the registry the compiler reads, then switch the tenant's contracts, context and
+        vocabulary to it. The previous version stays in the registry and in `contracts`, unchanged."""
+        from app.runtime.certify_answer import CertifyError
+
+        tenant = document.contract.tenant_id
+        if self.assets_for_tenant and self.assets_for_tenant(tenant) is not None:
+            raise CertifyError(409, "not_supported_for_connected_tenants", "certifying from an answer is built for the local DuckDB workspace only")
+        root = Path(self.compiler.registry.root) / "contracts"
+        target = root / f"{document.contract.id}-{document.contract.version}.json"
+        if target.exists():
+            raise CertifyError(409, "version_exists", "this contract version already exists")
+        root.mkdir(parents=True, exist_ok=True)
+        target.write_text(document.model_dump_json(indent=2) + "\n")
+        self.contracts.add(document)
+        self.contexts = {**self.contexts, tenant: context_from_contract(document)}
+        self.vocabularies = {**self.vocabularies, tenant: certified_vocabulary(document)}
+
+    def certify_service(self, *, single_person_tenants: frozenset[str] = frozenset()):
+        """Verify and certify (S3) over this runtime's standard answers; None when standard answers are off (the deployed default)."""
+        if self.standard is None:
+            return None
+        from app.runtime.certify_answer import CertifyService
+
+        return CertifyService(self.standard, current=self.current_contract, certified_gateway=lambda tenant: self._tenant(tenant).gateway,
+                              adapter=self.compiler.adapter, install=self.install_certified, single_person_tenants=single_person_tenants)
+
+    def recipe_service(self):
+        from app.runtime.recipes import RecipeService
+
+        return RecipeService(self.service(), lambda tenant_id: self._tenant(tenant_id).contracts)
 
     def feedback_service(self) -> FeedbackService:
         return FeedbackService(self.control, self.evidence, FeedbackStore(self.control.engine), self.contracts)
@@ -386,6 +448,7 @@ def build_pilot_runtime(
         coverage_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTENT_COVERAGE_TENANTS", "") or "").split(",") if t.strip()),
         refusal_recorder=refusal_recorder,
         confirm_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTERPRETATION_CONFIRM_TENANTS", "") or "").split(",") if t.strip()),
+        usage=limiter_from_settings(getattr(settings, "ANALYTICS_USAGE_LIMITS", ""), store=SqlUsageStore(control_engine)),
     )
     started = time.monotonic()
     service = runtime.service()
@@ -394,6 +457,7 @@ def build_pilot_runtime(
         verifier=verifier,
         feedback=runtime.feedback_service(),
         briefs=ReviewBriefService(runtime.control, runtime.plans),
+        recipes=runtime.recipe_service(),
     )
     v2.governed = runtime  # type: ignore[attr-defined]  # kept for the purge job and diagnostics
     v2.started_seconds = time.monotonic() - started  # type: ignore[attr-defined]

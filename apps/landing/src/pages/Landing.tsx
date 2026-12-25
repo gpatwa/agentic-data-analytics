@@ -2,12 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  CheckCircle2,
   ChevronDown,
-  CircleDashed,
   Database,
   FileSearch,
-  FlaskConical,
   Lock,
   MessageSquare,
   ShieldCheck,
@@ -19,18 +16,20 @@ import { Button } from '@/components/ui/button';
 import { PublicLayout } from '@/components/landing/PublicLayout';
 import { useSEO } from '@/lib/useSEO';
 import { cn } from '@/lib/utils';
+import { Badges, StatusBadge, type Stage } from '@/components/landing/StatusBadge';
+import { JourneySection } from '@/components/landing/JourneySection';
 import { APP_URL, PILOT_MAILTO, SITE_URL } from '@/config';
 
 const PAGE_PATH = '/welcome';
 
 const FAQS: { q: string; a: string }[] = [
   {
-    q: 'What is Compass?',
-    a: 'Compass answers business questions from your governed data. Ask in plain English; Compass resolves the question to certified metric definitions, compiles the SQL deterministically, enforces policy, and returns the answer with the definitions used and an evidence record attached.',
+    q: 'What is KoraIQ?',
+    a: 'KoraIQ answers business questions from your governed data. Ask in plain English; KoraIQ resolves the question to certified metric definitions, compiles the SQL deterministically, enforces policy, and returns the answer with the definitions used and an evidence record attached.',
   },
   {
-    q: 'How is Compass different from a chat-with-your-data tool?',
-    a: 'Those tools let a model write SQL and hope. Compass never runs model-written SQL. The model only extracts intent; a deterministic compiler builds the query from certified definitions. If the question is ambiguous, unsupported, or not permitted, Compass asks or refuses instead of guessing.',
+    q: 'How is KoraIQ different from a chat-with-your-data tool?',
+    a: 'Those tools let a model write SQL and hope. KoraIQ as available today never runs model-written SQL. The model only extracts intent; a deterministic compiler builds the query from certified definitions. If the question is ambiguous, unsupported, or not permitted, KoraIQ asks or refuses instead of guessing.',
   },
   {
     q: 'What stops a wrong or unsafe answer?',
@@ -41,12 +40,12 @@ const FAQS: { q: string; a: string }[] = [
     a: 'Yes. Every answer names the certified metrics and dimensions it used, the filters applied, the policy decision, and a fingerprint of the result, and the run is kept in a tamper-evident evidence trail that can be replayed. Result rows are not stored in the audit record.',
   },
   {
-    q: 'Does Compass build the ontology automatically?',
-    a: 'Not yet for customers. Today your data team certifies the metric definitions, which are kept in Git. In pilot, Compass can read dbt and OpenMetadata metadata and turn user feedback into proposed changes that a person reviews; it never edits a certified definition on its own. Drafting definitions from your schema is in internal testing: we have drafted a set through a read-only connection on a Databricks sandbox, and a person certified it before any question ran. It is not available to customers.',
+    q: 'Does KoraIQ build the ontology automatically?',
+    a: 'Not yet for customers. Today your data team certifies the metric definitions, which are kept in Git. In pilot, KoraIQ can read dbt and OpenMetadata metadata and turn user feedback into proposed changes that a person reviews; it never edits a certified definition on its own. Drafting definitions from your schema is in internal testing: we have drafted a set through a read-only connection on a Databricks sandbox, and a person certified it before any question ran. It is not available to customers.',
   },
   {
-    q: 'Can Compass learn what our metrics mean from how people use it?',
-    a: 'Usage can propose; a person certifies. What people ask shows where definitions are missing or unclear, and in pilot Compass already turns user feedback into proposed changes that a person reviews. But a suggestion is not an agreement on what a number means, and meaning can drift if learned context applies itself. Compass only answers from definitions your team has certified, so a change in meaning is a reviewed change, not a silent one.',
+    q: 'Can KoraIQ learn what our metrics mean from how people use it?',
+    a: 'Usage can propose; a person certifies. What people ask shows where definitions are missing or unclear, and in pilot KoraIQ already turns user feedback into proposed changes that a person reviews. But a suggestion is not an agreement on what a number means, and meaning can drift if learned context applies itself. KoraIQ only answers from definitions your team has certified, so a change in meaning is a reviewed change, not a silent one.',
   },
   {
     q: 'What data does it run on?',
@@ -57,15 +56,15 @@ const FAQS: { q: string; a: string }[] = [
     a: 'Not yet. Connecting your own warehouse is in internal validation on synthetic test data and is not available to customers. An admin would run a generated setup script that creates a read-only identity limited to the tables they name. Tell us which warehouse you use and we will scope a pilot around it.',
   },
   {
-    q: 'Why would Compass refuse a plain question?',
-    a: 'In internal validation, plain phrasings such as "How many orders are there?" were refused when a metric\'s only certified word was its identifier. Compass refuses rather than guess which metric you meant. Certified business words and a stricter question check are built but not yet available to customers.',
+    q: 'Why would KoraIQ refuse a plain question?',
+    a: 'In internal validation, plain phrasings such as "How many orders are there?" were refused when a metric\'s only certified word was its identifier. KoraIQ refuses rather than guess which metric you meant. Certified business words and a stricter question check are built but not yet available to customers.',
   },
   {
-    q: 'Is Compass certified for compliance frameworks?',
-    a: 'Not yet. Compass is in pilot and has not completed a SOC 2 audit or a formal independent security review. Ask us for the current security and evidence summary.',
+    q: 'Is KoraIQ certified for compliance frameworks?',
+    a: 'Not yet. KoraIQ is in pilot and has not completed a SOC 2 audit or a formal independent security review. Ask us for the current security and evidence summary.',
   },
   {
-    q: 'Can I try Compass?',
+    q: 'Can I try KoraIQ?',
     a: 'Yes. Try the demo workspace, or contact us to run a pilot on one of your datasets (today: PostgreSQL or DuckDB; tell us which warehouse you use).',
   },
 ];
@@ -97,7 +96,7 @@ const HOW_IT_WORKS: { tag: string; title: string; body: string; icon: LucideIcon
   {
     tag: 'Ask',
     title: 'Ask a business question',
-    body: 'Pose it the way you would in Slack: "What was Q3 revenue by region?" Compass resolves your terms against certified definitions.',
+    body: 'Pose it the way you would in Slack: "What was Q3 revenue by region?" KoraIQ resolves your terms against certified definitions.',
     icon: MessageSquare,
   },
   {
@@ -122,16 +121,16 @@ const PERSONA_LINKS: { slug: string; label: string; sub: string }[] = [
 
 export function LandingPage() {
   useSEO({
-    title: 'Compass — Agentic analytics you can trust',
+    title: 'KoraIQ Analytics — Agentic analytics you can trust',
     description:
-      'Governed agentic analytics: your team asks, Compass answers from certified definitions and shows the definitions and evidence behind every number. No model-written SQL, policy and budget checks, human review for risky queries.',
+      'KoraIQ Analytics answers from your certified business ontology: metrics your data team approved, policy checks before anything runs, and evidence behind every answer.',
     canonicalPath: PAGE_PATH,
     ogType: 'website',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
-        name: 'Compass',
+        name: 'KoraIQ Analytics',
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         description:
@@ -140,7 +139,7 @@ export function LandingPage() {
       {
         '@context': 'https://schema.org',
         '@type': 'Organization',
-        name: 'Compass',
+        name: 'KoraIQ',
         url: SITE_URL,
         logo: SITE_URL + '/compass-mark.svg',
         slogan: 'Governed answers, with the definitions and the evidence.',
@@ -176,6 +175,7 @@ export function LandingPage() {
       <TrustStrip />
       <ValuePropsSection />
       <HowItWorksSection />
+      <JourneySection />
       <WalkthroughSection />
       <DataSourcesSection />
       <ConnectSection />
@@ -213,12 +213,12 @@ function Hero() {
           Agentic analytics you can{' '}
           <span className="italic font-serif text-accent">trust.</span>
           <span className="block text-fg-secondary text-2xl sm:text-3xl md:text-4xl mt-3 md:mt-5 font-normal leading-snug">
-            The model never writes SQL. It interprets the question; your certified definitions, a deterministic compiler and a human reviewer decide what runs.
+            Answers built on your certified business ontology. Every number comes from the metrics, dimensions and relationships your data team has approved, checked against your data policies before it runs, and backed by an evidence record. AI interprets the question; your ontology and your governance decide what runs.
           </span>
         </h1>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-6 max-w-2xl">
           Every answer carries the definitions used and an evidence trail. Policy and budget
-          checks run before anything executes, and a person reviews anything risky. If Compass
+          checks run before anything executes, and a person reviews anything risky. If KoraIQ
           cannot answer safely, it refuses.
         </p>
         <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-md sm:max-w-none">
@@ -243,8 +243,8 @@ function Hero() {
 
 function TrustStrip() {
   const items = [
-    'No model-written SQL',
-    'Certified definitions only',
+    'Built on your certified ontology',
+    'Policy checks before anything runs',
     'Refuses instead of guessing',
     'Tamper-evident evidence trail',
     'Human review for risky queries',
@@ -285,7 +285,7 @@ function ValuePropsSection() {
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">
-          Why Compass
+          Why KoraIQ
         </div>
         <h2
           id="value-heading"
@@ -294,7 +294,7 @@ function ValuePropsSection() {
           A fast answer is easy. A defensible one is the product.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          Self-service analytics fails when nobody trusts the number. Compass makes trust the default, so your data team stops being the bottleneck without losing control.
+          Self-service analytics fails when nobody trusts the number. KoraIQ makes trust the default, so your data team stops being the bottleneck without losing control.
         </p>
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-10">
           {VALUE_PROPS.map((p) => (
@@ -395,7 +395,7 @@ function SecuritySection() {
           Controls you can inspect, not just trust.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          Built for environments where every answer has to be defensible. Compass is in
+          Built for environments where every answer has to be defensible. KoraIQ is in
           pilot: we have not completed a SOC 2 audit or a formal third-party security
           review, and we will share the evidence we do have.
         </p>
@@ -422,7 +422,7 @@ function SecuritySection() {
                   className="group glass rounded-xl p-5 flex items-center gap-4 hover:border-border-strong transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-base">Compass for {p.label}</div>
+                    <div className="font-semibold text-base">KoraIQ for {p.label}</div>
                     <div className="text-sm text-fg-secondary mt-0.5">{p.sub}</div>
                   </div>
                   <ArrowRight className="w-4 h-4 text-fg-muted group-hover:text-accent transition flex-shrink-0" aria-hidden="true" />
@@ -507,7 +507,7 @@ function FinalCTA() {
           id="cta-heading"
           className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.05]"
         >
-          See Compass on{' '}
+          See KoraIQ on{' '}
           <span className="italic font-serif text-accent">your</span> data.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-5 max-w-xl mx-auto">
@@ -535,43 +535,13 @@ function FinalCTA() {
 
 /* ------------------------------ Status badges ------------------------------ */
 
-type Stage = 'pilot' | 'validation' | 'unavailable' | 'planned';
-
-const STAGES: Record<Stage, { label: string; icon: LucideIcon; ring: string; iconColor: string }> = {
-  pilot: { label: 'Live in pilot', icon: CheckCircle2, ring: 'ring-knowledge/40 bg-knowledge/10', iconColor: 'text-knowledge' },
-  validation: { label: 'In internal validation', icon: FlaskConical, ring: 'ring-data/40 bg-data/10', iconColor: 'text-data' },
-  unavailable: { label: 'Not available to customers', icon: Lock, ring: 'ring-governance/40 bg-governance/10', iconColor: 'text-governance' },
-  planned: { label: 'Planned', icon: CircleDashed, ring: 'ring-border-strong border border-dashed border-border-strong bg-surface-muted', iconColor: 'text-fg-muted' },
-};
-
-// The label is neutral text on a tinted ring, with an icon: the stage is never carried by colour alone.
-function StatusBadge({ state }: { state: Stage }) {
-  const st = STAGES[state];
-  return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium text-fg rounded-full px-2.5 py-0.5 ring-1', st.ring)}>
-      <st.icon className={cn('w-3 h-3', st.iconColor)} aria-hidden="true" />
-      {st.label}
-    </span>
-  );
-}
-
-function Badges({ states }: { states: Stage[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {states.map((s) => (
-        <StatusBadge key={s} state={s} />
-      ))}
-    </div>
-  );
-}
-
 /* --------------------------- Governed question walk-through --------------------------- */
 
 const WALKTHROUGH: { q: string; outcome: 'Answered' | 'Refused' | 'Paused' | 'Failed closed'; body: string }[] = [
   {
     q: '"What is the order count?" and "What is the order amount sum?"',
     outcome: 'Answered',
-    body: 'Both answers matched figures we computed separately, outside Compass. The explanation cited only numbers that were in the result.',
+    body: 'Both answers matched figures we computed separately, outside KoraIQ. The explanation cited only numbers that were in the result.',
   },
   {
     q: '"What is the average order amount?" and "Show revenue by customer region"',
@@ -614,8 +584,19 @@ function WalkthroughSection() {
           What we saw when we tested it end to end.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          Observed on a Databricks sandbox in November 2026, with a real language model: ten questions, one table of 30 synthetic rows,
-          one tenant of ours. Not a customer result and not a benchmark.
+          Two sets of observations from our own testing in November 2026, both with a real language model and neither a customer result nor a
+          benchmark. DuckDB is the first warehouse we have taken through the full evaluation; a Databricks sandbox came first as a single live check, and
+          Snowflake and the others are not yet taken as far.
+        </p>
+        <h3 className="mt-8 text-lg font-semibold">DuckDB: the full evaluation</h3>
+        <p className="text-fg-secondary text-sm sm:text-base leading-relaxed mt-2 max-w-3xl">
+          A real language model (Claude Sonnet 5.5) answered a synthetic food-delivery dataset and a public retail dataset of about a million lines, five
+          repeats each, and every number it returned matched an independent answer key. Plain phrasings that the wording check cannot place are refused by
+          default, and asking the person to confirm instead is off until people have tested it.
+        </p>
+        <h3 className="mt-10 text-lg font-semibold">Databricks sandbox: a first live check</h3>
+        <p className="text-fg-secondary text-sm sm:text-base leading-relaxed mt-2 max-w-3xl">
+          Ten questions, one table of 30 synthetic rows, one tenant of ours.
         </p>
         <ol className="mt-8 border-l border-border pl-5 sm:pl-6 space-y-5 max-w-3xl">
           {WALKTHROUGH.slice(0, 3).map((row) => (
@@ -663,7 +644,7 @@ const SOURCES: { name: string; note: string; states: Stage[] }[] = [
   },
   {
     name: 'DuckDB',
-    note: 'Used for the demo workspace and local reference runs.',
+    note: 'Used for the demo workspace and local reference runs. Taken end to end in our own evaluation on a synthetic dataset and a public retail dataset, with a real language model: no wrong number in five repeats. Internal evaluation, not a customer result.',
     states: ['pilot'],
   },
   {
@@ -689,11 +670,11 @@ function DataSourcesSection() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Data sources</div>
         <h2 id="sources-heading" className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1] max-w-3xl">
-          Where Compass runs today, and where it does not yet.
+          Where KoraIQ runs today, and where it does not yet.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
           Every source gets the same treatment: certified definitions, a compiler built for that engine, a read-only identity, and a gateway
-          that refuses any table you did not name. The label says how far each one has actually been taken.
+          that refuses any table you did not name. The label says how far each one has actually been taken. DuckDB is the first warehouse taken through the full evaluation; Snowflake and Databricks have been verified live on sandboxes with synthetic data and are not yet taken as far.
         </p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2">
           {SOURCES.map((src) => (
@@ -717,7 +698,7 @@ function ConnectSection() {
   const steps = [
     {
       title: 'An admin runs a generated script',
-      body: 'Compass generates the setup statements for the tables you name. You read every statement before you run it.',
+      body: 'KoraIQ generates the setup statements for the tables you name. You read every statement before you run it.',
     },
     {
       title: 'A read-only identity, limited to the named tables',
@@ -757,7 +738,7 @@ function ConnectSection() {
             <ul className="text-sm text-fg-secondary leading-relaxed space-y-1.5 list-disc pl-5">
               <li>The generated script, before you run it</li>
               <li>The exact list of tables the identity may read</li>
-              <li>The identity&rsquo;s privileges, which Compass checks after setup</li>
+              <li>The identity&rsquo;s privileges, which KoraIQ checks after setup</li>
               <li>The connection test result</li>
               <li>The suspend, rotate and remove controls</li>
             </ul>
@@ -768,7 +749,7 @@ function ConnectSection() {
           <svg
             viewBox="0 0 520 190"
             role="img"
-            aria-label="Your warehouse contains the tables you named, which a read-only identity can read, and other tables that are not granted. Compass reaches only the named tables through that identity."
+            aria-label="Your warehouse contains the tables you named, which a read-only identity can read, and other tables that are not granted. KoraIQ reaches only the named tables through that identity."
             className="w-full h-auto"
           >
             <rect x="8" y="8" width="250" height="174" rx="12" fill="none" stroke="currentColor" strokeOpacity="0.4" className="text-fg-muted" />
@@ -783,7 +764,7 @@ function ConnectSection() {
             <text x="302" y="80" fontSize="11" fill="currentColor" className="text-fg">Read-only</text>
             <text x="302" y="95" fontSize="11" fill="currentColor" className="text-fg">identity</text>
             <rect x="428" y="62" width="84" height="42" rx="8" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeOpacity="0.5" className="text-data" />
-            <text x="448" y="88" fontSize="12" fill="currentColor" className="text-fg">Compass</text>
+            <text x="448" y="88" fontSize="12" fill="currentColor" className="text-fg">KoraIQ</text>
             <line x1="134" y1="76" x2="290" y2="83" stroke="currentColor" strokeOpacity="0.6" className="text-fg-secondary" />
             <line x1="394" y1="83" x2="428" y2="83" stroke="currentColor" strokeOpacity="0.6" className="text-fg-secondary" />
           </svg>
@@ -798,15 +779,9 @@ function ConnectSection() {
 function DraftCertifyRunSection() {
   const steps: { verb: string; title: string; body: string; states: Stage[] }[] = [
     {
-      verb: 'Draft',
-      title: 'AI proposes definitions from your schema',
-      body: 'It reads table and column facts through a read-only connection, shown only a redacted view of the data, and proposes metrics, dimensions and joins. Every proposal is compiled and dry-run; anything that fails is dropped with a reason. We have run this against a real PostgreSQL pilot server and a Databricks sandbox.',
-      states: ['validation', 'unavailable'],
-    },
-    {
       verb: 'Certify',
-      title: 'People certify, in Git',
-      body: 'A draft cannot execute. Named people review it, edit it and certify it as a separate, recorded change. Compass never certifies on its own, and has no path that does.',
+      title: 'Your people certify, in Git',
+      body: 'Named people review each definition, edit it and certify it as a separate, recorded change. KoraIQ never certifies on its own, and has no path that does.',
       states: ['pilot'],
     },
     {
@@ -819,15 +794,15 @@ function DraftCertifyRunSection() {
   return (
     <section id="ontology" aria-labelledby="ontology-heading" className="py-16 sm:py-20 border-t border-border/40 bg-surface/30 scroll-mt-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Business definitions for AI</div>
+        <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Your business ontology</div>
         <h2 id="ontology-heading" className="text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.1] max-w-3xl">
-          AI drafts your definitions. Your people certify them. Only then does anything run.
+          Certified by your people, versioned in Git, the only thing KoraIQ answers from.
         </h2>
         <p className="text-fg-secondary text-base sm:text-lg leading-relaxed mt-4 max-w-2xl">
-          An AI can only be as good as the context it is given, and context is not the same as truth. Compass lets AI do the slow part of
-          writing the map of your business concepts (your ontology), and keeps the decision about what a number means with people.
+          Your ontology is the map of your business: the metrics, dimensions and relationships your data team has approved. KoraIQ
+          answers only from it, and the decision about what a number means stays with your people.
         </p>
-        <ol className="mt-8 grid gap-3 lg:grid-cols-3">
+        <ol className="mt-8 grid gap-3 lg:grid-cols-2">
           {steps.map((st, i) => (
             <li key={st.verb} className="glass-strong rounded-xl p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
@@ -843,9 +818,20 @@ function DraftCertifyRunSection() {
         </ol>
         <p className="text-sm sm:text-base text-fg-secondary leading-relaxed mt-6 max-w-3xl">
           The same certified definitions are what the model is shown when it interprets a question, so the AI works from your vocabulary
-          rather than raw table names, and a definition that is not certified cannot be used by it. Drafting is not available to customers
-          today.
+          rather than raw table names, and a definition that is not certified cannot be used by it.
         </p>
+        <div className="mt-6 max-w-3xl rounded-xl border border-border/60 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div className="text-xs uppercase tracking-widest text-fg-muted font-medium">In testing · AI drafting</div>
+            <Badges states={['validation', 'unavailable']} />
+          </div>
+          <p className="text-sm text-fg-secondary leading-relaxed">
+            AI can propose definitions from your schema for your people to certify. It reads table and column facts through a read-only
+            connection, shown only a redacted view of the data, and proposes metrics, dimensions and joins. Every proposal is compiled and
+            dry-run; anything that fails is dropped with a reason. We have run this against a real PostgreSQL pilot server and a Databricks
+            sandbox. Drafting is not available to customers today, and a draft cannot run until it is certified.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -915,6 +901,11 @@ function RoadmapSection() {
       body: 'Built and measured offline. The stricter check is switched off and not enforced anywhere.',
     },
     {
+      name: 'Standard answers, labelled, with a path to certified',
+      states: ['validation', 'unavailable'],
+      body: 'For questions your definitions do not cover yet, a model-written query answers, labelled "not certified" on the number, with the query shown. A certifier can turn a good one into a certified definition after checks. Built and tested on local data only; off in every deployment until its security findings are fixed.',
+    },
+    {
       name: 'More warehouses',
       states: ['planned'],
       body: 'Warehouses beyond PostgreSQL, DuckDB, Snowflake and Databricks are planned and not available.',
@@ -925,7 +916,7 @@ function RoadmapSection() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-xs uppercase tracking-widest text-fg-muted mb-3">Roadmap</div>
         <h2 id="roadmap-heading" className="text-2xl sm:text-3xl font-semibold tracking-tight leading-[1.1] max-w-2xl">
-          Where Compass Analytics is going.
+          Where KoraIQ Analytics is going.
         </h2>
         <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {items.map((it) => (

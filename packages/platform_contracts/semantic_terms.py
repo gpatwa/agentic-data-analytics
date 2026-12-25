@@ -51,3 +51,8 @@ def synonym_problem(text: str) -> str | None:
     if len(words) == 1 and words <= TIME_WORDS:
         return "synonym_time_word"
     return None
+
+
+def normalize_value(value: str) -> str:
+    """How a stored value and a requested value are compared: case-folded, with runs of whitespace collapsed and the ends trimmed. Never fuzzy: `Pizza Place` is not `Pizza`."""
+    return " ".join(str(value).casefold().split())

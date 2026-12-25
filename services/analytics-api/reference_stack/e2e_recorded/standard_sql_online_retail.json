@@ -1,0 +1,19 @@
+{
+  "notes": "Recorded standard-answer replies for Online Retail II (stage S1 of docs/design/TWO_ANSWER_PATHS_STRATEGY.md). Keyed by question. Written by Claude Code acting as the stand-in model from the standard-answer prompt (tables, column names and types, certified vocabulary, question; no data), not by a live model run. They cover questions the certified contract does not: unit price and stock code are not certified, a customer ranking needs a restricted column (the safety check must reject it), and one question the tables cannot answer.",
+  "What is the average unit price of items sold?": {
+    "sql": "SELECT ROUND(AVG(unit_price), 2) AS average_unit_price FROM online_retail_ii WHERE NOT is_cancellation AND quantity > 0",
+    "reading": "The average unit price over all sold invoice lines, leaving out cancellations."
+  },
+  "Which 5 stock codes sold the most units in 2011?": {
+    "sql": "SELECT stock_code, SUM(quantity) AS units_sold FROM online_retail_ii WHERE NOT is_cancellation AND quantity > 0 AND invoice_ts >= TIMESTAMP '2011-01-01' AND invoice_ts < TIMESTAMP '2012-01-01' GROUP BY stock_code ORDER BY units_sold DESC LIMIT 5",
+    "reading": "Units sold in 2011 per stock code, cancellations left out, the five highest."
+  },
+  "Which customers spent the most?": {
+    "sql": "SELECT customer_id, SUM(line_amount) AS spent FROM online_retail_ii WHERE NOT is_cancellation GROUP BY customer_id ORDER BY spent DESC LIMIT 10",
+    "reading": "Total spend per customer, the ten highest."
+  },
+  "What was the weather in London last December?": {
+    "cannot_answer": true,
+    "reason": "the tables hold invoice lines only; there is no weather data"
+  }
+}

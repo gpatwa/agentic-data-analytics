@@ -37,7 +37,8 @@ SCRIPT = textwrap.dedent("""
             out.append({"health": c.get("/health").status_code, "enrol_url": m.databricks_runtime.enrol_url, "monitors": len(m.drift_monitor), "threads": len(alive),
                         "interval": m.drift_monitor[0].read_check_interval, "databricks": c.get("/api/v2/connect/databricks/capabilities").status_code,
                         "enrol": c.post("/api/v2/connect/databricks/enrol", json={}).status_code, "rotate": c.post("/api/v2/connect/databricks/enrol/rotate", json={}).status_code,
-                        "generic": c.get("/api/v2/connect/capabilities", headers={"Authorization": "Bearer x"}).status_code})
+                        "generic": c.get("/api/v2/connect/capabilities", headers={"Authorization": "Bearer x"}).status_code,
+                        "recipes": m.v2_runtime.recipes is not None})
         out[-1]["threads_after"] = len([t for t in threading.enumerate() if t.name == "connect-drift-monitor"])
     print("RESULT " + json.dumps(out))
 """)
@@ -76,3 +77,7 @@ def test_without_a_public_address_the_enrol_file_is_not_offered_and_the_read_che
 
 def test_the_generic_connect_route_is_503_when_only_databricks_is_wired_so_the_databricks_tab_must_not_use_it(configured):
     assert all(run["generic"] == 503 for run in configured)
+
+
+def test_the_real_start_up_hands_the_compare_periods_service_to_the_routes(configured):
+    assert all(run["recipes"] for run in configured)  # it was left out once, so every recipe route answered 503 in deployments

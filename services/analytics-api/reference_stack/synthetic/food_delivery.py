@@ -14,7 +14,15 @@ from pathlib import Path
 import duckdb
 
 from reference_stack.synthetic import reference as ref
-from reference_stack.synthetic.config import DEFECT_TEXT, DEFECTS, EVIDENCE, GENERATOR_VERSION, GeneratorConfig
+from reference_stack.synthetic import star
+from reference_stack.synthetic.config import (
+    DEFECT_TEXT,
+    DEFECTS,
+    EVIDENCE,
+    GENERATOR_VERSION,
+    STAR_TRAPS,
+    GeneratorConfig,
+)
 from reference_stack.synthetic.engine import (
     connect,
     logical_digest,
@@ -199,11 +207,16 @@ def generate(cfg: GeneratorConfig, out_dir: Path, *, database: str = ":memory:")
         UPDATE ob SET has_reversal = {'refund > 0' if d1 else 'false'};
     """)
 
+    star.add_order_sequence(con)
     _emit_tables(con, cfg, r)
-    from reference_stack.synthetic.truth import ledger  # after the clean table exists, before the connection closes
+    star.build(con, cfg)
+    from reference_stack.synthetic.truth import (  # after the clean table exists, before the connection closes
+        ledger,
+        star_ledger,
+    )
 
-    truth = ledger(con, cfg)
-    (out_dir / "truth.json").write_text(json.dumps(truth, indent=2, sort_keys=True) + "\n")
+    for name, truth in (("truth.json", ledger(con, cfg)), ("truth_star.json", star_ledger(con, cfg))):
+        (out_dir / name).write_text(json.dumps(truth, indent=2, sort_keys=True) + "\n")
     manifest = _write(con, cfg, out_dir)
     con.close()
     return manifest
@@ -226,6 +239,8 @@ def _emit_tables(con: duckdb.DuckDBPyConnection, cfg: GeneratorConfig, r) -> Non
         "courier_id": "CASE WHEN ob.dispatched THEN ob.true_courier_id END", "customer_id": "ob.customer_id", "promo_code": "ob.promo_code",
         "is_reversal": "false", "updated_at": "ob.order_ts + (5 + CAST(floor(" + u(s, "upd", "ob.i") + " * 10) AS INTEGER)) * INTERVAL 1 MINUTE",
         "delivery_address": "CAST(ob.addr_no AS VARCHAR) || ' ' || ob.addr_street || ' Street'",
+        # added by the star schema, at the end so the earlier columns keep their places
+        "order_number": "ob.order_number", "days_since_prior_order": "ob.days_since_prior_order", "order_dow": "ob.order_dow", "order_hour": "ob.order_hour",
     }
 
     def emit(slot: int, where: str, overrides: dict[str, str]) -> str:
@@ -279,11 +294,13 @@ def _write(con: duckdb.DuckDBPyConnection, cfg: GeneratorConfig, out_dir: Path) 
             "customers": "customer_id, customer_email, signup_date", "orders": "*", "order_items": "*", "payments": "*", "orders_flat": "*"}
     order_by = {"restaurants": "restaurant_id", "couriers": "courier_id", "customers": "customer_id", "orders": "row_id",
                 "order_items": "order_id, line_no", "payments": "payment_id", "orders_flat": "row_id"}
-    tables: dict[str, dict] = {}
-    for name, cols in keep.items():
+    def write(name: str, cols: str, order: str) -> dict:
         path = out_dir / f"{name}.parquet"
-        con.execute(f"COPY (SELECT {cols} FROM {name} ORDER BY {order_by[name]}) TO '{path.as_posix()}' (FORMAT PARQUET)")
-        tables[name] = table_digest(con, read_parquet(path))
+        con.execute(f"COPY (SELECT {cols} FROM {name} ORDER BY {order}) TO '{path.as_posix()}' (FORMAT PARQUET)")
+        return table_digest(con, read_parquet(path))
+
+    tables = {name: write(name, cols, order_by[name]) for name, cols in keep.items()}
+    star_tables = {name: write(name, "*", star.STAR_ORDER_BY[name]) for name in star.STAR_TABLES}
     body = {
         "synthetic": True,
         "notice": f"{SYNTHETIC}: generated, not real. Not customer data and not data from any named company.",
@@ -293,6 +310,9 @@ def _write(con: duckdb.DuckDBPyConnection, cfg: GeneratorConfig, out_dir: Path) 
         "defects": {d: {"enabled": cfg.on(d), "evidence": EVIDENCE[d], "description": DEFECT_TEXT[d]} for d in DEFECTS},
         "tables": tables, "logical_digest": logical_digest(tables),
         "table_comments": {t: f"{SYNTHETIC}: {t}" for t in TABLES}, "schema_name": "compass_synthetic_food_delivery",
+        # the star schema is listed apart: `tables` stays the seven that the loaders and grants know about
+        "star_tables": star_tables, "star_logical_digest": logical_digest(star_tables),
+        "star_table_comments": {t: f"{SYNTHETIC}: {t}" for t in star.STAR_TABLES}, "star_traps": STAR_TRAPS.model_dump(mode="json"),
     }
     (out_dir / "manifest.json").write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
     return Manifest(body)
