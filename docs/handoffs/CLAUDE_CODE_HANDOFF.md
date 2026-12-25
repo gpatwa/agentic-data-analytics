@@ -76,8 +76,7 @@ Test and eval figures below are as the PRs and docs report them; this note did n
   Train): plan only, `docs/design/EVAL_PRODUCT_PLAN.md` and `docs/design/EVAL_PRODUCT_USE_CASES.md`. No repository or code.
 - Research behind the insight-to-action proposal: `docs/design/insight-to-action-research/` (report and notes).
 - Product name: "KoraIQ Analytics" (owner, 2026-12-25), short form "KoraIQ". PR #266, merged 2026-12-24, put it on the landing site.
-- Open PRs not yet merged or closed: #280 (landing solutions pages: own title and canonical), #170 (withdraw the cuisine
-  dimension), #81 (Databricks spike results).
+- Open PR not yet merged or closed: #170 (withdraw the cuisine dimension).
 - Still open from before: any licence other than MIT, and the other human gates listed in `CLAUDE.md`.
 
 ## Next actions
