@@ -83,8 +83,7 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 
 1. Read `CLAUDE.md`, then verify real state (`git status -sb`, `gh pr list`) and report.
 2. The owner decides what comes next. Candidates, none started: answer the open items above; re-run the live standard eval on
-   v4 (it needs the owner's go-ahead for a live run) to see whether S16 phrasing 2 is fixed; make usage-limit counts
-   survive a restart if the pilot is to be enabled.
+   v4 (it needs the owner's go-ahead for a live run) to see whether S16 phrasing 2 is fixed.
 3. Infra drift check after the 2026-11-11 deploy: done 2026-11-12 via a throwaway PR (plan only, never merged); the plan
    reported no changes. Do not use `workflow_dispatch` on main for a plan-only check: it also auto-applies non-destructive
    changes.
