@@ -70,6 +70,10 @@ The same questions and keys can be run on Databricks unchanged, once the same da
 
 **Cost bounds are settings.** `ANALYTICS_RUN_MAX_COST_UNITS` (the run budget) was already a setting; the gateway's own limit on one statement's estimated cost is now `ANALYTICS_EXECUTION_MAX_COST_UNITS`. Both defaults are unchanged (10,000 and 1,000,000), so no deployment changes behaviour. The bounds are per deployment, not per connection: a per-connection value needs a column on the connection record, which is a schema change and your decision. The value to use for a deployment that serves million-row tables is also yours.
 
+## After the cuisine withdrawal (2026-11-28)
+
+On the owner's decision the certified `cuisine` dimension is withdrawn from all three certified synthetic contracts (new versions `2026-11-28`). The same questions against the certified contract now give 8 of 11 answerable questions correct, **3 wrong numbers** (the months in UTC: January 865 against 873, July 811 against 817, December 872 against 876) and the two cuisine questions refused as a named gap, where before there were 5 wrong numbers. The months stay a few orders off until `orders_clean` is created and certified; the dry-run review is `docs/design/ORDERS_CLEAN_DRYRUN_REVIEW.md` (no mismatch in 9,995 orders against Python's `zoneinfo`, 21 orders with no restaurant, the Databricks time-zone function still to be checked live).
+
 ## Restricted fields are enforced in the compiler (2026-11-28)
 
 A restricted field used to be hidden from the model's prompt and nothing more; the policy layer did not stop an intent that filtered on one. `app/compiler/postgres.py` now refuses a filter or a grouping on a restricted field. The run fails closed with no number (today as a generic failed run; a clear refusal message is a follow-up). Tests: `tests/test_compiler_restricted.py`.

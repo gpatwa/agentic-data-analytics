@@ -55,7 +55,7 @@ def test_the_tip_sum_is_not_in_it_no_synonym_is_certified_and_no_restricted_fiel
     contract = sv.build().contract
     assert "tip_total" not in {m.id for m in contract.metrics} and not has_synonyms(contract)
     assert all(f.classification != "restricted" for f in contract.fields)
-    assert len({m.id for m in contract.metrics}) == 7 and len({d.id for d in contract.dimensions}) == 15
+    assert len({m.id for m in contract.metrics}) == 7 and len({d.id for d in contract.dimensions}) == 13  # 15 before cuisine and usd_cuisine were withdrawn on 2026-11-28
 
 
 def test_one_certified_contract_in_its_registry_root_and_the_earlier_two_are_unchanged():

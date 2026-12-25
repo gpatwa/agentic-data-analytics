@@ -16,7 +16,7 @@ from reference_stack import orders_usd_gross_contract as usd
 
 SERVICE = Path(__file__).resolve().parent.parent
 CERTIFIED = SERVICE / "semantic_registry_synthetic_combined/contracts/food-delivery-synthetic-views-v1.json"
-VERSION = "2026-11-21"
+VERSION = "2026-11-28"
 CONTRACT_ID = "food-delivery-synthetic-views"
 RENAMED_METRICS = {"order_count": "usd_order_count"}
 USD_DIMENSION_PREFIX = "usd_"
@@ -53,7 +53,8 @@ def build() -> SemanticRegistryDocument:
     contract["metrics"] = [_plain(m) if m["id"] in NO_DISPLAY_NAME else m for m in contract["metrics"]]
     contract["dimensions"] = [_plain(d) for d in contract["dimensions"]]
     contract["metadata"] = {"certification": {
-        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, synthetic_views_combined_contract)",
+        "status": "certified by the owner on 2026-11-21 (approval recorded in docs/execution/enterprise-analytics/agentic-data-stack-program.yaml, synthetic_views_combined_contract); re-certified without cuisine on 2026-11-28 (withdraw_cuisine_dimension)",
+        "withdrawn_dimensions": {"cuisine": counts.WITHDRAWN["cuisine"], "usd_cuisine": usd.WITHDRAWN["cuisine"]},
         "scope": "the union of two contracts the owner certified earlier, with no new definition; tip_total is NOT certified; no synonyms",
         "sources": {"food-delivery-orders-current": {"version": counts.VERSION, "digest": _digest(a)}, "food-delivery-orders-usd-gross": {"version": usd.VERSION, "digest": _digest(b)}},
         "renamed": "ids and display names only, to stay valid in one contract: usd_order_count and the usd_ dimensions; the dimensions and the two counts carry no display name (the term rule forbids a name that contains another)",

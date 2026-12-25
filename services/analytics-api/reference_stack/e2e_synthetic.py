@@ -35,8 +35,9 @@ GAPS = {  # truth key -> what a contract over the curated views cannot do yet
     "refunds_usd_cents": "reversal rows are not in the curated views", "net_value_usd_cents": "needs refunds, and reversal rows are not in the curated views",
     "reversal_rows": "reversal rows are not in the curated views",
 }
-NOT_CERTIFIED = {  # extra gaps for the certified orders_current contract: it holds counts and dimensions only
+NOT_CERTIFIED = {  # extra gaps for the certified orders_current contract: it holds counts and dimensions only; cuisine was withdrawn on 2026-11-28
     "gross_value_usd_cents": "amount sums are not certified on orders_current", "tip_card_usd_cents": "amount sums are not certified on orders_current",
+    "orders_by_cuisine": "cuisine was withdrawn from the certified contract on 2026-11-28 (spelling drift)",
     "delivery_minutes_sum": "averages and minute sums are not certified on orders_current", "delivery_minutes_count": "a timed-delivery count is not certified on orders_current",
 }
 CERTIFIED = SERVICE / "semantic_registry_synthetic/contracts/food-delivery-orders-current-v1.json"
@@ -134,7 +135,7 @@ def build(data_dir: Path, work_dir: Path) -> Dataset:
 
 
 def build_certified(data_dir: Path, work_dir: Path) -> Dataset:
-    """The owner's certified `food-delivery-orders-current-v1` (counts and eight dimensions, no synonyms) over `orders_current`. Only the table's physical name is rewritten, from the
+    """The owner's certified `food-delivery-orders-current-v1` (counts and seven dimensions, no synonyms) over `orders_current`. Only the table's physical name is rewritten, from the
     Databricks name to the local one, in memory."""
     sources = prepare(Path(data_dir), Path(work_dir))
     truth = json.loads((Path(data_dir) / "truth.json").read_text())
@@ -143,7 +144,7 @@ def build_certified(data_dir: Path, work_dir: Path) -> Dataset:
         ds["physical_name"] = VIEW
     return Dataset(name="Synthetic food delivery, tier S, the owner's CERTIFIED orders_current contract", document=SemanticRegistryDocument.model_validate(raw), sources={VIEW: sources[VIEW]},
                    cases=cases(truth, certified=True), certified_by_owner=True,
-                   note="`food-delivery-orders-current-v1` as certified (counts and eight dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.")
+                   note="`food-delivery-orders-current-v1` as certified (counts and seven dimensions; amount sums are not certified); the tenant id and the table's physical name are rewritten in memory for the harness.")
 
 
 def build_clean_certified(data_dir: Path, work_dir: Path) -> Dataset:
