@@ -80,6 +80,7 @@ from app.runtime.governed_stages import CompiledPlanStore, PolicyValueStore, ana
 from app.runtime.run_start import SnapshotSelectionError, new_governed_run_state
 from app.runtime.template_explainer import template_explainer
 from app.runtime.usage_limits import UsageLimiter, limiter_from_settings, metered
+from app.runtime.usage_store import SqlUsageStore
 from app.semantic_registry import SemanticRegistry
 from packages.platform_contracts.agent_runtime import NodeOutput, RunBudget
 from packages.platform_contracts.security import AnalyticsIdentity
@@ -447,7 +448,7 @@ def build_pilot_runtime(
         coverage_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTENT_COVERAGE_TENANTS", "") or "").split(",") if t.strip()),
         refusal_recorder=refusal_recorder,
         confirm_tenants=frozenset(t.strip() for t in (getattr(settings, "ANALYTICS_INTERPRETATION_CONFIRM_TENANTS", "") or "").split(",") if t.strip()),
-        usage=limiter_from_settings(getattr(settings, "ANALYTICS_USAGE_LIMITS", "")),
+        usage=limiter_from_settings(getattr(settings, "ANALYTICS_USAGE_LIMITS", ""), store=SqlUsageStore(control_engine)),
     )
     started = time.monotonic()
     service = runtime.service()
