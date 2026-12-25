@@ -75,8 +75,9 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 - AI evaluation and training-data product (owner 2026-12-16: separate product, one product with two modules, Evaluate and
   Train): plan only, `docs/design/EVAL_PRODUCT_PLAN.md` and `docs/design/EVAL_PRODUCT_USE_CASES.md`. No repository or code.
 - Research behind the insight-to-action proposal: `docs/design/insight-to-action-research/` (report and notes).
-- Open PRs not yet merged or closed: #266 (landing name "KoraIQ Analytics"), #170 (withdraw the cuisine dimension), #81
-  (Databricks spike results).
+- Product name: "KoraIQ Analytics" (owner, 2026-12-25), short form "KoraIQ". PR #266, merged 2026-12-24, put it on the landing site.
+- Open PRs not yet merged or closed: #280 (landing solutions pages: own title and canonical), #170 (withdraw the cuisine
+  dimension), #81 (Databricks spike results).
 - Still open from before: any licence other than MIT, and the other human gates listed in `CLAUDE.md`.
 
 ## Next actions
