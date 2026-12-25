@@ -112,7 +112,7 @@ jobs:
             [ -z "$2" ] || grep -q "$2" <<<"$body"
           }
           for attempt in $(seq 1 40); do
-            if check /welcome 'id="hero-heading"' && check / 'id="hero-heading"' && check /solutions/data '' \
+            if check /welcome 'id="hero-heading"' && check / 'id="hero-heading"' && check /solutions/data "rel=\"canonical\" href=\"$SITE_URL/solutions/data\"" \
               && check /robots.txt "$SITE_URL/sitemap.xml" && check /sitemap.xml "$SITE_URL/welcome"; then
               echo "Live site OK: $SITE_URL (attempt $attempt)"; exit 0
             fi
