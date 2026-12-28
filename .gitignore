@@ -1,6 +1,4 @@
-# ============================================================
 # Python
-# ============================================================
 __pycache__/
 *.py[cod]
 *$py.class
@@ -10,9 +8,7 @@ dist/
 build/
 .eggs/
 
-# ============================================================
 # Environment & Secrets
-# ============================================================
 .env
 .env.local
 .env.production
@@ -25,9 +21,7 @@ build/
 # Backend config names the state account; keep it local (see backend.hcl.example)
 infra/terraform/azure-discovery-pilot/backend.hcl
 
-# ============================================================
 # Terraform
-# ============================================================
 **/.terraform/
 **/tfplan
 **/tfplan-*
@@ -35,9 +29,7 @@ infra/terraform/azure-discovery-pilot/backend.hcl
 **/terraform.tfstate.backup
 **/.terraform.lock.hcl
 
-# ============================================================
 # IDE / OS
-# ============================================================
 .DS_Store
 .vscode/
 *.code-workspace
@@ -46,30 +38,22 @@ infra/terraform/azure-discovery-pilot/backend.hcl
 *.swo
 *~
 
-# ============================================================
 # Claude Code
-# ============================================================
 .claude/
 .claude/worktrees/
 
-# ============================================================
 # Frontend (Node / Vite / Playwright)
-# ============================================================
 node_modules/
 *.tsbuildinfo
 apps/*/test-results/
 apps/*/playwright-report/
 apps/*/blob-report/
 
-# ============================================================
-# Data (large files — tracked separately or via DVC)
-# ============================================================
+# Local datasets
 data/test-docs/*.pdf
 data/test-docs/*.docx
 
-# ============================================================
 # Docker / Misc
-# ============================================================
 *.log
 .local/
 .cache/archify/

@@ -66,4 +66,4 @@ This repository was extracted from a monorepo with its history. The products are
 
 ## Licence
 
-MIT (see `LICENSE`).
+Apache License 2.0 (see `LICENSE`). Earlier versions were MIT (see `NOTICE`).
