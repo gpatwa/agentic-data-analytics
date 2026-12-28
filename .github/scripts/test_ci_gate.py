@@ -50,7 +50,7 @@ def test_unsupported_patterns_fail_loudly(pattern: str) -> None:
 
 
 def test_docs_only_pr_expects_nothing() -> None:
-    assert _files([], "main", ["docs/RAG_PIPELINE_OPENSEARCH_INDEXER_PLAN.md"]) == set()
+    assert _files([], "main", ["docs/EXAMPLE_PLAN.md"]) == set()
 
 
 def test_analytics_change_expects_the_analytics_workflow() -> None:

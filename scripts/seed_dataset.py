@@ -56,9 +56,9 @@ if env_path.exists():
 if not os.environ.get("DATABASE_URL"):
     host = os.environ.get("DB_HOST", "localhost")
     port = os.environ.get("DB_PORT", "5432")
-    user = os.environ.get("DB_USER", "ragadmin")
+    user = os.environ.get("DB_USER", "analytics")
     password = os.environ.get("DB_PASSWORD", "changeme")
-    db = os.environ.get("DB_NAME", "rag_db")
+    db = os.environ.get("DB_NAME", "analytics")
     os.environ["DATABASE_URL"] = f"postgresql://{user}:{password}@{host}:{port}/{db}"
 
 DATABASE_URL = os.environ["DATABASE_URL"].replace("+asyncpg", "")

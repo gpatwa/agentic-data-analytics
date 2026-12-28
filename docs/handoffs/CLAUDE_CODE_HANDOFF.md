@@ -77,7 +77,7 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 - Research behind the insight-to-action proposal: `docs/design/insight-to-action-research/` (report and notes).
 - Product name: "KoraIQ Analytics" (owner, 2026-12-25), short form "KoraIQ". PR #266, merged 2026-12-24, put it on the landing site.
 - No open PRs as of 2026-12-25. #170 (withdraw the cuisine dimension) is merged, and the owner confirmed keeping it.
-- Licence: Apache 2.0 (owner, 2026-12-28), was MIT; the earlier notice is kept in `NOTICE`.
+- Licence: Apache 2.0 (owner, 2026-12-28), was MIT before that date.
 - Still open from before: the other human gates listed in `CLAUDE.md`.
 
 ## Next actions

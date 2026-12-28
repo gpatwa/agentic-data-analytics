@@ -3,8 +3,8 @@
 # cluster. Terraform/bootstrap remain explicit separate operations.
 set -euo pipefail
 
-RESOURCE_GROUP="${RESOURCE_GROUP:-rag-platform-rg}"
-CLUSTER_NAME="${CLUSTER_NAME:-rag-platform-aks}"
+RESOURCE_GROUP="${RESOURCE_GROUP:?RESOURCE_GROUP is required}"
+CLUSTER_NAME="${CLUSTER_NAME:?CLUSTER_NAME is required}"
 ACR_NAME="${ACR_NAME:-}"
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 NAMESPACE="${NAMESPACE:-default}"
@@ -12,7 +12,7 @@ ANALYTICS_HOSTNAME="${ANALYTICS_HOSTNAME:-analytics.example.com}"
 ANALYTICS_API_IDENTITY_CLIENT_ID="${ANALYTICS_API_IDENTITY_CLIENT_ID:-}"
 
 if [[ -z "$ACR_NAME" ]]; then
-  echo "ACR_NAME is required (for example: ragplatformacr)" >&2
+  echo "ACR_NAME is required (for example: myregistry)" >&2
   exit 1
 fi
 for command_name in az docker helm kubectl; do

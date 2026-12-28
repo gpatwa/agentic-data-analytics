@@ -937,7 +937,7 @@ milestones:
       status: approved
       approved_by: user
       approved_at: 2026-12-28
-      scope: "This repository's licence changes from MIT to the Apache License 2.0, for versions published from this change on. Earlier versions stay available under MIT, and their notice is kept in NOTICE. It does NOT change the licence of any dataset or third-party dependency, and does not approve any other human gate."
+      scope: "This repository's licence changes from MIT to the Apache License 2.0, for versions published from this change on. Earlier versions stay available under MIT. It does NOT change the licence of any dataset or third-party dependency, and does not approve any other human gate."
       record: "Shown a list of open items that included \"Any licence other than MIT\", the owner said \"make it apache 2.0 license\" on 2026-12-28."
 
 tasks:

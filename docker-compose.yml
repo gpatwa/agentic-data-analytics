@@ -1,19 +1,16 @@
-# docker-compose.yml
-
+# Local services. The default profile starts PostgreSQL only.
 services:
-  # 1. Postgres (Chat History)
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_USER: ragadmin
+      POSTGRES_USER: analytics
       POSTGRES_PASSWORD: changeme
-      POSTGRES_DB: rag_db
+      POSTGRES_DB: analytics
     ports:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
 
-  # 2. Redis (Cache)
   opensearch:
     image: opensearchproject/opensearch:2.15.0
     environment:
@@ -43,7 +40,7 @@ services:
       - "8090:8090"
     environment:
       - ENV=dev
-      - ANALYTICS_DB_URL=postgresql://ragadmin:changeme@postgres:5432/rag_db
+      - ANALYTICS_DB_URL=postgresql://analytics:changeme@postgres:5432/analytics
       - ANALYTICS_OPENSEARCH_URL=${ANALYTICS_OPENSEARCH_URL:-http://opensearch:9200}
       - ANALYTICS_CONTEXT_INDEX=${ANALYTICS_CONTEXT_INDEX:-context-v1}
       - ANALYTICS_DASHBOARDS_URL=${ANALYTICS_DASHBOARDS_URL:-http://opensearch-dashboards:5601}
@@ -72,17 +69,8 @@ services:
       - analytics-api
     profiles: ["analytics", "products"]
 
-  # Discovery runs on fictional generated data with fake providers: no
-  # databases or search cluster. Start with: docker compose --profile discovery up -d
-  # then open http://localhost:5175
-networks:
-  rag-network:
-    driver: bridge
-
 volumes:
   pg_data:
-  qdrant_data:
-  neo4j_data:
   opensearch_data:
   prometheus_data:
   grafana_data:
