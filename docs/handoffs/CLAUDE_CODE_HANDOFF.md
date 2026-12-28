@@ -20,7 +20,7 @@ includes work on the sibling products' shared tooling.
   `value`). The logs do show identifiers (subscription, tenant and client IDs, resource IDs); these are not credentials.
 - Owner decision (2026-11-12): the pilot stays `degraded` on purpose (no LLM, context index or dashboard configured).
   `/health` now lists why in `degraded_reasons` (short codes only); configuring them is a separate, owner-approved step.
-- Open decisions that are the owner's: any licence other than MIT, and the items listed in `CLAUDE.md` as human gates.
+- Open decisions that are the owner's: the items listed in `CLAUDE.md` as human gates.
 
 ### Since the extraction (2026-11 to 2026-12-13)
 
@@ -77,7 +77,8 @@ Test and eval figures below are as the PRs and docs report them; this note did n
 - Research behind the insight-to-action proposal: `docs/design/insight-to-action-research/` (report and notes).
 - Product name: "KoraIQ Analytics" (owner, 2026-12-25), short form "KoraIQ". PR #266, merged 2026-12-24, put it on the landing site.
 - No open PRs as of 2026-12-25. #170 (withdraw the cuisine dimension) is merged, and the owner confirmed keeping it.
-- Still open from before: any licence other than MIT, and the other human gates listed in `CLAUDE.md`.
+- Licence: Apache 2.0 (owner, 2026-12-28), was MIT; the earlier notice is kept in `NOTICE`.
+- Still open from before: the other human gates listed in `CLAUDE.md`.
 
 ## Next actions
 
