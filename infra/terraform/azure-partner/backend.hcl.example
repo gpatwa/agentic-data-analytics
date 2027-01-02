@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and run: terraform init -backend-config=backend.hcl
+# The state holds this partner's passwords: give it its own key, and delete it with the deployment.
+resource_group_name  = "<state resource group>"
+storage_account_name = "<state storage account>"
+container_name       = "<state container>"
+key                  = "partner-dp1/terraform.tfstate"
+use_azuread_auth     = true

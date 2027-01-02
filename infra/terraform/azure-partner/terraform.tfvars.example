@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (git-ignored). Secrets go in secrets.auto.tfvars (./secrets.sh > secrets.auto.tfvars).
+partner_code     = "dp1" # a code, never the partner's name: it appears in public hostnames
+analytics_tenant = "dp1" # the tenant_id inside the partner's certified contract
+budget_emails    = ["you@example.com"]
+budget_start     = "2027-02-01T00:00:00Z" # first day of the month you create it in
+rollout          = "base"                 # then "database", then "app"; see README.md
+# image_tag          = "<tag you pushed>"
+# certified_contract = "<contract id>@<version>"
+# warehouse_tables   = ["orders"]
