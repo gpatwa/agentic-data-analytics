@@ -41,7 +41,7 @@ agent tool surface plus an MCP adapter. Agents receive standard answers marked `
 
 ## Layout
 
-`services/analytics-api`, `apps/analytics-web`, `apps/landing`, `packages/platform_contracts`, `infra/terraform/azure-analytics-pilot`, `docs/execution/enterprise-analytics`.
+`services/analytics-api`, `apps/analytics-web`, `apps/landing`, `packages/platform_contracts`, `infra/terraform/azure-analytics-pilot`, `infra/terraform/azure-partner`, `docs/execution/enterprise-analytics`.
 
 ## Test
 
